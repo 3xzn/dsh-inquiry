@@ -140,6 +140,7 @@ npm test
 - [docs/DESIGN.md](docs/DESIGN.md) — 四张表背后的实现取舍
 - [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
+- [docs/DEMO.md](docs/DEMO.md) — 脱敏的两会话演示：第二次首轮注入了什么、回答的起手式怎么变
 - [CHANGELOG.md](CHANGELOG.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md)

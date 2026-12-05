@@ -136,6 +136,7 @@ The project has been named three times: `dsh-teach` → `dsh-learning-memory` �
 - [docs/DESIGN.md](docs/DESIGN.md): the implementation choices behind the four tables
 - [docs/DETAIL.md](docs/DETAIL.md): data model, tools, scheduling, limits
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is next
+- [docs/DEMO.md](docs/DEMO.md): a desensitized two-session transcript — what the injection carried into the second session and how the answer's opening moved
 - [CHANGELOG.md](CHANGELOG.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md)

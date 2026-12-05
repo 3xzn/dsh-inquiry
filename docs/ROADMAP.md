@@ -4,6 +4,8 @@
 
 The client half now actually reaches the browser. The host serves a client bundle only for a Loader row whose name is exactly the package name; subpath rows (`dsh-inquiry/host`, `dsh-inquiry/preset`) are skipped, so `dsh.client` was never read and `client.js` was never served — the fold had not run in any release since 0.5.0. The bundle patch mounts `dsh-inquiry` (resolved to the host half) and `./preset` stays a separate export. New `test/client-entry.mjs` pins the wiring; no host behaviour changes.
 
+`docs/DEMO.md` adds the desensitized two-session demo: the portraits written in one session, the injection at the next session's first turn, and the answer openings that follow it.
+
 ## 0.5.8 — previous (2026-12-05)
 
 A public-docs release. The blueprint is now self-contained: it states its argument and quotes without requiring session ids, ledger numbers or machine paths to read. Shipped docs no longer contain those internal coordinates; the provenance note says the internal decision log lives outside this repository. The READMEs say the library stores exact words, deletion is irreversible, and the conversation still goes to the configured model provider; CONTRIBUTING.md and SECURITY.md are added. No runtime changes.
