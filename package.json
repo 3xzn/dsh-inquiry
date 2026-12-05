@@ -1,7 +1,7 @@
 {
   "name": "dsh-inquiry",
-  "version": "0.5.0",
-  "description": "问学 (Inquiry) — a learning mode for DeepSeek Harness: exploring a human–AI learning paradigm that is free, open, individual and multi-disciplinary. An agent preset with a local learner-memory library; no courses, no levels, no progress state.",
+  "version": "0.5.1",
+  "description": "问学 (Inquiry) — a learning mode for DeepSeek Harness: exploring a human–AI learning paradigm that is open, individual, multi-disciplinary and free to cross between fields. An agent preset with a local learner-memory library; no courses, no levels, no progress state.",
   "keywords": [
     "deepseek-harness",
     "dsh",

@@ -1,8 +1,30 @@
-# 问学 (dsh-inquiry)
+<p align="center">
+  <img src="icon.svg" width="88" height="88" alt="问学 (Inquiry) 图标">
+</p>
 
-问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个学习模式：一个 Agent 预设，加一个本地库。
+<h1 align="center">问学 · Inquiry</h1>
 
-它的主旨只有一句：**探索新时代的自由、开放、个性化、多学科与领域自由交叉的人机交互学习范式。** 其余的东西都从这一句来，所以请先读这一句，再读功能。
+<p align="center">
+  <b>一个围绕「这个时代的人该怎么和 AI 一起学」做起的 DeepSeek Harness 学习模式</b><br>
+  <sub>探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式</sub>
+</p>
+
+<p align="center">
+  <a href="README.zh-CN.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-README-2f6fb0?style=for-the-badge"></a>
+  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/English-README-8b98a5?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
+  <img alt="版本 0.5.1" src="https://img.shields.io/badge/version-0.5.1-2f6fb0">
+  <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
+  <img alt="Node 22.5 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
+  <img alt="测试 66 + 56 + 5" src="https://img.shields.io/badge/tests-66%20%2B%2056%20%2B%205-2f855a">
+</p>
+
+问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设，加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话接续一段关系，而不是重开一门课。
+
+其余的东西都从开头那一句来，所以请先读那一句，再读功能。
 
 ## 为什么这样造
 
@@ -95,7 +117,7 @@ npm test
 
 ## 状态
 
-0.5.0 做了客户端折叠；0.4.0 做了轮末反思与闲置整理。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
+0.5.1 换了图标与这两份 README；0.5.0 是实质那一版：蓝图、客户端折叠、删除路径、漂移自检。0.4.0 做了轮末反思与闲置整理。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
 
 名字改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。最后一个名字就是论点：学从他的疑问开始，不从讲授方的大纲开始。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 

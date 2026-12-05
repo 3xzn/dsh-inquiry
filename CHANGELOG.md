@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.1] — 2026-12-05
+
+- **Thesis wording.** The one-sentence thesis now reads 「探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式」 — the leading 「自由、」 was dropped by the author. Updated in `docs/INTENT.md`, both READMEs and the package description.
+- **New icon.** A question mark whose dot is a small square: the stroke is 问's open door frame, the square is its 口. Drawn at 36×36, transparent, two flat colours, readable at row size; the old book-with-ribbon icon said "reading", not "asking".
+- **README opening.** Icon, title, the thesis line, a prominent 简体中文 / English switch and a row of badges (license, version, DSH, Node, tests) come first; the READMEs are no longer parallel files with no entry point.
+
 ## [0.5.0] — 2026-12-05
 
 - **Blueprint written down.** `docs/INTENT.md` now holds the project's thesis, what it refuses, and what has no single criterion, with sources (ledger `PD-0144`–`PD-0148`, the 2026-12-04 session, the math-training essay's line numbers). README and `docs/DESIGN.md` were rewritten around it; the four tables are presented as supporting structure, not as the point.

@@ -1,10 +1,30 @@
-# dsh-inquiry · 问学
+<p align="center">
+  <img src="icon.svg" width="88" height="88" alt="问学 (Inquiry) icon">
+</p>
 
-**问学 (Inquiry)** is a learning mode for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH), built as an agent preset plus one local library.
+<h1 align="center">问学 · Inquiry</h1>
 
-Its thesis, in one sentence: **to explore a human–AI learning paradigm for this era — free, open, individual, multi-disciplinary, and free to cross between fields.** (The Chinese original is the primary text: 「探索新时代的自由、开放、个性化、多学科与领域自由交叉的人机交互学习范式」.)
+<p align="center">
+  <b>A learning mode for DeepSeek Harness built around one question: how should a person learn with an AI in this era?</b><br>
+  <sub>探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式</sub>
+</p>
 
-Everything else follows from that sentence, so start there rather than with the feature list.
+<p align="center">
+  <a href="README.zh-CN.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-README-2f6fb0?style=for-the-badge"></a>
+  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/English-README-8b98a5?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
+  <img alt="Version 0.5.1" src="https://img.shields.io/badge/version-0.5.1-2f6fb0">
+  <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
+  <img alt="Node 22.5 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
+  <img alt="Tests: 66 + 56 + 5" src="https://img.shields.io/badge/tests-66%20%2B%2056%20%2B%205-2f855a">
+</p>
+
+**问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. It remembers what a person asked, how it was answered, and what is still open — so that a second session continues a relation rather than restarting a course.
+
+Everything follows from the sentence above. The Chinese original is the primary text: 「探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式」.
 
 ## Why it is built this way
 
@@ -93,7 +113,7 @@ No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirechec
 
 ## Status
 
-0.5.0 — the client half folds the reflection and consolidation turns into one status row. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.1 refreshed the icon and this README; 0.5.0 did the substance — the blueprint, the client half folding reflection and consolidation into one status row, the delete path, and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
 
 Named three times on purpose: `dsh-teach` (teaching) → `dsh-learning-memory` → `dsh-inquiry` / 问学. The last one is the argument: learning starts from the learner's question, not the teacher's syllabus — 学 begins with 问. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 

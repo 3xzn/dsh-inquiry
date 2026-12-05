@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Teaching mode">
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#EEF4FF"/>
-  <path d="M16 18.5c4.6-1.6 9.3-1.6 12.5.6v26c-3.2-2.2-7.9-2.2-12.5-.6z" fill="#FFFFFF" stroke="#3B6FE0" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M48 18.5c-4.6-1.6-9.3-1.6-12.5.6v26c3.2-2.2 7.9-2.2 12.5-.6z" fill="#FFFFFF" stroke="#3B6FE0" stroke-width="2.4" stroke-linejoin="round"/>
-  <circle cx="32" cy="16" r="3.4" fill="#F2A63B"/>
-  <path d="M32 19.5v6" stroke="#F2A63B" stroke-width="2.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="问学 · Inquiry">
+  <!-- 问号的本体是一段开口的弧，点是一个小方口：问（门＋口）的抽象，也是「从疑问开始」。 -->
+  <path d="M11.8 13.6C11.8 9.4 14.5 6.8 18 6.8s6.2 2.6 6.2 6.8c0 3-2 4.8-4.5 6.3-1.3.8-1.7 1.6-1.7 3"
+        fill="none" stroke="#2F6FB0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="15.75" y="25.9" width="4.5" height="4.5" rx="1" fill="#E08A2E"/>
 </svg>
