@@ -359,7 +359,7 @@ export function openMemory(options = {}) {
     const rows = activeRows('portrait')
     if (rows.length === 0) {
       return {
-        text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 learn_record 记画像。',
+        text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。',
         ids: [],
       }
     }
@@ -411,7 +411,7 @@ export function openMemory(options = {}) {
     let picked = scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k)
     if (picked.length === 0) {
       return {
-        text: '【形式案例 · 不是规则】\n没有与当前话题匹配的案例；要看全部用 learn_methods，按内容与人现定形式。',
+        text: '【形式案例 · 不是规则】\n没有与当前话题匹配的案例；要看全部用 inquiry_methods，按内容与人现定形式。',
         ids: [],
       }
     }

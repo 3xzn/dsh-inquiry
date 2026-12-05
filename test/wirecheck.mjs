@@ -1,7 +1,7 @@
 /**
  * 预设半边的接线自检：不需要 DSH，用最小的 ctx 与 @deepseek-ai/dsh-llm 桩跑 preset.js。
  *
- * 覆盖：apply 注册（协议 section / learn_record / pre-step 监听）、learn_record 写入与校验、
+ * 覆盖：apply 注册（协议 section / inquiry_record / pre-step 监听）、inquiry_record 写入与校验、
  * 首轮注入的位置与两块 sections、同消息去重、话题切换补案例、子代理不注入。
  *
  * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\wirecheck.mjs
@@ -97,7 +97,7 @@ try {
   check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
   check('protocol carries prohibitions', sections[0].text.includes('不评理解等级') && sections[0].text.includes('不排封闭课程'))
   check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
-  check('one preset tool registered', tools.length === 1 && tools[0].name === 'learn_record')
+  check('one preset tool registered', tools.length === 1 && tools[0].name === 'inquiry_record')
   check('pre-step listener registered', listeners.some((entry) => entry.event === 'agent/pre-step'))
 
   const recorder = tools[0]
@@ -218,11 +218,11 @@ try {
     logger,
   }
   await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
-  check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('learn_')))
-  const portraitTool = hostTools.find((tool) => tool.name === 'learn_portrait')
+  check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
+  const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('封闭课程'))
-  const readTool = hostTools.find((tool) => tool.name === 'learn_read')
+  const readTool = hostTools.find((tool) => tool.name === 'inquiry_read')
   const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })
   check('host read tool reads a preset-written record', readBack.text.includes('先给 δ 依赖 x 的反例'))
 

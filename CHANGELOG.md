@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.3.2] — 2026-12-05
+
+- **Tools renamed** `learn_*` → `inquiry_*` (`inquiry_record`, `inquiry_portrait`, `inquiry_methods`, `inquiry_open`, `inquiry_trace`, `inquiry_read`). The host tools are global, and a generic `learn_` prefix would collide with other learning plugins' tools; the prefix now names this plugin and nothing else. The verbs of the data stay the same.
+- Planned gap view renamed `inquiry_gaps`.
+
 ## [0.3.1] — 2026-12-05
 
 - **Renamed again**, to `dsh-inquiry` / 问学. The previous name described the storage; this one states the stance: learning starts from the learner's question, not the teacher's syllabus. Package `dsh-inquiry`, preset id `inquiry`, storage `$DSH_HOME/storages/dsh-inquiry/`.

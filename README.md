@@ -23,12 +23,12 @@ First turn of a session, before the user message: the portrait (given directly â
 
 | Tool | Scope | Purpose |
 |---|---|---|
-| `learn_record` | this mode only | write one event / portrait / method / material |
-| `learn_portrait` | global, read-only | portrait view, by topic |
-| `learn_methods` | global, read-only | form cases, by content or domain |
-| `learn_open` | global, read-only | questions that no answer event points at |
-| `learn_trace` | global, read-only | events by object, domain, link or query |
-| `learn_read` | global, read-only | one record by id |
+| `inquiry_record` | this mode only | write one event / portrait / method / material |
+| `inquiry_portrait` | global, read-only | portrait view, by topic |
+| `inquiry_methods` | global, read-only | form cases, by content or domain |
+| `inquiry_open` | global, read-only | questions that no answer event points at |
+| `inquiry_trace` | global, read-only | events by object, domain, link or query |
+| `inquiry_read` | global, read-only | one record by id |
 
 The read-only tools are visible in every mode so another session can ask "how does he learn" without switching modes. Writing is scoped to the preset.
 

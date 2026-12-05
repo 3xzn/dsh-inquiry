@@ -3,10 +3,10 @@
  *
  * 三件事：
  *   1. 常驻学习协议 prompt section
- *   2. learn_record：写事件 / 画像 / 形式案例 / 资料
+ *   2. inquiry_record：写事件 / 画像 / 形式案例 / 资料
  *   3. agent/pre-step 注入：首轮画像 + 形式案例；话题切换补一次案例（PD-0140=B）
  *
- * 只读工具（learn_portrait / learn_methods / learn_open / learn_trace / learn_read）
+ * 只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_trace / inquiry_read）
  * 在宿主半边 host.js，所有模式可见。记忆存储与视图在 memory.js。
  */
 
@@ -32,7 +32,7 @@ function protocolText(artifactDir) {
 
 你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
 
-学习者画像与相关形式案例会在第一轮自动给出；之后要自己查：learn_portrait（画像）、learn_methods（形式案例）、learn_open（还没答的疑问）、learn_trace（某一对象或领域的事件）。
+学习者画像与相关形式案例会在第一轮自动给出；之后要自己查：inquiry_portrait（画像）、inquiry_methods（形式案例）、inquiry_open（还没答的疑问）、inquiry_trace（某一对象或领域的事件）。
 案例不是规则：先判断当前情境与条件是否相同，相同可参考，不同就换。
 画像是学习关系里的判断，不是他的属性；他说不对，新增一条纠正并指向旧条，旧条不改。
 
@@ -42,7 +42,7 @@ function protocolText(artifactDir) {
 不把他固定成画像。用他的词，不用我造的词。
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
-学完用 learn_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。不写「今天学了 XXX」的流水账。
+学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。不写「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
 要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。`
 }
@@ -104,7 +104,7 @@ function injectionMessage(block) {
 /** @param {ReturnType<typeof openMemory>} mem */
 function buildRecorder(mem) {
   return {
-    name: 'learn_record',
+    name: 'inquiry_record',
     description:
       '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件记疑问与回答，不记「今天学了 XXX」的流水账；答了哪条疑问就记 answer 事件并用 answerTo 指向它。画像不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
     parameters: {

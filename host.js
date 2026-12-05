@@ -1,8 +1,8 @@
 /**
  * dsh-inquiry / host.js — 全局只读工具（宿主行）
  *
- * 注册在宿主层，所有模式可见，不注入：learn_portrait / learn_methods / learn_open /
- * learn_trace / learn_read。写入工具在预设半边（preset.js）。
+ * 注册在宿主层，所有模式可见，不注入：inquiry_portrait / inquiry_methods / inquiry_open /
+ * inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
  *
  * 库是懒打开的：宿主行在每次启动时都会挂载，不该因为学习库暂时不可用而让整个启动多一处失败点；
  * 真正要读的时候才建连接、才做迁移。
@@ -42,7 +42,7 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
-    name: 'learn_portrait',
+    name: 'inquiry_portrait',
     description:
       '只读学习记忆：他的学习者画像（边界、目标、最近状态、语言、自我描述、最近观察）。用于在其他模式里了解他的学习情况，或设计学习相关的东西；不写入、不注入。画像是学习关系里的判断，不是他的属性。',
     parameters: {
@@ -58,7 +58,7 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
-    name: 'learn_methods',
+    name: 'inquiry_methods',
     description:
       '只读学习记忆：形式案例（内容、形式、条件、反应、结果）。用于查「这个内容以前用什么形式试过、效果如何」。案例不是规则，条件不同就换。',
     parameters: {
@@ -75,7 +75,7 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
-    name: 'learn_open',
+    name: 'inquiry_open',
     description: '只读学习记忆：未答的疑问。一条疑问如果有 answer 事件指向它，就不再算未答。',
     parameters: {
       type: 'object',
@@ -90,7 +90,7 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
-    name: 'learn_trace',
+    name: 'inquiry_trace',
     description: '只读学习记忆：按对象、领域、链接或关键词取事件（学习过程的记录）。',
     parameters: {
       type: 'object',
@@ -110,7 +110,7 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
-    name: 'learn_read',
+    name: 'inquiry_read',
     description: '只读学习记忆：按 id 读一条完整记录。kind 选 event / portrait / method / material。',
     parameters: {
       type: 'object',

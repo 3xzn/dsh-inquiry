@@ -8,7 +8,7 @@
 
 Both features are designed around one constraint: **this plugin has no client UI half**. A plugin turn fired at the end of every turn would surface as an ordinary assistant message in the transcript, and a background consolidation would need a live session anyway. So the plan puts the work where the transcript already is — the next turn — and makes it cheap.
 
-### 0.4.0a `learn_gaps` — deterministic, read-only
+### 0.4.0a `inquiry_gaps` — deterministic, read-only
 
 One SQL view, no model call. It lists only things the library can prove are missing:
 
@@ -21,7 +21,7 @@ This is the input for both features below. Being deterministic, it can also be r
 
 ### 0.4.0b End-of-turn catch-up (轮末补记)
 
-At the next `agent/pre-step` in the same session, if `learn_gaps` says the previous turn left no event, inject one short block before the user message: the previous turn's question/result text plus "record it before you continue". The agent records it inside the turn it was going to take anyway.
+At the next `agent/pre-step` in the same session, if `inquiry_gaps` says the previous turn left no event, inject one short block before the user message: the previous turn's question/result text plus "record it before you continue". The agent records it inside the turn it was going to take anyway.
 
 - Cost: zero extra model calls; the last turn's text is already in context.
 - Limit: if he closes the session immediately, the last turn stays unrecorded until the next visit — which 0.4.0c covers.
@@ -29,7 +29,7 @@ At the next `agent/pre-step` in the same session, if `learn_gaps` says the previ
 
 ### 0.4.0c Idle consolidation (闲置整理)
 
-When a session starts after ≥ 3 hours of inactivity, and `learn_gaps` has items, the first-turn injection gets a short fourth block: the gaps, plus one instruction — "consolidate these before starting". The agent promotes repeated forms into method cases (citing event ids), supersedes portraits the new events contradict, and leaves open questions visible rather than resolving them by prose.
+When a session starts after ≥ 3 hours of inactivity, and `inquiry_gaps` has items, the first-turn injection gets a short fourth block: the gaps, plus one instruction — "consolidate these before starting". The agent promotes repeated forms into method cases (citing event ids), supersedes portraits the new events contradict, and leaves open questions visible rather than resolving them by prose.
 
 - Cost: zero extra calls.
 - Hard rule: **consolidation never rewrites `events`.** Only `portrait` and `methods` may be superseded. History is not a draft.
