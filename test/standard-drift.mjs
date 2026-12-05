@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * PA-0061：求索模式预设的 child 列表是 standard.patch.yml 的手抄本。
- * DSH 升级后 standard 可能多一行、少一行、改名；这份自检把它查出来，免得求索模式少一个工具而没人知道。
+ * PA-0061：问学预设的 child 列表是 standard.patch.yml 的手抄本。
+ * DSH 升级后 standard 可能多一行、少一行、改名；这份自检把它查出来，免得问学少一个工具而没人知道。
  *
  * 口径：
  *   - 读已装 DSH 的 `node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`，
  *     与本地 `cordis.patch.yml` 里 `preset-inquiry` 那一行的 `config.plugins` 比 id。
  *   - `WHITELIST` 是故意没抄的行（本模式不做插件装卸，回标准模式），缺了不算错。
- *   - standard 里有、求索模式里没有、又不在白名单 → 失败，并写清缺哪几行。
- *   - 求索模式里有、standard 里没有 → 只打印，不算错（自己多一行 inquiry-memory 是正常的）。
+ *   - standard 里有、问学里没有、又不在白名单 → 失败，并写清缺哪几行。
+ *   - 问学里有、standard 里没有 → 只打印，不算错（自己多一行 inquiry-memory 是正常的）。
  *   - 找不到 DSH（CI、别的机器、路径不对）→ 打印 SKIP 并退出 0。
  *
  * 读 app.asar 不解包：asar 头是 [uint32 4][uint32 headerSize][uint32 jsonLen][json][offset/size 数据]，
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
 
-/** 求索模式故意没抄的 standard 行：本模式不做插件装卸，回标准模式。 */
+/** 问学故意没抄的 standard 行：本模式不做插件装卸，回标准模式。 */
 const WHITELIST = ['tool-plugin-manager', 'tool-plugin-market']
 
 const STANDARD_INNER = 'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
@@ -118,7 +118,7 @@ function readStandard() {
 const localSource = readFileSync(join(packageRoot, 'cordis.patch.yml'), 'utf8')
 const local = pluginsOf(localSource)
 check('local preset list parses', local.length > 0, `got ${local.length}`)
-check('preset is named 求索模式', /^\s*name:\s*求索模式\s*$/m.test(localSource))
+check('preset display name is 求索模式', /^\s*name:\s*求索模式\s*$/m.test(localSource))
 check('local list carries inquiry-memory', local.includes('inquiry-memory'))
 check('local list writes down the whitelist', WHITELIST.every((id) => !local.includes(id)), local.filter((id) => WHITELIST.includes(id)).join(','))
 
@@ -133,7 +133,7 @@ if (standard === null) {
   const missing = ids.filter((id) => !local.includes(id) && !WHITELIST.includes(id))
   const extra = local.filter((id) => !ids.includes(id))
   check('no standard row missing from inquiry', missing.length === 0, `缺 ${missing.join(', ')}`)
-  if (extra.length > 0) console.log(`  info  求索模式多出的行（正常）：${extra.join(', ')}`)
+  if (extra.length > 0) console.log(`  info  问学多出的行（正常）：${extra.join(', ')}`)
   console.log(`  info  白名单（故意没抄）：${WHITELIST.join(', ')}`)
 }
 

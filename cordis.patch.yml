@@ -1,4 +1,5 @@
-# 求索模式（dsh-inquiry）：宿主半边 + Agent 预设。
+# 问学（dsh-inquiry）：宿主半边 + Agent 预设。
+# Agent 预设的显示名是「求索模式」；项目名、包名、预设 id、工具前缀与库路径仍是「问学／dsh-inquiry／inquiry／inquiry_*」。
 #
 # 两行：
 #   inquiry-memory-host  宿主只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_trace / inquiry_read），

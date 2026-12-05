@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="icon.svg" width="88" height="88" alt="求索模式 (Inquiry) icon">
+  <img src="icon.svg" width="88" height="88" alt="问学 (Inquiry) icon">
 </p>
 
-<h1 align="center">求索模式 · Inquiry</h1>
+<h1 align="center">问学 · Inquiry</h1>
 
 <p align="center">
   <b>To explore a human–AI learning paradigm for this era: open, individual, multi-disciplinary, and free to cross between fields.</b><br>
@@ -16,13 +16,13 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.4" src="https://img.shields.io/badge/version-0.5.4-2f6fb0">
+  <img alt="Version 0.5.5" src="https://img.shields.io/badge/version-0.5.5-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.5 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
   <img alt="Tests: 66 + 58 + 6" src="https://img.shields.io/badge/tests-66%20%2B%2058%20%2B%206-2f855a">
 </p>
 
-**Inquiry (求索模式)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
+**问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
 
 ## Why it is built this way
 
@@ -117,9 +117,9 @@ No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirechec
 
 ## Status
 
-0.5.4 changed the preset's display name from 问学 to 求索模式 and rewrote the introduction and the docs. The introduction now says what the mode does, and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; the display name is the only thing that changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The introduction says what the mode does and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
 
-Named four times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学 → 求索模式 (display name, 2026-12-05). Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
+The project has been named three times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学. On 2026-12-05 the Agent preset's display name changed to 求索模式; the project name stays 问学. Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 
 - [docs/INTENT.md](docs/INTENT.md): the blueprint, what it is for, what it claims, where there is no single criterion (canonical, Chinese)
 - [docs/DESIGN.md](docs/DESIGN.md): the implementation choices behind the four tables

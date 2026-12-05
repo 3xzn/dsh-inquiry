@@ -1,5 +1,5 @@
 /**
- * dsh-inquiry / client.js — 客户端半边：把求索模式的任务轮（轮末反思、闲置整理）折成一条状态行。
+ * dsh-inquiry / client.js — 客户端半边：把问学的任务轮（轮末反思、闲置整理）折成一条状态行。
  *
  * 为什么是 DOM 层：会话流只按 ChatNodeKind 暴露插槽，插件任务轮不是一种 kind；替换 context 那一种
  * 会把所有插件的通知行一起盖掉。所以照 meow-memory 的做法，按渲染出来的摘要认轮、按 data-chat-turn
@@ -7,7 +7,7 @@
  *
  *   流容器   [data-slot="conversation.chat.flow"]
  *   每一行   div[data-chat-turn="N"][data-chat-flow-key][data-chat-flow-kind]
- *   通知摘要 [data-context-summary]（我们写的是「求索模式 · 学习反思（轮末）」这类）
+ *   通知摘要 [data-context-summary]（我们写的是「问学 · 学习反思（轮末）」这类）
  *
  * 失败时闭上嘴：认不出轮就什么都不做，绝不误折别的消息。模型侧的文本不受影响。
  *
@@ -65,7 +65,7 @@
     return out
   }
 
-  /** turn → 这一轮的通知摘要文本；只认求索模式自己的摘要。 */
+  /** turn → 这一轮的通知摘要文本；只认问学自己的摘要。 */
   function taskTurns(flow) {
     var map = {}
     var rows = rowsOf(flow)

@@ -1,5 +1,5 @@
 /**
- * dsh-inquiry / preset.js — 求索模式的预设半边（只在这个预设的作用域内生效）
+ * dsh-inquiry / preset.js — 问学的预设半边（只在这个预设的作用域内生效；预设显示名：求索模式）
  *
  * 三件事：
  *   1. 常驻学习协议 prompt section
@@ -65,7 +65,7 @@ function taskMessage(marker, text) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: marker === DREAM_MARKER ? '求索模式 · 学习记忆整理（闲置）' : '求索模式 · 学习反思（轮末）',
+      summary: marker === DREAM_MARKER ? '问学 · 学习记忆整理（闲置）' : '问学 · 学习反思（轮末）',
     },
   })
 }
@@ -87,7 +87,7 @@ function isPeakHour(date) {
 }
 
 function protocolText(artifactDir) {
-  return `【求索模式 · 学习协议】
+  return `【问学 · 学习协议】
 
 你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
 
@@ -526,5 +526,5 @@ export async function apply(ctx, config = {}) {
     }
   })
 
-  ctx.logger?.info?.(`dsh-inquiry: 求索模式已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
+  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
 }

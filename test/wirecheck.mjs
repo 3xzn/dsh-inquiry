@@ -96,7 +96,7 @@ try {
 
   // —— 注册面 ——
   check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
-  check('protocol names the mode', sections[0].text.includes('【求索模式 · 学习协议】'))
+  check('protocol names the project', sections[0].text.includes('【问学 · 学习协议】'))
   check('protocol takes up courses, levels, progress and exams', sections[0].text.includes('课程、等级、进度、考试') && sections[0].text.includes('由他定'))
   check('protocol drops the old blanket prohibitions', !sections[0].text.includes('不排封闭课程') && !sections[0].text.includes('不评理解等级'))
   check('protocol points at the delete path', sections[0].text.includes('inquiry_forget'))

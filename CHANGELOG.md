@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.5] — 2026-12-05
+
+- **Restored the project name to 问学.** 0.5.4 renamed the Agent preset's display name to 求索模式, but the same string was also applied to the READMEs, docs, locale titles, the protocol header, task summaries, logs and package metadata, which changed the project's Chinese name. 0.5.5 keeps 求索模式 only as the preset display name.
+- The project, package, preset id, tool prefix and storage are 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The preset picker and the README install line still say 求索模式.
+- The positive introduction and the openness/compatibility framing from 0.5.4 are unchanged.
+- Tests: 66 + 58 + 6.
+
 ## [0.5.4] — 2026-12-05
 
 - **The preset is named 求索模式** instead of 问学 (`cordis.patch.yml`, `locale/*.json`). Preset id `inquiry`, package `dsh-inquiry`, tool prefix `inquiry_*` and the storage path are unchanged, so existing libraries keep working. A session still cannot move across preset ids.

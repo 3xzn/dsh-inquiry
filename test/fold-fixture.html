@@ -23,7 +23,7 @@
     <div class="row" data-chat-turn="1" data-chat-flow-key="a1" data-chat-flow-kind="assistant-step">先给反例，再说定义</div>
 
     <div class="row" data-chat-turn="2" data-chat-flow-key="c2" data-chat-flow-kind="context">
-      <span data-context-summary>求索模式 · 学习反思（轮末）</span>
+      <span data-context-summary>问学 · 学习反思（轮末）</span>
       <div>[dsh-inquiry-reflect] 回顾刚才那一轮……</div>
     </div>
     <div class="row" data-chat-turn="2" data-chat-flow-key="a2" data-chat-flow-kind="assistant-step">已补记 2 条</div>
@@ -35,7 +35,7 @@
     <div class="row" data-chat-turn="3" data-chat-flow-key="a3" data-chat-flow-kind="assistant-step">收到</div>
 
     <div class="row" data-chat-turn="4" data-chat-flow-key="c4" data-chat-flow-kind="context">
-      <span data-context-summary>求索模式 · 学习记忆整理（闲置）</span>
+      <span data-context-summary>问学 · 学习记忆整理（闲置）</span>
       <div>[dsh-inquiry-dream] 整理这个库……</div>
     </div>
     <div class="row" data-chat-turn="4" data-chat-flow-key="a4" data-chat-flow-kind="assistant-step">整理：2 条</div>
@@ -82,7 +82,7 @@
     var bar2 = barOf('2')
     check('bar exists for the reflection turn', bar2 !== null)
     check('bar sits before the first row of that turn', bar2 !== null && bar2.nextElementSibling === rows('2')[0])
-    check('bar label is the summary', bar2 !== null && bar2.textContent.trim() === '求索模式 · 学习反思（轮末）')
+    check('bar label is the summary', bar2 !== null && bar2.textContent.trim() === '问学 · 学习反思（轮末）')
     check('bar is collapsed by aria', bar2 !== null && bar2.querySelector('button').getAttribute('aria-expanded') === 'false')
     check('one bar per task turn', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 2)
 

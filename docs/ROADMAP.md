@@ -1,10 +1,10 @@
 # Roadmap
 
-## 0.5.4 — current (2026-12-05)
+## 0.5.5 — current (2026-12-05)
 
-The preset's display name is 求索模式, formerly 问学. The introduction and the docs no longer define the mode by absence: courses, levels, progress tracking and exams are forms the learner can choose, and the mode is meant to sit beside plugins that provide them. Package, preset id, tools and storage are unchanged.
+The project name is 问学. The Agent preset's display name is 求索模式; the project, package, preset id, tools and storage keep 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. 0.5.5 restored the project name after 0.5.4 applied the rename to the docs as well.
 
-The 0.5.0 substance is still the base: the blueprint, the client half, the delete path and the drift guard.
+The 0.5.4 openness pass stands: courses, levels, progress tracking and exams are forms the learner can choose, and the mode is meant to sit beside plugins that provide them. The 0.5.0 substance is still the base: the blueprint, the client half, the delete path and the drift guard.
 
 ## 0.6.0 — candidates
 
