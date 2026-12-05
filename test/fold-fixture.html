@@ -13,19 +13,17 @@
 </head>
 <body>
 <!--
-  这份 fixture 复制宿主会话流的结构（2026-12-05 读 dsh-client-ui-chat 源码）：
-  流容器 data-slot="conversation.chat.flow"；每行 data-chat-turn / data-chat-flow-kind；
-  插件通知行里有 data-context-summary。client.js 的折叠引擎按这些标记工作。
+  这份 fixture 复制宿主会话流的真实结构（2026-12-05 读 dsh-client-ui-chat 源码，0.2.2-rc.5）：
+  流容器 data-slot="conversation.chat.flow"；每行 data-chat-turn / data-chat-flow-kind。
+  followup 任务消息被宿主建成 turn-trigger（不是 context）；data-context-summary 只在 context 行，
+  所以折叠不能按摘要认轮。这里的任务轮按 turn-trigger + 助手固定回复认。
 -->
 <div id="host">
   <div data-slot="conversation.chat.flow">
     <div class="row" data-chat-turn="1" data-chat-flow-key="u1" data-chat-flow-kind="user">我想学一致连续</div>
     <div class="row" data-chat-turn="1" data-chat-flow-key="a1" data-chat-flow-kind="assistant-step">先给反例，再说定义</div>
 
-    <div class="row" data-chat-turn="2" data-chat-flow-key="c2" data-chat-flow-kind="context">
-      <span data-context-summary>问学 · 学习反思（轮末）</span>
-      <div>[dsh-inquiry-reflect] 回顾刚才那一轮……</div>
-    </div>
+    <div class="row" data-chat-turn="2" data-chat-flow-key="t2" data-chat-flow-kind="turn-trigger">Request · [dsh-inquiry-reflect] 回顾刚才那一轮……</div>
     <div class="row" data-chat-turn="2" data-chat-flow-key="a2" data-chat-flow-kind="assistant-step">已补记 2 条</div>
 
     <div class="row" data-chat-turn="3" data-chat-flow-key="i3" data-chat-flow-kind="context">
@@ -34,11 +32,11 @@
     </div>
     <div class="row" data-chat-turn="3" data-chat-flow-key="a3" data-chat-flow-kind="assistant-step">收到</div>
 
-    <div class="row" data-chat-turn="4" data-chat-flow-key="c4" data-chat-flow-kind="context">
-      <span data-context-summary>问学 · 学习记忆整理（闲置）</span>
-      <div>[dsh-inquiry-dream] 整理这个库……</div>
-    </div>
+    <div class="row" data-chat-turn="4" data-chat-flow-key="t4" data-chat-flow-kind="turn-trigger">Request · [dsh-inquiry-dream] 整理这个库……</div>
     <div class="row" data-chat-turn="4" data-chat-flow-key="a4" data-chat-flow-kind="assistant-step">整理：2 条</div>
+
+    <div class="row" data-chat-turn="5" data-chat-flow-key="t5" data-chat-flow-kind="turn-trigger">Schedule · 别的插件</div>
+    <div class="row" data-chat-turn="5" data-chat-flow-key="a5" data-chat-flow-kind="assistant-step">收到</div>
   </div>
 </div>
 <pre id="results">running…</pre>
@@ -78,6 +76,7 @@
     check('dream turn folded', folded('4'))
     check('real user turn untouched', !dirty('1'))
     check('other plugin notice untouched', !dirty('3'))
+    check('other plugin turn-trigger untouched', !dirty('5'))
 
     var bar2 = barOf('2')
     check('bar exists for the reflection turn', bar2 !== null)

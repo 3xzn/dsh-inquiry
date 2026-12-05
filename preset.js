@@ -74,10 +74,27 @@ function isTaskText(text) {
   return text.includes(REFLECT_MARKER) || text.includes(DREAM_MARKER)
 }
 
-/** 一句「好」「继续」不值得再开一轮反思。 */
+/** 一句「好」「继续」不值得再开一轮反思；但「教我符号学分析」只有 7 个字，不是琐碎。 */
 function isTrivial(text) {
   const t = String(text ?? '').trim()
-  return t.length < 8 || /^(好|嗯|哦|呃|ok|okay|可以|继续|谢谢|收到|行)[。.!！]?$/i.test(t)
+  return /^(好|嗯|哦|呃|ok|okay|可以|继续|谢谢|收到|行|好的|嗯嗯)[。.!！]?$/i.test(t)
+}
+
+/** 峰时窗口结束的时间；不在峰时返回 null。 */
+function nextPeakEnd(date) {
+  const h = date.getHours()
+  if (h >= 9 && h < 12) return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0)
+  if (h >= 14 && h < 18) return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 18, 0, 0, 0)
+  return null
+}
+
+/** 闲置计时：到点若落在峰时，顺延到峰时结束，而不是再加一个完整的三小时。 */
+function dreamDelay(idleMs, avoidPeak) {
+  if (!avoidPeak) return idleMs
+  const due = new Date(Date.now() + idleMs)
+  const end = nextPeakEnd(due)
+  if (end === null) return idleMs
+  return Math.max(idleMs, end.getTime() - Date.now() + 5 * 60 * 1000)
 }
 
 /** 与 meow-memory 一致：北京时间 9–12、14–18 是峰时，整理轮避开。 */
@@ -102,7 +119,7 @@ function protocolText(artifactDir) {
 画像随新情况改；用他的词，不用我造的词。
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
-学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
+学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。answer 事件必须用 answerTo 指向一条已存在的 question 事件；没有先记 question 就先补。open 里写下的未决项会出现在 inquiry_open。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
 要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。
 他要删记录时用 inquiry_forget，删完把 id 报给他；清空整个学习库要他逐字确认。`
@@ -167,7 +184,7 @@ function buildRecorder(mem) {
   return {
     name: 'inquiry_record',
     description:
-      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账；答了哪条疑问就记 answer 事件并用 answerTo 指向它。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
+      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账；answer 事件必须用 answerTo 指向一条已存在的 question 事件，open 里写下的未决项会出现在 inquiry_open。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -197,17 +214,17 @@ function buildRecorder(mem) {
         grounds: { type: 'string', description: '仅 event：根据。' },
         connection: { type: 'string', description: '仅 event：根据与结果怎么连接。' },
         result: { type: 'string', description: '仅 event：答成了什么。' },
-        open: { type: 'string', description: '仅 event：还开着什么。' },
+        open: { type: 'string', description: '仅 event：还开着什么。写下的未决项会出现在 inquiry_open。' },
         response: { type: 'string', description: '仅 event：他做了什么（追问、复述、拒绝、要求换形式、自己讲一遍）。method 也用它记他的反应。' },
         quote: { type: 'string', description: '仅 event：他的原话，逐字。' },
-        answerTo: { type: 'string', description: '仅 event：回答的是哪条疑问（事件 id）。' },
+        answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：必填，指向一条已存在的 question 事件 id。' },
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
         domains: { type: 'array', items: { type: 'string' }, description: '学科或领域，如「数学分析」「操作系统」。' },
         topic: { type: 'string', description: '仅 portrait：这条画像属于哪个主题（如「数学分析」「图像化」）。' },
         evidence: { type: 'array', items: { type: 'string' }, description: 'portrait 与 method：证据（事件 id 或一句情境）。' },
-        supersedes: { type: 'string', description: 'portrait 与 method：这条纠正或取代哪一条的 id。旧条不改。' },
+        supersedes: { type: 'string', description: 'portrait 与 method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。' },
         source: { type: 'string', enum: ['self', 'agent', 'material'], description: '仅 portrait：self 他说的话 / agent 我的观察 / material 资料。默认按 kind 取。' },
         effect: { type: 'string', description: '仅 method：效果。' },
         conditions: { type: 'string', description: '仅 method：条件（什么时候适用）。' },
@@ -330,6 +347,7 @@ function buildForget(mem, logger) {
           kind: { type: 'string' },
           id: { type: 'string' },
           deleted: { type: 'number' },
+          referencesCleared: { type: 'number' },
         },
       },
       render: (_args, value) => [
@@ -338,7 +356,7 @@ function buildForget(mem, logger) {
           text: value.kind === 'all'
             ? `已清空学习库（删除 ${value.deleted} 行）`
             : value.deleted > 0
-              ? `已删除${labelOf(value.kind)}：${value.id}`
+              ? `已删除${labelOf(value.kind)}：${value.id}${value.referencesCleared > 0 ? `（清理 ${value.referencesCleared} 处引用）` : ''}`
               : `${labelOf(value.kind)}里没有这条：${value.id}`,
         },
       ],
@@ -396,12 +414,17 @@ export async function apply(ctx, config = {}) {
       state = {
         agent: null,
         turnSeen: false,
+        turnSubstantive: false,
         lastUserText: '',
         substantive: false,
+        dreamDirty: false,
+        lastDreamAt: 0,
         reflecting: false,
         reflectSince: 0,
         lastReflectAt: 0,
         dreamTimer: null,
+        sendTimer: null,
+        releaseTimer: null,
       }
       states.set(sid, state)
     }
@@ -411,9 +434,11 @@ export async function apply(ctx, config = {}) {
   /** 排一轮插件任务（反思或整理）：先置状态，再 followup 起一个新轮。 */
   const startTask = (state, agent, marker, text) => {
     if (state.reflecting || typeof agent?.followup !== 'function') return
+    if (agent?.status !== undefined && agent.status !== 'idle') return
     state.reflecting = true
     state.reflectSince = Date.now()
-    const sendTimer = setTimeout(() => {
+    state.sendTimer = setTimeout(() => {
+      state.sendTimer = null
       try {
         agent.followup(taskMessage(marker, text))
         ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}`)
@@ -422,32 +447,41 @@ export async function apply(ctx, config = {}) {
         ctx.logger?.warn?.(`dsh-inquiry: 任务轮启动失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
       }
     }, TASK_DELAY_MS)
-    sendTimer.unref?.()
-    const releaseTimer = setTimeout(() => {
+    state.sendTimer.unref?.()
+    state.releaseTimer = setTimeout(() => {
+      state.releaseTimer = null
       if (state.reflecting && Date.now() - state.reflectSince > TASK_RELEASE_MS) state.reflecting = false
     }, TASK_RELEASE_MS)
-    releaseTimer.unref?.()
+    state.releaseTimer.unref?.()
   }
 
-  /** 每轮结束都把闲置计时重新挂上；到点且峰时已过，才起整理轮。 */
+  /** 每轮结束都把闲置计时重新挂上；只有自上次整理后有新活动才起整理轮。 */
   const armDream = (state, agent) => {
     if (!dreamEnabled) return
     if (state.dreamTimer) clearTimeout(state.dreamTimer)
+    state.dreamTimer = null
+    if (!state.substantive || !state.dreamDirty) return
+    const delay = dreamDelay(dreamIdleMs, avoidPeakHours)
     state.dreamTimer = setTimeout(() => {
       state.dreamTimer = null
       try {
-        if (state.reflecting || !state.substantive || (avoidPeakHours && isPeakHour(new Date()))) return armDream(state, agent)
+        if (state.reflecting || !state.substantive || !state.dreamDirty) return
+        if (avoidPeakHours && isPeakHour(new Date())) return armDream(state, agent)
+        state.dreamDirty = false
+        state.lastDreamAt = Date.now()
         startTask(state, agent, DREAM_MARKER, dreamPrompt())
       } catch {
         /* fail-open：整理轮失败不影响会话 */
       }
-    }, dreamIdleMs)
+    }, delay)
     state.dreamTimer.unref?.()
   }
 
   ctx.effect(() => () => {
     for (const state of states.values()) {
       if (state.dreamTimer) clearTimeout(state.dreamTimer)
+      if (state.sendTimer) clearTimeout(state.sendTimer)
+      if (state.releaseTimer) clearTimeout(state.releaseTimer)
     }
     states.clear()
   })
@@ -479,7 +513,16 @@ export async function apply(ctx, config = {}) {
 
       state.turnSeen = true
       state.lastUserText = text
-      if (!isTrivial(text)) state.substantive = true
+      // 真实用户轮一开始就取消闲置计时：整理只能在 idle 之后起，不能插进活跃会话。
+      if (state.dreamTimer) {
+        clearTimeout(state.dreamTimer)
+        state.dreamTimer = null
+      }
+      if (!isTrivial(text)) {
+        state.substantive = true
+        state.turnSubstantive = true
+        state.dreamDirty = true
+      }
 
       const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent) })
       if (!block) return decision
@@ -500,6 +543,7 @@ export async function apply(ctx, config = {}) {
   ctx.on('agent/status', ({ agent, status }) => {
     try {
       if (status !== 'idle') return
+      if (isSubagent(agent)) return
       const sid = sessionOf(agent)
       if (sid === '') return
       const state = stateOf(sid)
@@ -512,11 +556,12 @@ export async function apply(ctx, config = {}) {
         return
       }
       const sawTurn = state.turnSeen
+      const turnSubstantive = state.turnSubstantive
       state.turnSeen = false
+      state.turnSubstantive = false
       if (sawTurn
         && reflectEnabled
-        && state.substantive
-        && !isTrivial(state.lastUserText)
+        && turnSubstantive
         && Date.now() - state.lastReflectAt >= reflectCooldownMs) {
         startTask(state, agent, REFLECT_MARKER, reflectionPrompt())
       }

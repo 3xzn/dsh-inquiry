@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 export const RECORD_KINDS = ['event', 'portrait', 'method', 'material']
 export const EVENT_KINDS = ['question', 'answer', 'observation', 'totalization', 'source']
@@ -277,6 +277,19 @@ export function openMemory(options = {}) {
       throw new Error('object_type 只能是 knowledge 或 idea')
     }
     if (Object.values(fields).every((v) => v === '')) throw new Error('事件至少要有一个非空字段')
+    const answerTo = String(input?.answerTo ?? input?.answer_to ?? '').trim()
+    const methodRef = String(input?.methodRef ?? input?.method_ref ?? '').trim()
+    if (kind === 'answer') {
+      if (answerTo === '') throw new Error('answer 事件必须用 answerTo 指向一条 question 事件')
+      const target = byId('events', answerTo)
+      if (!target) throw new Error(`answerTo 指向的事件不存在：${answerTo}`)
+      if (target.kind !== 'question') throw new Error('answerTo 必须指向 question 事件')
+    } else if (answerTo !== '') {
+      throw new Error('只有 answer 事件可以带 answerTo')
+    }
+    if (methodRef !== '' && !byId('methods', methodRef)) {
+      throw new Error(`methodRef 指向的形式案例不存在：${methodRef}`)
+    }
     const id = `evt-${randomUUID()}`
     insertEvent.run(
       id, now(),
@@ -285,7 +298,7 @@ export function openMemory(options = {}) {
       JSON.stringify(normalizeDomains(input?.domains)),
       String(input?.form ?? '').slice(0, 400), String(input?.situation ?? '').slice(0, 400),
       fields.question, fields.grounds, fields.connection, fields.result, fields.open, fields.response, fields.quote,
-      String(input?.answerTo ?? input?.answer_to ?? ''), String(input?.methodRef ?? input?.method_ref ?? ''),
+      answerTo, methodRef,
       JSON.stringify(Array.isArray(input?.portraitRefs) ? input.portraitRefs : normalizeDomains(input?.portraitRefs)),
       JSON.stringify(Array.isArray(input?.links) ? input.links : normalizeDomains(input?.links)),
     )
@@ -297,13 +310,17 @@ export function openMemory(options = {}) {
     if (!PORTRAIT_KINDS.includes(kind)) throw new Error(`portrait kind 必须是 ${PORTRAIT_KINDS.join(' / ')}`)
     const content = String(input?.content ?? '').trim()
     if (content === '') throw new Error('content 不能为空')
+    const supersedes = String(input?.supersedes ?? '').trim()
+    if (supersedes !== '' && !byId('portrait', supersedes)) {
+      throw new Error(`supersedes 指向的画像不存在：${supersedes}`)
+    }
     const id = `por-${randomUUID()}`
     insertPortrait.run(
       id, now(), kind,
       String(input?.topic ?? '').trim().slice(0, 80),
       content.slice(0, MAX_TEXT),
       JSON.stringify(Array.isArray(input?.evidence) ? input.evidence : normalizeDomains(input?.evidence)),
-      String(input?.supersedes ?? ''),
+      supersedes,
       String(input?.source ?? (kind === 'self' ? 'self' : 'agent')),
     )
     return byId('portrait', id)
@@ -313,6 +330,10 @@ export function openMemory(options = {}) {
     const content = String(input?.content ?? '').trim()
     const form = String(input?.form ?? '').trim()
     if (content === '' || form === '') throw new Error('method 需要 content（内容）与 form（形式）')
+    const supersedes = String(input?.supersedes ?? '').trim()
+    if (supersedes !== '' && !byId('methods', supersedes)) {
+      throw new Error(`supersedes 指向的形式案例不存在：${supersedes}`)
+    }
     const id = `mth-${randomUUID()}`
     insertMethod.run(
       id, now(), content.slice(0, MAX_TEXT), form.slice(0, 600),
@@ -321,7 +342,7 @@ export function openMemory(options = {}) {
       String(input?.conditions ?? '').slice(0, 800),
       JSON.stringify(normalizeDomains(input?.domains)),
       JSON.stringify(Array.isArray(input?.evidence) ? input.evidence : normalizeDomains(input?.evidence)),
-      String(input?.supersedes ?? ''),
+      supersedes,
     )
     return byId('methods', id)
   }
@@ -358,9 +379,23 @@ export function openMemory(options = {}) {
     if (!table) throw new Error('kind 只能是 event / portrait / method / material / all')
     const key = String(id ?? '').trim()
     if (key === '') throw new Error('id 不能为空')
-    if (!byId(table, key)) return { kind, id: key, deleted: 0 }
+    const row = byId(table, key)
+    if (!row) return { kind, id: key, deleted: 0, referencesCleared: 0 }
+    // 删掉一条“纠正”会让它取代的旧判断重新生效；拒绝，并让他先处理旧条。
+    if ((kind === 'portrait' || kind === 'method') && row.supersedes) {
+      throw new Error('这是一条纠正记录；删掉它会让被它取代的旧条重新生效。先删除旧条，或新增一条纠正。')
+    }
+    let referencesCleared = 0
+    if (kind === 'event') {
+      referencesCleared += Number(db.prepare("UPDATE events SET answer_to = '' WHERE answer_to = ?").run(key).changes ?? 0)
+    } else if (kind === 'portrait') {
+      referencesCleared += Number(db.prepare("UPDATE portrait SET supersedes = '' WHERE supersedes = ?").run(key).changes ?? 0)
+    } else if (kind === 'method') {
+      referencesCleared += Number(db.prepare("UPDATE methods SET supersedes = '' WHERE supersedes = ?").run(key).changes ?? 0)
+      referencesCleared += Number(db.prepare("UPDATE events SET method_ref = '' WHERE method_ref = ?").run(key).changes ?? 0)
+    }
     db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(key)
-    return { kind, id: key, deleted: 1 }
+    return { kind, id: key, deleted: 1, referencesCleared }
   }
 
   /** 清空整个学习库；要逐字确认，免得一句话把长期记忆删了。 */
@@ -384,35 +419,43 @@ export function openMemory(options = {}) {
   }
 
   function portraitView({ topic = '', maxChars = 2400 } = {}) {
-    const rows = activeRows('portrait')
-    if (rows.length === 0) {
+    const allRows = activeRows('portrait')
+    if (allRows.length === 0) {
       return {
         text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。',
         ids: [],
       }
     }
-    const by = (k) => rows.filter((r) => r.kind === k)
+    // 带 topic 的画像只在该主题下适用；topic 为空的是全局条目。视图里也要把 topic 标出来，
+    // 否则符号学的边界会在数学会话里被当成通用规则。
+    const matchTopic = (r) => topic === '' || r.topic === '' || r.topic.includes(topic) || topic.includes(r.topic)
+    const rowsFor = (kind) => allRows.filter((r) => r.kind === kind
+      && (matchTopic(r) || (kind === 'observation' && r.content.includes(topic))))
+    const tag = (r) => (r.topic ? `（${r.topic}）` : '')
     const sections = []
     const add = (title, lines) => {
       if (lines.length > 0) sections.push(`${title}\n${lines.join('\n')}`)
     }
-    add('边界（不要做什么）', by('boundary').map((r) => `- ${r.content}`))
-    add('目标', by('goal').map((r) => `- ${r.content}`))
-    add('最近状态', by('state')
+    add('边界（不要做什么）', rowsFor('boundary').map((r) => `- ${tag(r)}${r.content}`))
+    add('目标', rowsFor('goal').map((r) => `- ${tag(r)}${r.content}`))
+    add('最近状态', rowsFor('state')
       .filter((r) => now() - r.at <= 7 * 86400000)
       .slice(0, 3)
-      .map((r) => `- [${iso(r.at)}] ${r.content}`))
-    add('语言（他用或他拒的词）', by('language').map((r) => `- ${r.content}`))
-    add('自我描述', by('self').slice(0, 6).map((r) => `- [${iso(r.at)}] ${r.content}`))
-    const observations = topic === ''
-      ? by('observation')
-      : by('observation').filter((r) => (r.topic && r.topic.includes(topic)) || r.content.includes(topic))
-    add('最近观察', observations.slice(0, 8).map((r) => `- [${iso(r.at)}] ${r.content}`))
+      .map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
+    add('语言（他用或他拒的词）', rowsFor('language').map((r) => `- ${tag(r)}${r.content}`))
+    add('自我描述', rowsFor('self').slice(0, 6).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
+    add('最近观察', rowsFor('observation').slice(0, 8).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
+    if (sections.length === 0) {
+      return {
+        text: `【学习者画像】\n没有与「${topic}」匹配的画像；按当前内容与人现定。`,
+        ids: [],
+      }
+    }
     const body = sections.join('\n\n')
     const text = `【学习者画像】\n这些是学习关系里的判断，不是他的属性；说不对就改。\n\n${body}\n\n（来源分 self 与 observation；纠正＝新增一条并指向旧条，旧条不改。）`
     return {
       text: text.length > maxChars ? `${text.slice(0, maxChars)}…` : text,
-      ids: rows.map((r) => r.id),
+      ids: allRows.map((r) => r.id),
     }
   }
 
@@ -471,17 +514,28 @@ export function openMemory(options = {}) {
   }
 
   function openQuestions({ domain = '', k = 10 } = {}) {
-    const rows = db.prepare(`
+    const questions = db.prepare(`
       SELECT * FROM events e
       WHERE e.kind = 'question'
-        AND NOT EXISTS (SELECT 1 FROM events a WHERE a.answer_to = e.id)
+        AND NOT EXISTS (SELECT 1 FROM events a WHERE a.kind = 'answer' AND a.answer_to = e.id)
       ORDER BY e.at DESC LIMIT 200
     `).all().map(toRow)
-    const picked = domain === '' ? rows : rows.filter((e) => e.domains.includes(domain))
-    const list = picked.slice(0, k)
+    // `open` 是自由文本里的未决项；它没有对应的 question 事件，但同样要能被取回。
+    const openNotes = db.prepare(`
+      SELECT * FROM events e
+      WHERE e.open <> '' AND e.kind <> 'question'
+      ORDER BY e.at DESC LIMIT 200
+    `).all().map(toRow)
+    const rows = [...questions, ...openNotes]
+      .filter((e) => domain === '' || e.domains.includes(domain))
+      .sort((a, b) => b.at - a.at)
+    const list = rows.slice(0, k)
     if (list.length === 0) return { text: '没有未答的疑问。', ids: [] }
+    const line = (e) => e.kind === 'question'
+      ? `- [${iso(e.at)}]${e.object ? ` ${e.object}：` : ' '}${truncate(e.question || e.quote || e.result, 240)}（id=${e.id}）`
+      : `- [${iso(e.at)}]${e.object ? ` ${e.object}：` : ' '}${truncate(e.open, 240)}（id=${e.id}，open 字段）`
     return {
-      text: list.map((e) => `- [${iso(e.at)}]${e.object ? ` ${e.object}：` : ' '}${truncate(e.question || e.quote || e.result, 240)}（id=${e.id}）`).join('\n'),
+      text: list.map(line).join('\n'),
       ids: list.map((e) => e.id),
     }
   }
@@ -688,5 +742,5 @@ export function openMemory(options = {}) {
 
 function messageKey(text) {
   const s = String(text ?? '')
-  return `${s.length}:${s.slice(0, 120)}`
+  return `${s.length}:${createHash('sha256').update(s).digest('hex').slice(0, 32)}`
 }

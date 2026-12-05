@@ -2,12 +2,17 @@
  * dsh-inquiry / client.js — 客户端半边：把问学的任务轮（轮末反思、闲置整理）折成一条状态行。
  *
  * 为什么是 DOM 层：会话流只按 ChatNodeKind 暴露插槽，插件任务轮不是一种 kind；替换 context 那一种
- * 会把所有插件的通知行一起盖掉。所以照 meow-memory 的做法，按渲染出来的摘要认轮、按 data-chat-turn
- * 归组、用一个属性选择器隐藏，点开才看正文。宿主的标记（2026-12-05 读 dsh-client-ui-chat 源码确认）：
+ * 会把所有插件的通知行一起盖掉。所以照 meow-memory 的做法，按任务轮的节点类型与结尾一行认轮、按
+ * data-chat-turn 归组、用一个属性选择器隐藏，点开才看正文。宿主的标记（2026-12-05 读 dsh-client-ui-chat
+ * 源码并在 0.2.2-rc.5 上核对）：
  *
  *   流容器   [data-slot="conversation.chat.flow"]
  *   每一行   div[data-chat-turn="N"][data-chat-flow-key][data-chat-flow-kind]
- *   通知摘要 [data-context-summary]（我们写的是「问学 · 学习反思（轮末）」这类）
+ *   任务轮   起点是 [data-chat-flow-kind="turn-trigger"]。agent.followup 的消息会被宿主建成
+ *            turn-trigger，不是 context；context 才有 [data-context-summary]。所以按摘要认轮
+ *            在当前宿主上永远找不到。
+ *   认轮依据 同一轮里没有 user/steering 行，且有一个 assistant-step 行以「已补记 / 无需记忆 /
+ *            整理： / 无需整理」开头（两个 prompt 都把最后输出固定成这几种）。
  *
  * 失败时闭上嘴：认不出轮就什么都不做，绝不误折别的消息。模型侧的文本不受影响。
  *
@@ -20,7 +25,10 @@
   var FOLD_ATTR = 'data-dsh-inquiry-folded'
   var BAR_ATTR = 'data-dsh-inquiry-bar'
   var STYLE_ID = 'dsh-inquiry-fold-css'
-  var SUMMARY_RE = /学习反思|学习记忆整理/
+  var TASK_REPLY_RE = /(?:^|\n)\s*(已补记|无需记忆|整理：|无需整理)/
+  var DREAM_REPLY_RE = /^(整理：|无需整理)/
+  var LABEL_REFLECT = '问学 · 学习反思（轮末）'
+  var LABEL_DREAM = '问学 · 学习记忆整理（闲置）'
 
   var CSS = [
     '[' + FOLD_ATTR + '="true"] { display: none !important; }',
@@ -65,19 +73,40 @@
     return out
   }
 
-  /** turn → 这一轮的通知摘要文本；只认问学自己的摘要。 */
+  /**
+   * turn → { label }；只认问学自己的任务轮。
+   * 任务轮 = 同一轮里没有 user/steering 行 + 有 turn-trigger 行 + 助手最后一行是固定输出。
+   * 这样既不会把真实用户轮折掉，也不会把别的插件的 turn-trigger 折掉。
+   */
   function taskTurns(flow) {
-    var map = {}
+    var byTurn = {}
     var rows = rowsOf(flow)
     for (var i = 0; i < rows.length; i++) {
-      var node = rows[i].querySelector('[data-context-summary]')
-      if (node === null) continue
-      var text = String(node.textContent || '').trim()
-      if (!SUMMARY_RE.test(text)) continue
       var turn = rows[i].getAttribute('data-chat-turn')
-      if (turn !== null && !map[turn]) map[turn] = text
+      if (turn === null) continue
+      if (!byTurn[turn]) byTurn[turn] = []
+      byTurn[turn].push(rows[i])
     }
-    return map
+    var out = {}
+    for (var key in byTurn) {
+      if (!Object.prototype.hasOwnProperty.call(byTurn, key)) continue
+      var own = byTurn[key]
+      var hasHuman = false
+      var hasTrigger = false
+      var reply = ''
+      for (var j = 0; j < own.length; j++) {
+        var kind = own[j].getAttribute('data-chat-flow-kind')
+        if (kind === 'user' || kind === 'steering') hasHuman = true
+        if (kind === 'turn-trigger') hasTrigger = true
+        if (kind === 'assistant-step') {
+          var hit = String(own[j].textContent || '').match(TASK_REPLY_RE)
+          if (hit !== null && reply === '') reply = hit[1]
+        }
+      }
+      if (hasHuman || !hasTrigger || reply === '') continue
+      out[key] = { label: DREAM_REPLY_RE.test(reply) ? LABEL_DREAM : LABEL_REFLECT }
+    }
+    return out
   }
 
   function barsOf(flow) {
@@ -155,7 +184,8 @@
           else own[k].setAttribute(FOLD_ATTR, 'true')
         }
         if (button !== null) {
-          var label = open ? turns[turn] + ' · 收起' : turns[turn]
+          var text = turns[turn].label
+          var label = open ? text + ' · 收起' : text
           if (button.textContent !== label) button.textContent = label
           button.setAttribute('aria-expanded', open ? 'true' : 'false')
           button.title = open ? '收起这一轮' : '展开这一轮的全文'

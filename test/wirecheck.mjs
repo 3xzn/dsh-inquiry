@@ -290,6 +290,51 @@ try {
   check('idle consolidation starts a dream turn', dreamFollowups.length === 1, `got ${dreamFollowups.length}`)
   check('dream carries the marker', dreamFollowups[0]?.content[0].text.includes('[dsh-inquiry-dream]') === true)
   check('dream is plugin-sourced', dreamFollowups[0]?.source.kind === 'plugin:dsh-inquiry')
+  dreamStatus({ agent: dreamAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('dream does not re-arm without new activity', dreamFollowups.length === 1, `got ${dreamFollowups.length}`)
+  const dreamTurn2 = userMessage('再补一条：这样的形式下次还能用吗？')
+  await dreamPre({ agent: dreamAgent, messages: [dreamTurn2], signal: { aborted: false } }, () => enter([dreamTurn2]))
+  dreamStatus({ agent: dreamAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('new activity re-arms a dream', dreamFollowups.length === 2, `got ${dreamFollowups.length}`)
+
+  // 短消息不跳过反思：「教我符号学分析」只有 7 个字
+  const shortAgent = makeAgent({ id: 'sess-short' })
+  shortAgent.followup = (message) => followups.push(message)
+  const shortTurn = userMessage('教我符号学分析')
+  await handler({ agent: shortAgent, messages: [shortTurn], signal: { aborted: false } }, () => enter([shortTurn]))
+  statusHandler({ agent: shortAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('a short real question still reflects', followups.length === 2, `got ${followups.length}`)
+
+  // 用户轮开始时要取消待发的整理计时器
+  const cancelFollowups = []
+  const cancelListeners = []
+  const cancelCtx = {
+    effect: (callback) => {
+      const dispose = callback()
+      if (typeof dispose === 'function') dreamDisposers.push(dispose)
+      return dispose
+    },
+    tools: { register: () => () => {} },
+    systemPrompt: { section: () => () => {} },
+    on: (event, listener) => cancelListeners.push({ event, listener }),
+    logger,
+  }
+  await preset.apply(cancelCtx, { homeDir: join(root, 'dream-cancel'), reflect: false, dream: true, dreamIdleMs: 120, avoidPeakHours: false })
+  const cancelPre = cancelListeners.find((entry) => entry.event === 'agent/pre-step').listener
+  const cancelStatus = cancelListeners.find((entry) => entry.event === 'agent/status').listener
+  const cancelAgent = makeAgent({ id: 'sess-dream-cancel' })
+  cancelAgent.followup = (message) => cancelFollowups.push(message)
+  const cancelFirst = userMessage('这条先让会话进入闲置')
+  await cancelPre({ agent: cancelAgent, messages: [cancelFirst], signal: { aborted: false } }, () => enter([cancelFirst]))
+  cancelStatus({ agent: cancelAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  const cancelSecond = userMessage('这条在计时器到点前打断')
+  await cancelPre({ agent: cancelAgent, messages: [cancelSecond], signal: { aborted: false } }, () => enter([cancelSecond]))
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('a user turn cancels the pending dream timer', cancelFollowups.length === 0, `got ${cancelFollowups.length}`)
 
   // host 半边也能装配（只测注册面与懒打开）
   const hostTools = []

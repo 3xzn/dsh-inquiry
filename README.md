@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.5" src="https://img.shields.io/badge/version-0.5.5-2f6fb0">
+  <img alt="Version 0.5.6" src="https://img.shields.io/badge/version-0.5.6-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
-  <img alt="Node 22.5 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
-  <img alt="Tests: 66 + 58 + 6" src="https://img.shields.io/badge/tests-66%20%2B%2058%20%2B%206-2f855a">
+  <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
+  <img alt="Tests: 80 + 62 + 6" src="https://img.shields.io/badge/tests-80%20%2B%2062%20%2B%206-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -51,13 +51,13 @@ One local SQLite library, four tables. They are the minimum structure that makes
 
 ## How it behaves
 
-**Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with three to five form cases that match the current topic. They are given as past attempts, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
+**Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with up to five form cases that match the current topic (fewer when the library is small; a note when none match). They are given as past attempts, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
 
-**Reflection.** When a real turn ends and the agent goes idle, one task turn reviews it in the same session and writes what the teaching turn missed. It is skipped for subagents, trivial replies and within 60 seconds of the previous reflection. It never rewrites events.
+**Reflection.** When a real turn ends and the agent goes idle, one task turn reviews it in the same session and writes what the teaching turn missed. It is skipped for subagents, exact one-word replies ("好", "继续", …) and within 60 seconds of the previous reflection. A seven-character real question is not trivial. It never rewrites events.
 
-**Consolidation.** Three hours after the last activity, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped.
+**Consolidation.** Three hours after the last activity, and only if there was new activity since the last consolidation, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped by moving to the end of the window, not by adding another three hours.
 
-The client half folds both task turns into one status row in the transcript; the model-facing text is untouched.
+The client half recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`已补记` / `无需记忆` / `整理：` / `无需整理`), and folds it into one status row. Turns with a user or steering row, and other plugins' triggers, are left alone. It fails closed; the model-facing text is untouched.
 
 ## Working with other learning plugins
 
@@ -70,10 +70,10 @@ One boundary to know: installing or removing plugins inside this preset goes bac
 | Tool | Scope | Purpose |
 |---|---|---|
 | `inquiry_record` | this mode only | write one event / portrait / method / material |
-| `inquiry_forget` | this mode only | delete one record, or empty the library after an explicit confirmation |
-| `inquiry_portrait` | global, read-only | portrait view, by topic |
+| `inquiry_forget` | this mode only | delete one record (a correction is refused; references are cleared), or empty the library after an explicit confirmation |
+| `inquiry_portrait` | global, read-only | portrait view, by topic; entries carry their topic |
 | `inquiry_methods` | global, read-only | form cases, by content or domain |
-| `inquiry_open` | global, read-only | questions that no answer event points at |
+| `inquiry_open` | global, read-only | questions that no answer event points at, plus the `open` text on events |
 | `inquiry_trace` | global, read-only | events by object, domain, link or query |
 | `inquiry_read` | global, read-only | one record by id |
 
@@ -81,7 +81,9 @@ The read-only tools are visible in every mode, so another session can ask how th
 
 ## Install
 
-Requirements: DSH ≥ 0.2.2-rc.5, Node ≥ 22.5.
+Requirements: DSH ≥ 0.2.2-rc.5, Node ≥ 22.13 (`node:sqlite` is unflagged from 22.13).
+
+`plugin_manager` is an agent tool, not a shell command: ask the agent in DSH to run it, or install the bundle from the plugin market.
 
 ```
 plugin_manager install_bundle github:3xzn/dsh-inquiry
@@ -99,7 +101,8 @@ Then create a session and pick **求索模式 / Inquiry**. No dependencies are i
 
 - Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 3`).
 - Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/`, where the mode is told to put anything worth keeping.
-- Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use. For a single record use `inquiry_forget`, which reports the deleted id.
+- Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use. For a single record use `inquiry_forget`, which reports the deleted id and any references it cleared.
+- The library runs in WAL mode. Back up the whole directory, including `-wal` and `-shm`; copying `learn.db` alone can lose recent writes.
 
 ## Config
 
@@ -113,11 +116,11 @@ The preset half also accepts `reflect` (default `true`), `dream` (default `true`
 npm test
 ```
 
-No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirecheck.mjs` (preset half against a stubbed host, including reflection and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; it reports SKIP when no DSH installation is found). `test/fold-fixture.html` exercises the client-side folding engine in a browser against markup copied from the host's chat flow.
+No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirecheck.mjs` (preset half against a stubbed host, including reflection and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: a `turn-trigger` row plus the assistant's fixed reply, not a `context` row.
 
 ## Status
 
-0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The introduction says what the mode does and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.6 fixes the client fold for the real host (a `followup` task turn is a `turn-trigger`, not a `context`), stops consolidation from re-arming forever, removes the length rule that skipped seven-character real questions, enforces `answerTo`/`supersedes` integrity, makes `inquiry_open` include the `open` text, scopes portraits by topic, and raises the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The introduction says what the mode does and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
 
 The project has been named three times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学. On 2026-12-05 the Agent preset's display name changed to 求索模式; the project name stays 问学. Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 

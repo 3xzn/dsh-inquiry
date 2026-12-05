@@ -2,6 +2,16 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.6] — 2026-12-05
+
+- **Client fold fixed for the real host.** A `followup` task turn is rendered as `turn-trigger`, not `context`; `data-context-summary` only exists on `context` rows, so the 0.5.0 match never fired. The fold now recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`已补记` / `无需记忆` / `整理：` / `无需整理`), and skips turns with user/steering rows or other plugins' triggers. The browser fixture now uses the real markup.
+- **Consolidation no longer re-arms forever.** A `dreamDirty` flag is set by a substantive user turn and cleared when a dream starts; `armDream` does nothing when it is false. A real user turn clears the pending idle timer, so a dream cannot fire mid-turn. Peak-hour delay is computed to the end of the window instead of adding another three hours.
+- **Short real messages are no longer skipped.** `isTrivial` drops the `< 8` length rule; a seven-character question still gets a reflection. A per-turn `turnSubstantive` flag replaces the last-message check, so a trivial steer no longer cancels a substantive turn. Subagent sessions are excluded from the idle scheduler.
+- **Data integrity.** `answer` events must carry `answerTo` pointing at an existing `question`; only `answer` events may carry `answerTo`; `supersedes` and `methodRef` must point at existing rows. `inquiry_open` only counts `kind='answer'` as closing a question and also lists the `open` text of events. Deleting a correction is refused (it would revive the statement it superseded); deleting a superseded row clears the pointer.
+- **Topic-scoped portraits.** The portrait view labels every entry with its topic and excludes entries from a different topic when a topic is known, so a semiotics boundary is not injected unlabelled into a maths session.
+- **Release engineering.** `engines.node` is `>=22.13.0` (`node:sqlite` is unflagged from 22.13); `peerDependencies` is no longer marked optional; `files` ships the tests; the drift check takes `DSH_INSTALL_DIR` instead of a hard-coded machine path.
+- Tests: 80 + 62 + 6.
+
 ## [0.5.5] — 2026-12-05
 
 - **Restored the project name to 问学.** 0.5.4 renamed the Agent preset's display name to 求索模式, but the same string was also applied to the READMEs, docs, locale titles, the protocol header, task summaries, logs and package metadata, which changed the project's Chinese name. 0.5.5 keeps 求索模式 only as the preset display name.

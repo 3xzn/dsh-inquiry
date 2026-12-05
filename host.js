@@ -76,7 +76,7 @@ export async function apply(ctx, config = {}) {
 
   register({
     name: 'inquiry_open',
-    description: '只读学习记忆：未答的疑问。一条疑问如果有 answer 事件指向它，就不再算未答。',
+    description: '只读学习记忆：未答的疑问。没有 answer 事件指向的 question 事件，加上事件 open 字段里写下的未决项。',
     parameters: {
       type: 'object',
       additionalProperties: false,

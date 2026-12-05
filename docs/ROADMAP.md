@@ -1,6 +1,10 @@
 # Roadmap
 
-## 0.5.5 — current (2026-12-05)
+## 0.5.6 — current (2026-12-05)
+
+Fixed after the 0.5.5 evaluation: the client fold matches the real host node type (`turn-trigger` + the assistant's fixed reply, not `context` + `data-context-summary`); consolidation has a `dreamDirty` guard and no longer re-arms forever; a real user turn cancels the pending idle timer; peak-hour delay goes to the end of the window; short real questions are no longer classified as trivial; `answerTo`/`supersedes` are validated; `inquiry_open` includes the `open` text; portraits are topic-scoped and labelled; the Node floor is 22.13; the drift check takes `DSH_INSTALL_DIR` instead of a hard-coded path.
+
+## 0.5.5 — previous (2026-12-05)
 
 The project name is 问学. The Agent preset's display name is 求索模式; the project, package, preset id, tools and storage keep 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. 0.5.5 restored the project name after 0.5.4 applied the rename to the docs as well.
 
@@ -10,11 +14,13 @@ The 0.5.4 openness pass stands: courses, levels, progress tracking and exams are
 
 Not promised, in rough order of value:
 
-1. **Trial data first.** The repository stays private until the folding and the memory features have been used a handful of times (`PD-0143`). What that trial should produce: at least ten real turns with at least two method cases that were written by reflection rather than by hand, and one portrait correction that actually changed a later form.
+1. **Trial data first.** The repository stays private until the 0.5.6 folding and the memory features have been used a handful of times (`PD-0143`). What that trial should produce: at least ten real turns with at least two method cases that were written by reflection rather than by hand, and one portrait correction that actually changed a later form.
 2. **One shared run with a course or exam plugin.** The docs now say the two can sit together; no one has yet run a session with both open. Before 0.6, do one real run and record what each side wrote.
 3. **A concrete wording for "no single criterion".** The reflection prompt states the principle (judge by object and intent), but there is no checkable form for it yet. Candidate: make the reflection turn answer three questions before writing — what was the object, what did he want from it, what would count as answered for *that* object — and store the answers on the event.
-4. **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation between events in different domains is the smallest step, but it needs a design that does not reintroduce a taxonomy.
-5. **Export.** The library is local and deletable; a readable export (Markdown per event, one file per month) would make the memory inspectable without SQL. Not planned in 0.5.x because deletion was the more urgent obligation.
+4. **Object types beyond knowledge/idea.** `object_type` is a two-value enum, but INTENT §4 also names mathematical ability and exams as objects with their own criteria. Decide whether to extend the enum or make the object type free text plus an `intent` field; do not add a taxonomy by accident.
+5. **Reflection cost.** Every non-trivial turn triggers one full-context reflection turn, so a long session roughly doubles its input tokens. Decide a cheaper policy: every N turns, only after record-worthy turns, or a smaller model where the host allows it.
+6. **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation between events in different domains is the smallest step, but it needs a design that does not reintroduce a taxonomy.
+7. **Export.** The library is local and deletable; a readable export (Markdown per event, one file per month) would make the memory inspectable without SQL. Not planned in 0.5.x because deletion was the more urgent obligation.
 
 ## Not planned
 

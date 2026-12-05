@@ -108,6 +108,16 @@ try {
   check('portrait view drops superseded state', view.text.includes('连着讲两小时') && !view.text.includes('没有整块时间'))
   check('portrait view marks relation', view.text.includes('不是他的属性'))
   check('superseded row still readable', mem.read('portrait', oldState.id)?.content.includes('没有整块时间') === true)
+  const imageView = mem.portraitView({ topic: '图像化' })
+  check('portrait view labels topic', imageView.text.includes('（图像化）'))
+  check('portrait view filters other topics', !view.text.includes('多列表格'))
+  let badPortraitSupersede = false
+  try {
+    mem.recordPortrait({ kind: 'state', content: 'x', supersedes: 'por-nope' })
+  } catch {
+    badPortraitSupersede = true
+  }
+  check('portrait rejects missing supersedes', badPortraitSupersede)
 
   // 事件：疑问 → 回答
   const question = mem.recordEvent({
@@ -135,6 +145,34 @@ try {
   })
   check('event answer', answer.answer_to === question.id && answer.links.includes(question.id))
   check('answered question leaves the open list', !mem.openQuestions().ids.includes(question.id))
+  let answerWithoutTo = false
+  try {
+    mem.recordEvent({ kind: 'answer', object: 'x', result: 'y' })
+  } catch {
+    answerWithoutTo = true
+  }
+  check('answer event requires answerTo', answerWithoutTo)
+  let answerWithMissingTo = false
+  try {
+    mem.recordEvent({ kind: 'answer', object: 'x', result: 'y', answerTo: 'evt-nope' })
+  } catch {
+    answerWithMissingTo = true
+  }
+  check('answer event rejects missing answerTo', answerWithMissingTo)
+  let answerToAnswer = false
+  try {
+    mem.recordEvent({ kind: 'answer', object: 'x', result: 'y', answerTo: answer.id })
+  } catch {
+    answerToAnswer = true
+  }
+  check('answerTo must point at a question', answerToAnswer)
+  let nonAnswerWithTo = false
+  try {
+    mem.recordEvent({ kind: 'observation', object: 'x', result: 'y', answerTo: question.id })
+  } catch {
+    nonAnswerWithTo = true
+  }
+  check('non-answer rejects answerTo', nonAnswerWithTo)
 
   // 形式案例
   const method = mem.recordMethod({
@@ -163,6 +201,13 @@ try {
   check('method supersede', mem.methodCases({ text: '一致连续' }).ids.includes(replaced.id))
   check('superseded method hidden', !mem.methodCases({ text: '一致连续' }).ids.includes(method.id))
   check('methods view keeps full fields', mem.methodsView({ domain: '数学分析' }).text.includes('先画图'))
+  let badMethodSupersede = false
+  try {
+    mem.recordMethod({ content: 'x', form: 'y', supersedes: 'mth-nope' })
+  } catch {
+    badMethodSupersede = true
+  }
+  check('method rejects missing supersedes', badMethodSupersede)
 
   // 资料
   const material = mem.recordMaterial({
@@ -252,6 +297,33 @@ try {
   check('stats materials', counts.materials === 1, JSON.stringify(counts))
   check('stats sessions', counts.sessions === 2, JSON.stringify(counts))
   console.log('stats:', JSON.stringify(stats.rows))
+
+  // 删除与未决项的独立库：避免改动上面的计数
+  {
+    const forgetHome = join(root, 'forget')
+    const fm = openMemory({ homeDir: forgetHome })
+    const old = fm.recordPortrait({ kind: 'state', content: '旧状态，应该被取代' })
+    const fixed = fm.recordPortrait({ kind: 'state', content: '新状态，当前有效', supersedes: old.id })
+    let refused = false
+    try {
+      fm.forget('portrait', fixed.id)
+    } catch {
+      refused = true
+    }
+    check('forget refuses to delete a correction', refused)
+    check('old statement stays hidden', !fm.portraitView().text.includes('旧状态'))
+    fm.forget('portrait', old.id)
+    check('forget clears the supersedes pointer', fm.read('portrait', fixed.id).supersedes === '')
+    check('correction stays active', fm.portraitView().text.includes('新状态'))
+
+    const q = fm.recordEvent({ kind: 'question', object: '临时', question: '这条会被回答吗？' })
+    const a = fm.recordEvent({ kind: 'answer', object: '临时', result: '答了', answerTo: q.id })
+    fm.forget('event', a.id)
+    check('deleting an answer reopens the question', fm.openQuestions().ids.includes(q.id))
+    const note = fm.recordEvent({ kind: 'observation', object: '临时', result: '观察', open: '这条还没答' })
+    check('open text appears in open questions', fm.openQuestions().ids.includes(note.id))
+    fm.close()
+  }
 
   // 重新打开同一个库：数据还在，版本不重复迁移
   mem.close()

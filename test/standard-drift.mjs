@@ -14,8 +14,9 @@
  * 读 app.asar 不解包：asar 头是 [uint32 4][uint32 headerSize][uint32 jsonLen][json][offset/size 数据]，
  * 这里按头里的 offset/size 只读目标文件。这样不需要 Electron，也能在纯 Node 下跑。
  *
- * 环境变量：DSH_INSTALL_DIR — DSH 安装目录，或直接指向 app.asar。
- * 运行：node test/standard-drift.mjs
+ * 环境变量：DSH_INSTALL_DIR — DSH 安装目录，或直接指向 app.asar。不设则打印 SKIP 并退出 0；
+ * 本仓不写死任何本机安装路径。
+ * 运行：DSH_INSTALL_DIR=<安装目录> node test/standard-drift.mjs
  */
 
 import { openSync, readSync, closeSync, readFileSync, statSync } from 'node:fs'
@@ -93,7 +94,6 @@ function candidates() {
     out.push(dir)
     out.push(join(dir, 'resources', 'app.asar'))
   }
-  out.push('E:\\DSH NEXT\\resources\\app.asar')
   return [...new Set(out)]
 }
 

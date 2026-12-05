@@ -9,7 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [22, 24]
+        # 22.13.0 is the first release where node:sqlite is unflagged; keep it pinned so the
+        # declared engine floor is actually exercised instead of resolving to the latest 22.x.
+        node: ['22.13.0', 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

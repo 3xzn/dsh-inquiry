@@ -48,19 +48,27 @@ Injecting the cases as rules would make the agent apply them blindly. Not inject
 
 Writing memory inside the teaching turn was tried and rejected: it splits one turn's attention and loses what happens after the last message. Instead the preset listens for `agent/status === 'idle'` and queues one ordinary turn with a plugin-sourced notice. That turn sees the finished conversation in context, so nothing is re-uploaded, and it writes with the same `inquiry_record` the teaching turn uses.
 
-Consolidation is the same mechanism on an idle timer. It may add method cases and supersede portraits; it may not rewrite events.
+Consolidation is the same mechanism on an idle timer, with two extra guards: a `dreamDirty` flag is set by a substantive user turn and cleared when a dream starts (so an open session does not consolidate every three hours forever), and a real user turn clears the pending timer (so a dream does not fire mid-turn). It may add method cases and supersede portraits; it may not rewrite events.
 
 Both are fail-open: if the task turn cannot start, the conversation is untouched.
 
 ## 7 The client half folds at the DOM level
 
-The chat flow exposes no slot for "this turn is a plugin task", and replacing the `context` node kind would shadow every plugin notice. The client half therefore does what meow-memory does: it finds the task turns by their rendered summary, groups the flow rows by their `data-chat-turn` attribute, hides them with one attribute selector, and inserts one toggle row before the first of them.
+The chat flow exposes no slot for "this turn is a plugin task", and replacing the `context` node kind would shadow every plugin notice. The client half therefore does what meow-memory does: it groups the flow rows by their `data-chat-turn` attribute and hides them with one attribute selector.
+
+The hard part is recognising the task turn. A `followup` message is a waking input: the host renders it as `turn-trigger`, not `context`, so `data-context-summary` is not present. The fold therefore requires all three:
+
+- a `turn-trigger` row in the turn;
+- no `user` or `steering` row in the same turn;
+- an `assistant-step` row whose text starts with the fixed reply the prompt requires (`已补记` / `无需记忆` / `整理：` / `无需整理`).
+
+Turns that fail any condition are left alone, including other plugins' `turn-trigger` rows. `data-context-summary` is still the right marker for `context` rows, but it is not used for task turns.
 
 Consequences worth knowing:
 
-- It depends on host markup (`[data-slot="conversation.chat.flow"]`, `[data-chat-turn]`, `[data-context-summary]`), so a DSH UI refactor can break it. It fails closed: no match, no change.
+- It depends on host markup (`[data-slot="conversation.chat.flow"]`, `[data-chat-turn]`, `[data-chat-flow-kind]`) and on the assistant keeping the one-line reply, so a DSH UI refactor or a prompt change can break it. It fails closed: no match, no change.
 - The model-facing text is untouched; folding is display only.
-- `test/fold-fixture.html` runs the same engine against markup copied from the host, so a break shows up before shipping.
+- `test/fold-fixture.html` runs the same engine against the host's real shape: a `turn-trigger` row plus the assistant reply, not a `context` row. The earlier fixture used `context` and passed while the real fold did nothing; that is the failure mode this section now guards against.
 
 ## 8 Artwork rules for the icon
 
