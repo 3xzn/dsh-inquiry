@@ -1,6 +1,6 @@
 # Why four tables and an asymmetric injection
 
-This is the design note behind `dsh-learning-memory`. It is deliberately short: the point is not a theory of education, but four choices that decide what the plugin can remember.
+This is the design note behind `dsh-inquiry`. It is deliberately short: the point is not a theory of education, but four choices that decide what the plugin can remember.
 
 ## 1. Learning is an activity between three things, not a curriculum
 

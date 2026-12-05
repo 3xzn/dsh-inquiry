@@ -28,7 +28,7 @@ function check(name, condition, detail = '') {
   }
 }
 
-const root = mkdtempSync(join(tmpdir(), 'dsh-learning-memory-'))
+const root = mkdtempSync(join(tmpdir(), 'dsh-inquiry-'))
 console.log(`root: ${root}`)
 console.log(`kinds: ${RECORD_KINDS.join(', ')} / ${EVENT_KINDS.join(', ')} / ${PORTRAIT_KINDS.join(', ')}`)
 

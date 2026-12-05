@@ -1,6 +1,6 @@
-# dsh-learning-memory
+# dsh-inquiry
 
-A **Learning mode** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH): an agent preset that remembers the person it studies with, instead of running a course.
+**问学 (Inquiry)** — a learning mode for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH): an agent preset that remembers the person it studies with, instead of running a course.
 
 Most "learning mode" plugins hand you a roadmap, a chapter list and a progress bar. This one starts from the opposite thesis: a course is a projection onto a person that was never asked for. What actually carries a second session forward is much narrower — **what this person asked, what I tried, what happened, and what is still open**.
 
@@ -37,26 +37,26 @@ The read-only tools are visible in every mode so another session can ask "how do
 Requirements: DSH ≥ 0.2.2-rc.5, Node ≥ 22.5.
 
 ```
-plugin_manager install_bundle github:3xzn/dsh-learning-memory
+plugin_manager install_bundle github:3xzn/dsh-inquiry
 ```
 
 or point it at a local checkout:
 
 ```
-plugin_manager install_bundle /absolute/path/to/dsh-learning-memory
+plugin_manager install_bundle /absolute/path/to/dsh-inquiry
 ```
 
-Then create a session and pick **学习模式 / Learning mode**. No dependencies are installed: the memory layer only uses `node:sqlite`.
+Then create a session and pick **问学 / Inquiry**. No dependencies are installed: the memory layer only uses `node:sqlite`.
 
 ## Data
 
-- Library: `$DSH_HOME/storages/dsh-learning-memory/learn.db` (SQLite, WAL, `user_version = 3`).
-- Artifacts: `$DSH_HOME/storages/dsh-learning-memory/artifacts/` — where the mode is told to put anything worth keeping.
+- Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 3`).
+- Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/` — where the mode is told to put anything worth keeping.
 - Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use.
 
 ## Config
 
-Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-learning-memory`). Set it on both rows or neither — they open the same library independently.
+Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-inquiry`). Set it on both rows or neither — they open the same library independently.
 
 ## Tests
 
@@ -68,7 +68,7 @@ Two suites, no dependencies, plain Node: `test/selfcheck.mjs` (60 checks on the 
 
 ## Status
 
-0.3.0. Renamed from `dsh-teach` / 教学模式 at the request of its author: the mode should emphasise the learner's autonomy, not the teacher's authority. No compatibility shim — a session created under the old preset id cannot be resumed after upgrading.
+0.3.1. Named three times on purpose: `dsh-teach` (teaching) → `dsh-learning-memory` → `dsh-inquiry` / 问学. The last one is the argument: learning starts from the learner's question, not the teacher's syllabus — 学 begins with 问. No compatibility shim — a session created under an earlier preset id cannot be resumed after upgrading.
 
 - [docs/DESIGN.md](docs/DESIGN.md) — why the four tables, why the portrait/case asymmetry
 - [docs/ROADMAP.md](docs/ROADMAP.md) — what is next, including the end-of-turn reflection and idle consolidation designs

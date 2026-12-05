@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Learning mode",
-    "description": "A Learning agent preset beside Standard and Creator: it remembers the person it studies with. Learner portrait, learning events, worked-form cases and materials in a local SQLite library — no courses, no levels. The first turn injects the portrait and related cases; learn_record writes the next one. Writes only in this mode; the read-only tools are available everywhere.",
+    "title": "Inquiry (问学)",
+    "description": "An Inquiry agent preset (问学) beside Standard and Creator: it remembers the person it studies with. Learner portrait, learning events, worked-form cases and materials in a local SQLite library — no courses, no levels. The first turn injects the portrait and related cases; learn_record writes the next one. Writes only in this mode; the read-only tools are available everywhere.",
     "detail": "docs/DETAIL.md"
   }
 }

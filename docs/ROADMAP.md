@@ -1,8 +1,8 @@
 # Roadmap
 
-## 0.3.0 — current
+## 0.3.1 — current
 
-Four tables, host/preset split, first-turn portrait + case injection, topic-shift cases, 60 + 37 checks.
+问学 (Inquiry) — named for the learner's question. Four tables, host/preset split, first-turn portrait + case injection, topic-shift cases, 60 + 37 checks.
 
 ## 0.4.0 — reflection and consolidation without a second model call
 

@@ -1,5 +1,5 @@
 /**
- * dsh-learning-memory / preset.js — 学习模式的预设半边（只在这个预设的作用域内生效）
+ * dsh-inquiry / preset.js — 问学的预设半边（只在这个预设的作用域内生效）
  *
  * 三件事：
  *   1. 常驻学习协议 prompt section
@@ -21,14 +21,14 @@ import {
   openMemory,
 } from './memory.js'
 
-export const name = 'dsh-learning-memory-preset'
+export const name = 'dsh-inquiry-preset'
 export const inject = ['tools', 'systemPrompt']
 
-const SOURCE_KIND = 'plugin:dsh-learning-memory'
+const SOURCE_KIND = 'plugin:dsh-inquiry'
 const KIND_LABEL = { event: '事件', portrait: '画像', method: '形式案例', material: '资料' }
 
 function protocolText(artifactDir) {
-  return `【学习模式 · 学习协议】
+  return `【问学 · 学习协议】
 
 你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
 
@@ -249,13 +249,13 @@ export async function apply(ctx, config = {}) {
   try {
     mkdirSync(artifactDir, { recursive: true })
   } catch (error) {
-    ctx.logger?.warn?.(`dsh-learning-memory: 产物目录创建失败：${error instanceof Error ? error.message : String(error)}`)
+    ctx.logger?.warn?.(`dsh-inquiry: 产物目录创建失败：${error instanceof Error ? error.message : String(error)}`)
   }
 
   ctx.effect(() => () => mem.close())
   // 注册挂在插件自己的上下文上：预设卸载时 section 与工具一起注销。
   ctx.effect(() => ctx.systemPrompt.section({
-    name: 'dsh-learning-memory:protocol',
+    name: 'dsh-inquiry:protocol',
     order: 140,
     text: protocolText(artifactDir),
   }))
@@ -283,13 +283,13 @@ export async function apply(ctx, config = {}) {
       const index = messages.indexOf(last)
       const rewritten = [...messages]
       rewritten.splice(index < 0 ? messages.length : index, 0, injected)
-      ctx.logger?.info?.(`dsh-learning-memory: injected ${block.kind} (${block.text.length} chars, ${block.ids.length} ids) session=${sid}`)
+      ctx.logger?.info?.(`dsh-inquiry: injected ${block.kind} (${block.text.length} chars, ${block.ids.length} ids) session=${sid}`)
       return { ...decision, messages: rewritten }
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-learning-memory: pre-step 注入失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+      ctx.logger?.warn?.(`dsh-inquiry: pre-step 注入失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
       return decision
     }
   })
 
-  ctx.logger?.info?.(`dsh-learning-memory: 学习模式已装配，库 ${mem.dbPath}`)
+  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}`)
 }

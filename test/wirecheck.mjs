@@ -25,10 +25,10 @@ function check(name, condition, detail = '') {
   }
 }
 
-const root = mkdtempSync(join(tmpdir(), 'dsh-learning-memory-wire-'))
+const root = mkdtempSync(join(tmpdir(), 'dsh-inquiry-wire-'))
 const shimDir = join(root, 'node_modules', '@deepseek-ai', 'dsh-llm')
 mkdirSync(shimDir, { recursive: true })
-writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'dsh-learning-memory-wire', private: true, type: 'module' }))
+writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'dsh-inquiry-wire', private: true, type: 'module' }))
 writeFileSync(join(shimDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-llm', type: 'module', main: 'index.js' }))
 writeFileSync(join(shimDir, 'index.js'), `
 let seq = 0
@@ -94,7 +94,7 @@ try {
   await preset.apply(ctx, { homeDir: home })
 
   // —— 注册面 ——
-  check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-learning-memory:protocol')
+  check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
   check('protocol carries prohibitions', sections[0].text.includes('不评理解等级') && sections[0].text.includes('不排封闭课程'))
   check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
   check('one preset tool registered', tools.length === 1 && tools[0].name === 'learn_record')
@@ -156,7 +156,7 @@ try {
   check('first turn injects one message', out1.messages.length === 2 && out1.messages[1] === first)
   const injected = out1.messages[0]
   check('injected sits before the user message', out1.messages[0] !== first && out1.messages[1].id === first.id)
-  check('injected source kind', injected.source.kind === 'plugin:dsh-learning-memory' && injected.source.form === 'snapshot')
+  check('injected source kind', injected.source.kind === 'plugin:dsh-inquiry' && injected.source.form === 'snapshot')
   check('injected has two sections', injected.source.sections.length === 2 && injected.source.sections[0].name === '学习者画像')
   check('injected carries portrait', injected.content[0].text.includes('封闭课程'))
   check('injected carries method case', injected.content[0].text.includes('先给 δ 依赖 x 的反例'))

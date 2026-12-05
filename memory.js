@@ -1,5 +1,5 @@
 /**
- * dsh-learning-memory / memory.js — v3
+ * dsh-inquiry / memory.js — v3
  *
  * 四张表：events（学习过程的事件）、portrait（画像）、methods（形式案例）、materials（资料）。
  * 只依赖 Node 内置模块，不 import 任何 DSH 包，可脱离宿主单独自检。
@@ -31,7 +31,7 @@ export function dshHomeDir() {
 }
 
 export function defaultHomeDir() {
-  return join(dshHomeDir(), 'storages', 'dsh-learning-memory')
+  return join(dshHomeDir(), 'storages', 'dsh-inquiry')
 }
 
 export function defaultArtifactDir(homeDir = defaultHomeDir()) {
@@ -359,7 +359,7 @@ export function openMemory(options = {}) {
     const rows = activeRows('portrait')
     if (rows.length === 0) {
       return {
-        text: '【学习者画像】\n画像还是空的。这是第一次进入学习模式：先了解他的学习方式、当前目标与状态，再开始；之后用 learn_record 记画像。',
+        text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 learn_record 记画像。',
         ids: [],
       }
     }

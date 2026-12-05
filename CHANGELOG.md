@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.3.1] — 2026-12-05
+
+- **Renamed again**, to `dsh-inquiry` / 问学. The previous name described the storage; this one states the stance: learning starts from the learner's question, not the teacher's syllabus. Package `dsh-inquiry`, preset id `inquiry`, storage `$DSH_HOME/storages/dsh-inquiry/`.
+- Tools keep the `learn_*` names: they are the verbs of learning, not the mode's brand.
+- No compatibility shim: sessions created under preset id `learn` or `teach` cannot be resumed after upgrading.
+
 ## [0.3.0] — 2026-12-05
 
 - **Renamed** from `dsh-teach` / 教学模式 to `dsh-learning-memory` / 学习模式, at the author's request: the mode should emphasise the learner's autonomy, not the teacher's authority. No compatibility shim — a session created under preset id `teach` cannot be resumed after upgrading.

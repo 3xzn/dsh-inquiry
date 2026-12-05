@@ -1,6 +1,6 @@
-# dsh-learning-memory · 学习模式
+# dsh-inquiry · 问学
 
-给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）加一个 **学习模式**：它记的是「跟你学的这个人」，不是一门课。
+给 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）加一个 **问学**：它记的是「跟你学的这个人」，不是一门课；学从问起，不从大纲起。
 
 现在市面上的「学习模式」插件大多给你路线图、章节表、进度条。这个插件从一个相反的判断出发：课程是对一个从没被问过的人所做的投影。真正能把第二次会话接上的东西窄得多——**他问了什么、我试了什么、结果如何、还开着什么**。
 
@@ -37,26 +37,26 @@
 要求：DSH ≥ 0.2.2-rc.5，Node ≥ 22.5。
 
 ```
-plugin_manager install_bundle github:3xzn/dsh-learning-memory
+plugin_manager install_bundle github:3xzn/dsh-inquiry
 ```
 
 或者指向本地目录：
 
 ```
-plugin_manager install_bundle /绝对/路径/dsh-learning-memory
+plugin_manager install_bundle /绝对/路径/dsh-inquiry
 ```
 
-然后新建任务、选 **学习模式**。不需要装依赖：记忆层只用 `node:sqlite`。
+然后新建任务、选 **问学**。不需要装依赖：记忆层只用 `node:sqlite`。
 
 ## 数据
 
-- 库：`$DSH_HOME/storages/dsh-learning-memory/learn.db`（SQLite，WAL，`user_version = 3`）。
-- 产物：`$DSH_HOME/storages/dsh-learning-memory/artifacts/`——协议里会把绝对路径写给 agent，值得留的东西放这里。
+- 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite，WAL，`user_version = 3`）。
+- 产物：`$DSH_HOME/storages/dsh-inquiry/artifacts/`——协议里会把绝对路径写给 agent，值得留的东西放这里。
 - 数据不出本机。删掉那个目录就等于清空学习记忆，下次使用会自动重建空库。
 
 ## 配置
 
-两半都接受 `homeDir`（默认 `$DSH_HOME/storages/dsh-learning-memory`）。要么两行都设，要么都不设——它们各自打开同一个库。
+两半都接受 `homeDir`（默认 `$DSH_HOME/storages/dsh-inquiry`）。要么两行都设，要么都不设——它们各自打开同一个库。
 
 ## 测试
 
@@ -68,7 +68,7 @@ npm test
 
 ## 状态
 
-0.3.0。按作者要求从 `dsh-teach` / 教学模式改名：这个模式要强调学习者的自主性，而不是教的那一方的权威。没有兼容层——旧预设 id 下创建的会话升级后无法恢复。
+0.3.1。名字改过三次，是有意的：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。最后一次才是论点：学的起点是他的疑问，不是讲授方的大纲——学从问起。没有兼容层——旧预设 id 下创建的会话升级后无法恢复。
 
 - [docs/DESIGN.md](docs/DESIGN.md) — 为什么是这四张表、为什么画像与案例不对称
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步，含轮末补记与闲置整理的设计

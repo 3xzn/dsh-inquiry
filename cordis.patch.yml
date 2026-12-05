@@ -1,21 +1,21 @@
-# 学习模式（learn）：宿主半边 + Agent 预设。
+# 问学（inquiry）：宿主半边 + Agent 预设。
 #
 # 两行：
-#   learn-memory-host  宿主只读工具（learn_portrait / learn_methods / learn_open / learn_trace / learn_read），
+#   inquiry-memory-host  宿主只读工具（learn_portrait / learn_methods / learn_open / learn_trace / learn_read），
 #                      所有模式可见，不注入。
-#   preset-learn       Agent 预设。child 列表是完整声明、不继承 standard：这里复制 standard 的列表，
+#   preset-inquiry       Agent 预设。child 列表是完整声明、不继承 standard：这里复制 standard 的列表，
 #                      换上学习伴读 persona 与学习协议行。升级 DSH 后如果 standard.patch.yml 变了，
 #                      需要把变动手工同步进这份列表。
 #
-# 没抄的两个 standard 行：tool-plugin-manager、tool-plugin-market——学习模式不需要装卸插件。
+# 没抄的两个 standard 行：tool-plugin-manager、tool-plugin-market——问学不需要装卸插件。
 - insert:
-    - id: learn-memory-host
-      name: 'dsh-learning-memory/host'
-    - id: preset-learn
+    - id: inquiry-memory-host
+      name: 'dsh-inquiry/host'
+    - id: preset-inquiry
       name: '@deepseek-ai/dsh-agent-preset'
       config:
-        id: learn
-        name: 学习模式
+        id: inquiry
+        name: 问学
         description: 陪一个具体的人学：学习者画像与形式案例按需给出，学完记事件；记忆只在本模式写入。
         order: 5
         plugins:
@@ -31,8 +31,8 @@
               maxBytes: 65536
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
-          - id: learn-memory
-            name: 'dsh-learning-memory/preset'
+          - id: inquiry-memory
+            name: 'dsh-inquiry/preset'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'

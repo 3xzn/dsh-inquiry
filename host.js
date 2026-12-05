@@ -1,5 +1,5 @@
 /**
- * dsh-learning-memory / host.js — 全局只读工具（宿主行）
+ * dsh-inquiry / host.js — 全局只读工具（宿主行）
  *
  * 注册在宿主层，所有模式可见，不注入：learn_portrait / learn_methods / learn_open /
  * learn_trace / learn_read。写入工具在预设半边（preset.js）。
@@ -10,7 +10,7 @@
 
 import { openMemory } from './memory.js'
 
-export const name = 'dsh-learning-memory-host'
+export const name = 'dsh-inquiry-host'
 export const inject = ['tools']
 
 const output = {
@@ -125,5 +125,5 @@ export async function apply(ctx, config = {}) {
     execute: async (args) => ({ text: open().describe(args.kind, open().read(args.kind, args.id)) }),
   })
 
-  ctx.logger?.info?.('dsh-learning-memory-host: 只读学习记忆工具已注册（库懒打开）')
+  ctx.logger?.info?.('dsh-inquiry-host: 只读学习记忆工具已注册（库懒打开）')
 }
