@@ -80,7 +80,7 @@ const ctx = {
   logger,
 }
 
-function makeAgent({ id = 'sess-1', origin = 'user', cwd = 'F:\\demo' } = {}) {
+function makeAgent({ id = 'sess-1', origin = 'user', cwd = 'demo-workspace' } = {}) {
   return { id, session: { header: { id, cwd, origin } } }
 }
 

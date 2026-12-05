@@ -260,7 +260,7 @@ try {
   check('trace no hit', mem.trace({ query: 'zzzz-none' }).ids.length === 0)
 
   // 首轮注入
-  const first = mem.buildInjection({ text: '我想学数学分析的一致连续', sid: 's1', cwd: 'F:\\demo' })
+  const first = mem.buildInjection({ text: '我想学数学分析的一致连续', sid: 's1', cwd: 'demo-workspace' })
   check('first injection built', first?.kind === 'first')
   check('first injection has two sections', first?.sections.length === 2 && first.sections[0].name === '学习者画像')
   check('first injection carries portrait', first?.text.includes('封闭课程') === true)
