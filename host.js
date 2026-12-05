@@ -1,0 +1,129 @@
+/**
+ * dsh-learning-memory / host.js — 全局只读工具（宿主行）
+ *
+ * 注册在宿主层，所有模式可见，不注入：learn_portrait / learn_methods / learn_open /
+ * learn_trace / learn_read。写入工具在预设半边（preset.js）。
+ *
+ * 库是懒打开的：宿主行在每次启动时都会挂载，不该因为学习库暂时不可用而让整个启动多一处失败点；
+ * 真正要读的时候才建连接、才做迁移。
+ */
+
+import { openMemory } from './memory.js'
+
+export const name = 'dsh-learning-memory-host'
+export const inject = ['tools']
+
+const output = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['text'],
+    properties: { text: { type: 'string' } },
+  },
+  render: (_args, value) => [{ type: 'text', text: value.text }],
+}
+
+/** @param {import('@deepseek-ai/cordis').Context} ctx */
+export async function apply(ctx, config = {}) {
+  let mem = null
+  const open = () => {
+    if (mem === null) mem = openMemory({ homeDir: config.homeDir })
+    return mem
+  }
+  /** 工具注册挂在插件自己的上下文上：插件卸载时工具一起注销。 */
+  const register = (definition) => ctx.effect(() => ctx.tools.register(definition))
+  ctx.effect(() => () => {
+    try {
+      mem?.close()
+    } catch {
+      /* ignore */
+    }
+    mem = null
+  })
+
+  register({
+    name: 'learn_portrait',
+    description:
+      '只读学习记忆：他的学习者画像（边界、目标、最近状态、语言、自我描述、最近观察）。用于在其他模式里了解他的学习情况，或设计学习相关的东西；不写入、不注入。画像是学习关系里的判断，不是他的属性。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        topic: { type: 'string', description: '按主题过滤观察，例如「数学分析」「哲学」。可省略。' },
+        maxChars: { type: 'integer', minimum: 500, maximum: 8000, description: '文本上限，默认 2400 字。' },
+      },
+    },
+    output,
+    execute: async (args) => ({ text: open().portraitView({ topic: args.topic, maxChars: args.maxChars }).text }),
+  })
+
+  register({
+    name: 'learn_methods',
+    description:
+      '只读学习记忆：形式案例（内容、形式、条件、反应、结果）。用于查「这个内容以前用什么形式试过、效果如何」。案例不是规则，条件不同就换。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        text: { type: 'string', description: '按内容关键词检索，例如「一致连续」。可省略。' },
+        domain: { type: 'string', description: '按领域过滤，例如「数学分析」「哲学」。可省略。' },
+        k: { type: 'integer', minimum: 1, maximum: 20, description: '返回条数，默认 10。' },
+      },
+    },
+    output,
+    execute: async (args) => ({ text: open().methodsView({ text: args.text, domain: args.domain, k: args.k }).text }),
+  })
+
+  register({
+    name: 'learn_open',
+    description: '只读学习记忆：未答的疑问。一条疑问如果有 answer 事件指向它，就不再算未答。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        domain: { type: 'string', description: '按领域过滤。可省略。' },
+        k: { type: 'integer', minimum: 1, maximum: 30, description: '返回条数，默认 10。' },
+      },
+    },
+    output,
+    execute: async (args) => ({ text: open().openQuestions({ domain: args.domain, k: args.k }).text }),
+  })
+
+  register({
+    name: 'learn_trace',
+    description: '只读学习记忆：按对象、领域、链接或关键词取事件（学习过程的记录）。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        object: { type: 'string', description: '对象（知识点或 idea）包含的词。可省略。' },
+        domain: { type: 'string', description: '领域过滤。可省略。' },
+        link: { type: 'string', description: '与这条 id 相关的事件（answer_to / method_ref / links / portrait_refs）。可省略。' },
+        query: { type: 'string', description: '关键词或句子。可省略。' },
+        k: { type: 'integer', minimum: 1, maximum: 30, description: '返回条数，默认 10。' },
+      },
+    },
+    output,
+    execute: async (args) => ({
+      text: open().trace({ object: args.object, domain: args.domain, link: args.link, query: args.query, k: args.k }).text,
+    }),
+  })
+
+  register({
+    name: 'learn_read',
+    description: '只读学习记忆：按 id 读一条完整记录。kind 选 event / portrait / method / material。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind', 'id'],
+      properties: {
+        kind: { type: 'string', enum: ['event', 'portrait', 'method', 'material'], description: '记录类型。' },
+        id: { type: 'string', description: '记录 id。' },
+      },
+    },
+    output,
+    execute: async (args) => ({ text: open().describe(args.kind, open().read(args.kind, args.id)) }),
+  })
+
+  ctx.logger?.info?.('dsh-learning-memory-host: 只读学习记忆工具已注册（库懒打开）')
+}

@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this plugin. One section per release, newest first; published sections are not edited.
+
+## [0.3.0] — 2026-12-05
+
+- **Renamed** from `dsh-teach` / 教学模式 to `dsh-learning-memory` / 学习模式, at the author's request: the mode should emphasise the learner's autonomy, not the teacher's authority. No compatibility shim — a session created under preset id `teach` cannot be resumed after upgrading.
+- Preset id is now `learn`; package is `dsh-learning-memory`; storage moved to `$DSH_HOME/storages/dsh-learning-memory/` (`learn.db`).
+- Tools renamed `teach_*` → `learn_*`. Vocabulary: 教学画像 → 学习者画像, 教法案例 → 形式案例; the protocol now opens from the learner's side ("你陪一个具体的人学").
+- Added English README, `docs/DESIGN.md`, `docs/ROADMAP.md`, CI workflow, LICENSE (MIT), `engines` (node ≥ 22.5, dsh ≥ 0.2.2-rc.5).
+- Tests unchanged in scope: `npm test` runs 60 + 37 checks, no dependencies.
+
+## [0.2.0] — 2026-12-04
+
+- v3 rewrite: four tables (`events` / `portrait` / `methods` / `materials`) plus a `sessions` bookkeeping table, `user_version = 3`.
+- Split into a host half (five read-only tools, visible in every mode, library opened lazily) and a preset half (protocol section, `teach_record`, `agent/pre-step` injection).
+- First-turn injection of the portrait plus 3–5 matching method cases; one more case block on a topic shift; same message deduplicated; subagents skipped.
+- Added `test/selfcheck.mjs` (memory layer) and `test/wirecheck.mjs` (preset half against a stubbed host).
+
+## [0.1.0] — 2026-12-04
+
+- First working preset: seven-layer ledger, five memory tools, first-turn snapshot and per-message hits. Superseded by 0.2.0; never verified end to end.

@@ -1,0 +1,253 @@
+/**
+ * 预设半边的接线自检：不需要 DSH，用最小的 ctx 与 @deepseek-ai/dsh-llm 桩跑 preset.js。
+ *
+ * 覆盖：apply 注册（协议 section / learn_record / pre-step 监听）、learn_record 写入与校验、
+ * 首轮注入的位置与两块 sections、同消息去重、话题切换补案例、子代理不注入。
+ *
+ * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\wirecheck.mjs
+ */
+
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const packageRoot = join(here, '..')
+
+let failures = 0
+function check(name, condition, detail = '') {
+  if (condition) {
+    console.log(`  ok   ${name}`)
+  } else {
+    failures++
+    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+const root = mkdtempSync(join(tmpdir(), 'dsh-learning-memory-wire-'))
+const shimDir = join(root, 'node_modules', '@deepseek-ai', 'dsh-llm')
+mkdirSync(shimDir, { recursive: true })
+writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'dsh-learning-memory-wire', private: true, type: 'module' }))
+writeFileSync(join(shimDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-llm', type: 'module', main: 'index.js' }))
+writeFileSync(join(shimDir, 'index.js'), `
+let seq = 0
+export function createUserMessage(input) {
+  return { ...input, role: 'user', id: 'msg-' + (++seq) }
+}
+export function boundContextSummary(text) {
+  return text.length <= 120 ? text : text.slice(0, 119) + '…'
+}
+`)
+cpSync(join(packageRoot, 'preset.js'), join(root, 'preset.js'))
+cpSync(join(packageRoot, 'memory.js'), join(root, 'memory.js'))
+cpSync(join(packageRoot, 'host.js'), join(root, 'host.js'))
+
+const home = join(root, 'data')
+const disposers = []
+const sections = []
+const tools = []
+const listeners = []
+const hostDisposers = []
+const logger = { info: () => {}, warn: (message) => console.log(`  log  ${message}`) }
+
+const ctx = {
+  effect: (callback) => {
+    const dispose = callback()
+    if (typeof dispose === 'function') disposers.push(dispose)
+    return dispose
+  },
+  tools: {
+    register: (definition) => {
+      tools.push(definition)
+      return () => {
+        const index = tools.indexOf(definition)
+        if (index >= 0) tools.splice(index, 1)
+      }
+    },
+  },
+  systemPrompt: {
+    section: (section) => {
+      sections.push(section)
+      return () => {
+        const index = sections.indexOf(section)
+        if (index >= 0) sections.splice(index, 1)
+      }
+    },
+  },
+  on: (event, handler) => listeners.push({ event, handler }),
+  logger,
+}
+
+function makeAgent({ id = 'sess-1', origin = 'user', cwd = 'F:\\demo' } = {}) {
+  return { id, session: { header: { id, cwd, origin } } }
+}
+
+function userMessage(text) {
+  return { role: 'user', id: `u-${text.length}-${text.slice(0, 4)}`, content: [{ type: 'text', text }], source: { kind: 'user' } }
+}
+
+try {
+  const preset = await import(pathToFileURL(join(root, 'preset.js')).href)
+  check('preset module has apply', typeof preset.apply === 'function')
+
+  await preset.apply(ctx, { homeDir: home })
+
+  // —— 注册面 ——
+  check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-learning-memory:protocol')
+  check('protocol carries prohibitions', sections[0].text.includes('不评理解等级') && sections[0].text.includes('不排封闭课程'))
+  check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
+  check('one preset tool registered', tools.length === 1 && tools[0].name === 'learn_record')
+  check('pre-step listener registered', listeners.some((entry) => entry.event === 'agent/pre-step'))
+
+  const recorder = tools[0]
+  const agent = makeAgent()
+  const exec = { agent }
+
+  // schema 形态：必须是 JSON Schema 对象
+  check('record schema is object', recorder.parameters.type === 'object' && recorder.parameters.required.includes('kind'))
+  check('record schema lists four kinds', recorder.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material')
+
+  // —— 写入 ——
+  const portrait = await recorder.execute({ kind: 'portrait', portraitKind: 'boundary', content: '不要排封闭课程：路线要标明是其中一条、可撤回。' }, exec)
+  check('record portrait', portrait.ok === true && portrait.id.startsWith('por-'), JSON.stringify(portrait))
+  check('record portrait render', recorder.output.render({}, portrait)[0].text.includes('已记入画像'))
+  const method = await recorder.execute({
+    kind: 'method',
+    content: '一致连续',
+    form: '先给 δ 依赖 x 的反例，再让他自己说定义',
+    effect: '定义的疑问答了，构造的疑问开了',
+    conditions: '他当天有整块时间',
+    domains: ['数学分析'],
+  }, exec)
+  check('record method', method.ok === true && method.id.startsWith('mth-'))
+  const question = await recorder.execute({
+    kind: 'event',
+    eventKind: 'question',
+    object: '一致连续',
+    domains: ['数学分析'],
+    question: '为什么 δ 不能依赖 x？',
+    quote: '为什么这里 δ 不能跟着 x 变',
+  }, exec)
+  check('record event', question.ok === true && question.id.startsWith('evt-'))
+  check('record event line names kind', question.line.startsWith('question'))
+
+  let threw = false
+  try {
+    await recorder.execute({ kind: 'event', object: '缺 eventKind' }, exec)
+  } catch {
+    threw = true
+  }
+  check('record event without eventKind throws', threw)
+  threw = false
+  try {
+    await recorder.execute({ kind: 'portrait', content: '缺 portraitKind' }, exec)
+  } catch {
+    threw = true
+  }
+  check('record portrait without portraitKind throws', threw)
+
+  // —— pre-step 注入 ——
+  const handler = listeners.find((entry) => entry.event === 'agent/pre-step').handler
+  const enter = async (messages) => ({ kind: 'enter', messages })
+
+  const first = userMessage('我想学数学分析的一致连续')
+  const out1 = await handler({ agent, messages: [first], signal: { aborted: false } }, () => enter([first]))
+  check('first turn injects one message', out1.messages.length === 2 && out1.messages[1] === first)
+  const injected = out1.messages[0]
+  check('injected sits before the user message', out1.messages[0] !== first && out1.messages[1].id === first.id)
+  check('injected source kind', injected.source.kind === 'plugin:dsh-learning-memory' && injected.source.form === 'snapshot')
+  check('injected has two sections', injected.source.sections.length === 2 && injected.source.sections[0].name === '学习者画像')
+  check('injected carries portrait', injected.content[0].text.includes('封闭课程'))
+  check('injected carries method case', injected.content[0].text.includes('先给 δ 依赖 x 的反例'))
+
+  const out2 = await handler({ agent, messages: [first], signal: { aborted: false } }, () => enter([first]))
+  check('same message is not injected twice', out2.messages.length === 1)
+
+  const chat = userMessage('那 δ 怎么挑？')
+  const out3 = await handler({ agent, messages: [first, { role: 'assistant', content: [] }, chat], signal: { aborted: false } }, () => enter([first, { role: 'assistant', content: [] }, chat]))
+  check('same topic turn stays silent', out3.messages.length === 3)
+
+  const shift = userMessage('换一个：操作系统里的虚拟内存')
+  const shiftMethod = await recorder.execute({
+    kind: 'method',
+    content: '虚拟内存·页表',
+    form: '先给一次缺页的完整路径，再让他填每一步',
+    effect: '能把路径背全',
+    domains: ['操作系统'],
+  }, exec)
+  const out4 = await handler({ agent, messages: [shift], signal: { aborted: false } }, () => enter([shift]))
+  check('topic shift injects a case block', out4.messages.length === 2)
+  check('topic shift uses notice form', out4.messages[0].source.form === 'notice' && typeof out4.messages[0].source.summary === 'string')
+  check('topic shift names the topic', out4.messages[0].source.summary.includes('操作系统'), out4.messages[0].source.summary)
+  check('topic shift carries the case', out4.messages[0].content[0].text.includes('缺页') && out4.messages[0].content[0].text.includes('不是规则'))
+  check('topic shift case exists', shiftMethod.ok === true)
+
+  const sub = makeAgent({ id: 'sub-1', origin: 'subagent' })
+  const subMsg = userMessage('帮我查一下')
+  const out5 = await handler({ agent: sub, messages: [subMsg], signal: { aborted: false } }, () => enter([subMsg]))
+  check('subagent is not injected', out5.messages.length === 1)
+
+  const aborted = await handler({ agent, messages: [userMessage('新消息')], signal: { aborted: true } }, () => enter([userMessage('新消息')]))
+  check('aborted signal is not injected', aborted.messages.length === 1)
+
+  const noUser = await handler({ agent, messages: [{ role: 'assistant', content: [] }], signal: { aborted: false } }, () => enter([{ role: 'assistant', content: [] }]))
+  check('no user message means no injection', noUser.messages.length === 1)
+
+  // 第二个会话自己拿首轮
+  const other = makeAgent({ id: 'sess-2' })
+  const otherMsg = userMessage('数学分析里一致连续再讲讲')
+  const out6 = await handler({ agent: other, messages: [otherMsg], signal: { aborted: false } }, () => enter([otherMsg]))
+  check('another session gets its own first injection', out6.messages.length === 2)
+
+  // host 半边也能装配（只测注册面与懒打开）
+  const hostTools = []
+  const hostCtx = {
+    effect: (callback) => {
+      const dispose = callback()
+      if (typeof dispose === 'function') hostDisposers.push(dispose)
+      return dispose
+    },
+    tools: {
+      register: (definition) => {
+        hostTools.push(definition)
+        return () => {}
+      },
+    },
+    on: () => {},
+    logger,
+  }
+  await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
+  check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('learn_')))
+  const portraitTool = hostTools.find((tool) => tool.name === 'learn_portrait')
+  const view = await portraitTool.execute({}, { agent })
+  check('host portrait tool reads the shared library', view.text.includes('封闭课程'))
+  const readTool = hostTools.find((tool) => tool.name === 'learn_read')
+  const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })
+  check('host read tool reads a preset-written record', readBack.text.includes('先给 δ 依赖 x 的反例'))
+
+  for (const dispose of hostDisposers) dispose()
+  for (const dispose of disposers) dispose()
+  check('dispose unregisters preset tools', tools.length === 0)
+  check('dispose lifts the protocol section', sections.length === 0)
+} finally {
+  for (const dispose of [...hostDisposers, ...disposers]) {
+    try {
+      dispose()
+    } catch {
+      /* ignore */
+    }
+  }
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  } catch {
+    console.log('  note 临时目录未删除（库连接仍被占用）')
+  }
+}
+
+if (failures > 0) {
+  console.log(`\nFAILED: ${failures}`)
+  process.exitCode = 1
+} else {
+  console.log('\nALL CHECKS PASSED')
+}

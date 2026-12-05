@@ -1,0 +1,63 @@
+{
+  "name": "dsh-learning-memory",
+  "version": "0.3.0",
+  "description": "Learning mode for DeepSeek Harness: an agent preset that remembers the person it studies with — learner portrait, learning events, worked-form cases and materials in a local SQLite library. No courses, no levels, no progress state.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "agent-preset",
+    "learning",
+    "learner-memory",
+    "tutoring",
+    "education",
+    "sqlite"
+  ],
+  "type": "module",
+  "main": "preset.js",
+  "exports": {
+    ".": "./preset.js",
+    "./preset": "./preset.js",
+    "./host": "./host.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "preset.js",
+    "host.js",
+    "memory.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/*.md",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3xzn/dsh-learning-memory.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "scripts": {
+    "test": "node test/selfcheck.mjs && node test/wirecheck.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

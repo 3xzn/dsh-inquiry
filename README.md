@@ -1,0 +1,79 @@
+# dsh-learning-memory
+
+A **Learning mode** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH): an agent preset that remembers the person it studies with, instead of running a course.
+
+Most "learning mode" plugins hand you a roadmap, a chapter list and a progress bar. This one starts from the opposite thesis: a course is a projection onto a person that was never asked for. What actually carries a second session forward is much narrower — **what this person asked, what I tried, what happened, and what is still open**.
+
+## What it records
+
+Four tables in one local SQLite library:
+
+| Table | What it holds |
+|---|---|
+| `events` | One teaching-learning event: object, form, question, grounds, connection, result, what stayed open, his reaction, his exact words. Answers link back to the question they answer; old rows are never rewritten. |
+| `portrait` | The learner portrait as a *relation*, not a profile: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`. No scores, no levels. Corrections add a new row and supersede the old one. |
+| `methods` | Worked-form cases: content, form, conditions, reaction, effect. A case, never a rule. |
+| `materials` | Where a text lives, what it is for, how far it can be trusted, what bites. |
+
+## What it injects
+
+First turn of a session, before the user message: the portrait (given directly — it is the background of the relation) and 3–5 form cases matching the current topic (given *as cases*, with the instruction to check whether the conditions still hold). Later turns are silent; switching to another domain with recorded cases adds one case block. Other modes never receive this.
+
+## Tools
+
+| Tool | Scope | Purpose |
+|---|---|---|
+| `learn_record` | this mode only | write one event / portrait / method / material |
+| `learn_portrait` | global, read-only | portrait view, by topic |
+| `learn_methods` | global, read-only | form cases, by content or domain |
+| `learn_open` | global, read-only | questions that no answer event points at |
+| `learn_trace` | global, read-only | events by object, domain, link or query |
+| `learn_read` | global, read-only | one record by id |
+
+The read-only tools are visible in every mode so another session can ask "how does he learn" without switching modes. Writing is scoped to the preset.
+
+## Install
+
+Requirements: DSH ≥ 0.2.2-rc.5, Node ≥ 22.5.
+
+```
+plugin_manager install_bundle github:3xzn/dsh-learning-memory
+```
+
+or point it at a local checkout:
+
+```
+plugin_manager install_bundle /absolute/path/to/dsh-learning-memory
+```
+
+Then create a session and pick **学习模式 / Learning mode**. No dependencies are installed: the memory layer only uses `node:sqlite`.
+
+## Data
+
+- Library: `$DSH_HOME/storages/dsh-learning-memory/learn.db` (SQLite, WAL, `user_version = 3`).
+- Artifacts: `$DSH_HOME/storages/dsh-learning-memory/artifacts/` — where the mode is told to put anything worth keeping.
+- Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use.
+
+## Config
+
+Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-learning-memory`). Set it on both rows or neither — they open the same library independently.
+
+## Tests
+
+```
+npm test
+```
+
+Two suites, no dependencies, plain Node: `test/selfcheck.mjs` (60 checks on the memory layer) and `test/wirecheck.mjs` (37 checks on the preset half against a stubbed host).
+
+## Status
+
+0.3.0. Renamed from `dsh-teach` / 教学模式 at the request of its author: the mode should emphasise the learner's autonomy, not the teacher's authority. No compatibility shim — a session created under the old preset id cannot be resumed after upgrading.
+
+- [docs/DESIGN.md](docs/DESIGN.md) — why the four tables, why the portrait/case asymmetry
+- [docs/ROADMAP.md](docs/ROADMAP.md) — what is next, including the end-of-turn reflection and idle consolidation designs
+- [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+MIT.
