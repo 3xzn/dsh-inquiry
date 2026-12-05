@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.4.0] — 2026-12-05
+
+- **End-of-turn reflection.** When a real turn ends and the agent goes idle, the preset queues one task turn (`[dsh-inquiry-reflect]`) that reviews the turn and records what the teaching turn missed. Skipped for subagents, trivial replies, and within 60 s of the previous reflection. It never rewrites events; only portraits and method cases may be added or superseded.
+- **Idle consolidation (dream).** Three hours after the last activity, one task turn (`[dsh-inquiry-dream]`) promotes repeated forms into method cases and supersedes contradicted portraits. Peak hours 9–12 and 14–18 are skipped.
+- Both task turns are plugin-sourced `notice` messages; no client half yet, so they show as a compact context row plus one short reply line.
+- Config: `reflect`, `dream`, `reflectCooldownMs`, `dreamIdleMs`, `avoidPeakHours`.
+- Tests: 60 + 48.
+
 ## [0.3.2] — 2026-12-05
 
 - **Tools renamed** `learn_*` → `inquiry_*` (`inquiry_record`, `inquiry_portrait`, `inquiry_methods`, `inquiry_open`, `inquiry_trace`, `inquiry_read`). The host tools are global, and a generic `learn_` prefix would collide with other learning plugins' tools; the prefix now names this plugin and nothing else. The verbs of the data stay the same.

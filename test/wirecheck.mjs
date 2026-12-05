@@ -49,6 +49,7 @@ const sections = []
 const tools = []
 const listeners = []
 const hostDisposers = []
+const dreamDisposers = []
 const logger = { info: () => {}, warn: (message) => console.log(`  log  ${message}`) }
 
 const ctx = {
@@ -200,6 +201,74 @@ try {
   const out6 = await handler({ agent: other, messages: [otherMsg], signal: { aborted: false } }, () => enter([otherMsg]))
   check('another session gets its own first injection', out6.messages.length === 2)
 
+  // —— 轮末反思 ——
+  const statusHandler = listeners.find((entry) => entry.event === 'agent/status')?.handler
+  check('turn-end listener registered', typeof statusHandler === 'function')
+  const followups = []
+  const reflectAgent = makeAgent({ id: 'sess-reflect' })
+  reflectAgent.followup = (message) => followups.push(message)
+  const reflectTurn = userMessage('一致连续的定义里 δ 为什么不依赖 x？')
+  await handler({ agent: reflectAgent, messages: [reflectTurn], signal: { aborted: false } }, () => enter([reflectTurn]))
+  statusHandler({ agent: reflectAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('idle after a real turn starts one reflection', followups.length === 1, `got ${followups.length}`)
+  check('reflection carries the marker', followups[0]?.content[0].text.includes('[dsh-inquiry-reflect]') === true)
+  check('reflection is plugin-sourced and notice-formed', followups[0]?.source.kind === 'plugin:dsh-inquiry' && followups[0]?.source.form === 'notice')
+  const reflectInput = followups[0]
+  const outReflect = await handler({ agent: reflectAgent, messages: [reflectInput], signal: { aborted: false } }, () => enter([reflectInput]))
+  check('reflection turn receives no injection', outReflect.messages.length === 1)
+  statusHandler({ agent: reflectAgent, status: 'idle' })
+  const secondTurn = userMessage('再讲讲一致连续里的 ε 怎么取')
+  await handler({ agent: reflectAgent, messages: [secondTurn], signal: { aborted: false } }, () => enter([secondTurn]))
+  statusHandler({ agent: reflectAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('reflection respects the cooldown', followups.length === 1, `got ${followups.length}`)
+
+  // 琐碎消息不反思
+  const trivialAgent = makeAgent({ id: 'sess-trivial' })
+  trivialAgent.followup = (message) => followups.push(message)
+  const trivialMsg = userMessage('好')
+  await handler({ agent: trivialAgent, messages: [trivialMsg], signal: { aborted: false } }, () => enter([trivialMsg]))
+  statusHandler({ agent: trivialAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('trivial turn starts no reflection', followups.length === 1, `got ${followups.length}`)
+
+  // 子代理不反思
+  const subAgent = makeAgent({ id: 'sess-sub2', origin: 'subagent' })
+  subAgent.followup = (message) => followups.push(message)
+  const subTurn = userMessage('这是一条足够长的子代理输入，不该触发反思轮')
+  await handler({ agent: subAgent, messages: [subTurn], signal: { aborted: false } }, () => enter([subTurn]))
+  statusHandler({ agent: subAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('subagent starts no reflection', followups.length === 1, `got ${followups.length}`)
+
+  // —— 闲置整理：单独装一个 ctx，把闲置时限压到 80ms、关掉反思 ——
+  const dreamFollowups = []
+  const dreamListeners = []
+  const dreamCtx = {
+    effect: (callback) => {
+      const dispose = callback()
+      if (typeof dispose === 'function') dreamDisposers.push(dispose)
+      return dispose
+    },
+    tools: { register: () => () => {} },
+    systemPrompt: { section: () => () => {} },
+    on: (event, listener) => dreamListeners.push({ event, listener }),
+    logger,
+  }
+  await preset.apply(dreamCtx, { homeDir: join(root, 'dream'), reflect: false, dream: true, dreamIdleMs: 80, avoidPeakHours: false })
+  const dreamPre = dreamListeners.find((entry) => entry.event === 'agent/pre-step').listener
+  const dreamStatus = dreamListeners.find((entry) => entry.event === 'agent/status').listener
+  const dreamAgent = makeAgent({ id: 'sess-dream' })
+  dreamAgent.followup = (message) => dreamFollowups.push(message)
+  const dreamTurn = userMessage('符号学的四步程序怎么接到发生学上？')
+  await dreamPre({ agent: dreamAgent, messages: [dreamTurn], signal: { aborted: false } }, () => enter([dreamTurn]))
+  dreamStatus({ agent: dreamAgent, status: 'idle' })
+  await new Promise((resolve) => setTimeout(resolve, 700))
+  check('idle consolidation starts a dream turn', dreamFollowups.length === 1, `got ${dreamFollowups.length}`)
+  check('dream carries the marker', dreamFollowups[0]?.content[0].text.includes('[dsh-inquiry-dream]') === true)
+  check('dream is plugin-sourced', dreamFollowups[0]?.source.kind === 'plugin:dsh-inquiry')
+
   // host 半边也能装配（只测注册面与懒打开）
   const hostTools = []
   const hostCtx = {
@@ -226,12 +295,13 @@ try {
   const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })
   check('host read tool reads a preset-written record', readBack.text.includes('先给 δ 依赖 x 的反例'))
 
+  for (const dispose of dreamDisposers) dispose()
   for (const dispose of hostDisposers) dispose()
   for (const dispose of disposers) dispose()
   check('dispose unregisters preset tools', tools.length === 0)
   check('dispose lifts the protocol section', sections.length === 0)
 } finally {
-  for (const dispose of [...hostDisposers, ...disposers]) {
+  for (const dispose of [...dreamDisposers, ...hostDisposers, ...disposers]) {
     try {
       dispose()
     } catch {

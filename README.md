@@ -19,6 +19,13 @@ Four tables in one local SQLite library:
 
 First turn of a session, before the user message: the portrait (given directly — it is the background of the relation) and 3–5 form cases matching the current topic (given *as cases*, with the instruction to check whether the conditions still hold). Later turns are silent; switching to another domain with recorded cases adds one case block. Other modes never receive this.
 
+## After the turn
+
+Two task turns run on their own, both as ordinary plugin-sourced messages:
+
+- **Reflection (轮末反思)** — when a real turn ends and the agent goes idle, one task turn reviews it and writes what the teaching turn missed (`inquiry_record`). Skipped for subagents, trivial replies and within 60 s of the previous reflection; it never rewrites events.
+- **Consolidation (闲置整理)** — three hours after the last activity, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18) are skipped.
+
 ## Tools
 
 | Tool | Scope | Purpose |
@@ -58,15 +65,19 @@ Then create a session and pick **问学 / Inquiry**. No dependencies are install
 
 Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-inquiry`). Set it on both rows or neither — they open the same library independently.
 
+The preset half also accepts `reflect` (default `true`), `dream` (default `true`), `reflectCooldownMs` (default `60000`), `dreamIdleMs` (default `10800000`, three hours) and `avoidPeakHours` (default `true`).
+
 ## Tests
 
 ```
 npm test
 ```
 
-Two suites, no dependencies, plain Node: `test/selfcheck.mjs` (60 checks on the memory layer) and `test/wirecheck.mjs` (37 checks on the preset half against a stubbed host).
+Two suites, no dependencies, plain Node: `test/selfcheck.mjs` (60 checks on the memory layer) and `test/wirecheck.mjs` (48 checks on the preset half against a stubbed host, including reflection and consolidation scheduling).
 
 ## Status
+
+0.4.0 — end-of-turn reflection and idle consolidation. They show in the transcript as a compact notice row plus one short reply line; folding them into a single card needs the client half in ROADMAP. No compatibility shim across preset ids.
 
 0.3.1. Named three times on purpose: `dsh-teach` (teaching) → `dsh-learning-memory` → `dsh-inquiry` / 问学. The last one is the argument: learning starts from the learner's question, not the teacher's syllabus — 学 begins with 问. No compatibility shim — a session created under an earlier preset id cannot be resumed after upgrading.
 

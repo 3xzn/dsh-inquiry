@@ -27,6 +27,64 @@ export const inject = ['tools', 'systemPrompt']
 const SOURCE_KIND = 'plugin:dsh-inquiry'
 const KIND_LABEL = { event: '事件', portrait: '画像', method: '形式案例', material: '资料' }
 
+/** 插件自己发起的两个任务轮：反思（每轮末）与整理（闲置）。 */
+const REFLECT_MARKER = '[dsh-inquiry-reflect]'
+const DREAM_MARKER = '[dsh-inquiry-dream]'
+const DEFAULT_REFLECT_COOLDOWN_MS = 60_000
+const DEFAULT_DREAM_IDLE_MS = 3 * 60 * 60 * 1000
+/** followup 静默失败时，防止 reflecting 状态永久卡死。 */
+const TASK_RELEASE_MS = 120_000
+/** 排到下一次会话/下一轮再跑（给 followup 留一点收尾时间）。 */
+const TASK_DELAY_MS = 400
+
+function reflectionPrompt() {
+  return `学习反思任务（自动触发，不是他对你说的话）。
+
+回顾刚才那一轮（它还在上下文里），把还没记下的东西用 inquiry_record 补上：
+1 事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。已经记过的不要重复。
+2 这一轮如果对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
+先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「无需记忆」，不要编。
+最后只回一行：『已补记 N 条』或『无需记忆』，不要解释。`
+}
+
+function dreamPrompt() {
+  return `学习记忆整理任务（自动触发，这个会话已闲置三小时以上）。
+
+整理这个库，只动画像与形式案例，绝不改写事件：
+1 同一形式在事件里重复出现三次以上且结果一致的，提升为一条形式案例：内容、形式、条件、结果写清，证据填事件 id。
+2 与新事件矛盾的画像：新增一条纠正并用 supersedes 指向旧条，旧条不改。
+3 长期未答的疑问保持开着，不要用散文把它「解决」掉。
+先看 inquiry_trace 与 inquiry_open 再动手；没有可整理的回复「无需整理」。
+最后只回一行：『整理：…』或『无需整理』，不要解释。`
+}
+
+function taskMessage(marker, text) {
+  return createUserMessage({
+    content: [{ type: 'text', text: `${marker} ${text}` }],
+    source: {
+      kind: SOURCE_KIND,
+      form: 'notice',
+      summary: marker === DREAM_MARKER ? '学习记忆整理（闲置触发）' : '学习反思（轮末触发）',
+    },
+  })
+}
+
+function isTaskText(text) {
+  return text.includes(REFLECT_MARKER) || text.includes(DREAM_MARKER)
+}
+
+/** 一句「好」「继续」不值得再开一轮反思。 */
+function isTrivial(text) {
+  const t = String(text ?? '').trim()
+  return t.length < 8 || /^(好|嗯|哦|呃|ok|okay|可以|继续|谢谢|收到|行)[。.!！]?$/i.test(t)
+}
+
+/** 与 meow-memory 一致：北京时间 9–12、14–18 是峰时，整理轮避开。 */
+function isPeakHour(date) {
+  const h = date.getHours()
+  return (h >= 9 && h < 12) || (h >= 14 && h < 18)
+}
+
 function protocolText(artifactDir) {
   return `【问学 · 学习协议】
 
@@ -261,6 +319,75 @@ export async function apply(ctx, config = {}) {
   }))
   ctx.effect(() => ctx.tools.register(buildRecorder(mem)))
 
+  const reflectEnabled = config.reflect !== false
+  const dreamEnabled = config.dream !== false
+  const avoidPeakHours = config.avoidPeakHours !== false
+  const reflectCooldownMs = Number(config.reflectCooldownMs) > 0 ? Number(config.reflectCooldownMs) : DEFAULT_REFLECT_COOLDOWN_MS
+  const dreamIdleMs = Number(config.dreamIdleMs) > 0 ? Number(config.dreamIdleMs) : DEFAULT_DREAM_IDLE_MS
+  const states = new Map()
+
+  const stateOf = (sid) => {
+    let state = states.get(sid)
+    if (!state) {
+      state = {
+        agent: null,
+        turnSeen: false,
+        lastUserText: '',
+        substantive: false,
+        reflecting: false,
+        reflectSince: 0,
+        lastReflectAt: 0,
+        dreamTimer: null,
+      }
+      states.set(sid, state)
+    }
+    return state
+  }
+
+  /** 排一轮插件任务（反思或整理）：先置状态，再 followup 起一个新轮。 */
+  const startTask = (state, agent, marker, text) => {
+    if (state.reflecting || typeof agent?.followup !== 'function') return
+    state.reflecting = true
+    state.reflectSince = Date.now()
+    const sendTimer = setTimeout(() => {
+      try {
+        agent.followup(taskMessage(marker, text))
+        ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}`)
+      } catch (error) {
+        state.reflecting = false
+        ctx.logger?.warn?.(`dsh-inquiry: 任务轮启动失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+      }
+    }, TASK_DELAY_MS)
+    sendTimer.unref?.()
+    const releaseTimer = setTimeout(() => {
+      if (state.reflecting && Date.now() - state.reflectSince > TASK_RELEASE_MS) state.reflecting = false
+    }, TASK_RELEASE_MS)
+    releaseTimer.unref?.()
+  }
+
+  /** 每轮结束都把闲置计时重新挂上；到点且峰时已过，才起整理轮。 */
+  const armDream = (state, agent) => {
+    if (!dreamEnabled) return
+    if (state.dreamTimer) clearTimeout(state.dreamTimer)
+    state.dreamTimer = setTimeout(() => {
+      state.dreamTimer = null
+      try {
+        if (state.reflecting || !state.substantive || (avoidPeakHours && isPeakHour(new Date()))) return armDream(state, agent)
+        startTask(state, agent, DREAM_MARKER, dreamPrompt())
+      } catch {
+        /* fail-open：整理轮失败不影响会话 */
+      }
+    }, dreamIdleMs)
+    state.dreamTimer.unref?.()
+  }
+
+  ctx.effect(() => () => {
+    for (const state of states.values()) {
+      if (state.dreamTimer) clearTimeout(state.dreamTimer)
+    }
+    states.clear()
+  })
+
   ctx.on('agent/pre-step', async (payload, next) => {
     const decision = await next()
     try {
@@ -276,6 +403,20 @@ export async function apply(ctx, config = {}) {
 
       const sid = sessionOf(agent)
       if (sid === '') return decision
+      const state = stateOf(sid)
+      state.agent = agent
+
+      // 插件自己排的任务轮：不注入，也不当作他的新输入。
+      if (isTaskText(text)) {
+        state.reflecting = true
+        state.reflectSince = Date.now()
+        return decision
+      }
+
+      state.turnSeen = true
+      state.lastUserText = text
+      if (!isTrivial(text)) state.substantive = true
+
       const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent) })
       if (!block) return decision
 
@@ -291,5 +432,35 @@ export async function apply(ctx, config = {}) {
     }
   })
 
-  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}`)
+  // 轮末反思：一个真轮结束后、没有别的轮在跑时，起一轮反思把缺口补上。
+  ctx.on('agent/status', ({ agent, status }) => {
+    try {
+      if (status !== 'idle') return
+      const sid = sessionOf(agent)
+      if (sid === '') return
+      const state = stateOf(sid)
+      state.agent = agent
+      if (state.reflecting) {
+        state.reflecting = false
+        state.reflectSince = 0
+        state.lastReflectAt = Date.now()
+        armDream(state, agent)
+        return
+      }
+      const sawTurn = state.turnSeen
+      state.turnSeen = false
+      if (sawTurn
+        && reflectEnabled
+        && state.substantive
+        && !isTrivial(state.lastUserText)
+        && Date.now() - state.lastReflectAt >= reflectCooldownMs) {
+        startTask(state, agent, REFLECT_MARKER, reflectionPrompt())
+      }
+      armDream(state, agent)
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-inquiry: 轮末调度失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+    }
+  })
+
+  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
 }
