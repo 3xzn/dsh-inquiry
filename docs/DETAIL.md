@@ -56,9 +56,9 @@
 
 `client.js` 把这两类任务轮在会话里折成一条状态行：按 `data-chat-turn` 归组，用一个属性选择器隐藏，点开才看正文。默认收起，展开后按钮变成「收起」。模型侧收到的文本不受影响。
 
-认轮是难点：`agent.followup` 的消息被宿主建成 `turn-trigger`，不是 `context`；`data-context-summary` 只在 `context` 行。所以折叠要求同一轮同时满足：有 `turn-trigger` 行、没有 user/steering 行、助手最后一行以固定回复开头（`已补记` / `无需记忆` / `整理：` / `无需整理`）。别的插件的 `turn-trigger` 不折。0.5.6 之前按摘要认轮，在当前宿主上永远找不到；fixture 也用了错的 `context` 标记，所以测试全过但功能是死代码。
+认轮是难点：`agent.followup` 的消息被宿主建成 `turn-trigger`，不是 `context`；`data-context-summary` 只在 `context` 行。所以折叠要求同一轮同时满足：有 `turn-trigger` 行、没有 user/steering 行、助手最后一行以 `问学反思：` / `问学整理：` 开头（0.5.7 起；0.5.6 及以前的 `已补记` / `整理：` 仍兼容；单独的 `无需记忆` / `无需整理` 不认，meow-memory 的无操作反思也回「无需记忆」）。别的插件的 `turn-trigger` 不折。0.5.6 之前按摘要认轮，在当前宿主上永远找不到。0.5.6 的 fixture 还用了错的 `data-slot` 流容器，所以测试全过但折叠仍是死代码；0.5.7 改用真实的 `div[data-chat-flow]`。
 
-它依赖宿主会话流的标记（`[data-slot="conversation.chat.flow"]`、`data-chat-turn`、`data-chat-flow-kind`），所以是一次 DOM 层的工作，宿主 UI 重构会打断它。失败时它什么都不做（认不出轮就不折），不会误折别的消息。`test/fold-fixture.html` 用宿主的真实标记（`turn-trigger` + 助手回复）在浏览器里跑同一个引擎。
+它依赖宿主会话流的标记（`div[data-chat-flow]`，父级通常是 `[data-conversation-scroll]`；`data-chat-turn`、`data-chat-flow-kind`），所以是一次 DOM 层的工作，宿主 UI 重构会打断它。失败时它什么都不做（认不出轮就不折），不会误折别的消息。`test/fold-fixture.html` 用宿主的真实标记（`[data-chat-flow]` + `turn-trigger` + 助手回复）在浏览器里跑同一个引擎。
 
 ## 和课程、等级、进度、考试类插件一起用
 

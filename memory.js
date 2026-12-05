@@ -427,10 +427,14 @@ export function openMemory(options = {}) {
       }
     }
     // 带 topic 的画像只在该主题下适用；topic 为空的是全局条目。视图里也要把 topic 标出来，
-    // 否则符号学的边界会在数学会话里被当成通用规则。
+    // 否则符号学的边界会在数学会话里被当成通用规则。language 是例外：语言偏好跨主题，
+    // 不能因为当前话题是哲学/符号学就把「正文全中文」这类画像滤掉。
     const matchTopic = (r) => topic === '' || r.topic === '' || r.topic.includes(topic) || topic.includes(r.topic)
-    const rowsFor = (kind) => allRows.filter((r) => r.kind === kind
-      && (matchTopic(r) || (kind === 'observation' && r.content.includes(topic))))
+    const rowsFor = (kind) => allRows.filter((r) => {
+      if (r.kind !== kind) return false
+      if (kind === 'language') return true
+      return matchTopic(r) || (kind === 'observation' && topic !== '' && r.content.includes(topic))
+    })
     const tag = (r) => (r.topic ? `（${r.topic}）` : '')
     const sections = []
     const add = (title, lines) => {

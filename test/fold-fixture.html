@@ -14,17 +14,18 @@
 <body>
 <!--
   这份 fixture 复制宿主会话流的真实结构（2026-12-05 读 dsh-client-ui-chat 源码，0.2.2-rc.5）：
-  流容器 data-slot="conversation.chat.flow"；每行 data-chat-turn / data-chat-flow-kind。
-  followup 任务消息被宿主建成 turn-trigger（不是 context）；data-context-summary 只在 context 行，
-  所以折叠不能按摘要认轮。这里的任务轮按 turn-trigger + 助手固定回复认。
+  滚动容器 [data-conversation-scroll]；流容器 div[data-chat-flow]（不是 data-slot）；
+  每行 data-chat-turn / data-chat-flow-kind。followup 任务消息被宿主建成 turn-trigger（不是
+  context）；data-context-summary 只在 context 行。0.5.6 按 data-slot 找流容器，真机上永远找不到；
+  0.5.7 改用 data-chat-flow，并要求助手回复带「问学反思：」/「问学整理：」前缀。
 -->
-<div id="host">
-  <div data-slot="conversation.chat.flow">
+<div id="host" data-conversation-scroll>
+  <div data-chat-flow="">
     <div class="row" data-chat-turn="1" data-chat-flow-key="u1" data-chat-flow-kind="user">我想学一致连续</div>
     <div class="row" data-chat-turn="1" data-chat-flow-key="a1" data-chat-flow-kind="assistant-step">先给反例，再说定义</div>
 
-    <div class="row" data-chat-turn="2" data-chat-flow-key="t2" data-chat-flow-kind="turn-trigger">Request · [dsh-inquiry-reflect] 回顾刚才那一轮……</div>
-    <div class="row" data-chat-turn="2" data-chat-flow-key="a2" data-chat-flow-kind="assistant-step">已补记 2 条</div>
+    <div class="row" data-chat-turn="2" data-chat-flow-key="t2" data-chat-flow-kind="turn-trigger">Request · 问学 · 学习反思（轮末）</div>
+    <div class="row" data-chat-turn="2" data-chat-flow-key="a2" data-chat-flow-kind="assistant-step">问学反思：已补记 2 条</div>
 
     <div class="row" data-chat-turn="3" data-chat-flow-key="i3" data-chat-flow-kind="context">
       <span data-context-summary>记忆自动注入 · dsh-memory-semantic</span>
@@ -32,11 +33,23 @@
     </div>
     <div class="row" data-chat-turn="3" data-chat-flow-key="a3" data-chat-flow-kind="assistant-step">收到</div>
 
-    <div class="row" data-chat-turn="4" data-chat-flow-key="t4" data-chat-flow-kind="turn-trigger">Request · [dsh-inquiry-dream] 整理这个库……</div>
-    <div class="row" data-chat-turn="4" data-chat-flow-key="a4" data-chat-flow-kind="assistant-step">整理：2 条</div>
+    <div class="row" data-chat-turn="4" data-chat-flow-key="t4" data-chat-flow-kind="turn-trigger">Request · 问学 · 学习记忆整理（闲置）</div>
+    <div class="row" data-chat-turn="4" data-chat-flow-key="a4" data-chat-flow-kind="assistant-step">问学整理：2 条</div>
 
     <div class="row" data-chat-turn="5" data-chat-flow-key="t5" data-chat-flow-kind="turn-trigger">Schedule · 别的插件</div>
     <div class="row" data-chat-turn="5" data-chat-flow-key="a5" data-chat-flow-kind="assistant-step">收到</div>
+
+    <div class="row" data-chat-turn="6" data-chat-flow-key="t6" data-chat-flow-kind="turn-trigger">Request · meow-memory-reflect</div>
+    <div class="row" data-chat-turn="6" data-chat-flow-key="a6" data-chat-flow-kind="assistant-step">无需记忆</div>
+
+    <div class="row" data-chat-turn="7" data-chat-flow-key="t7" data-chat-flow-kind="turn-trigger">Subagent · 另一个 agent</div>
+    <div class="row" data-chat-turn="7" data-chat-flow-key="a7" data-chat-flow-kind="assistant-step">完成</div>
+
+    <div class="row" data-chat-turn="8" data-chat-flow-key="t8" data-chat-flow-kind="turn-trigger">Request · 问学 · 学习反思（轮末）</div>
+    <div class="row" data-chat-turn="8" data-chat-flow-key="a8" data-chat-flow-kind="assistant-step">已补记 1 条</div>
+
+    <div class="row" data-chat-turn="9" data-chat-flow-key="t9" data-chat-flow-kind="turn-trigger">Request · 问学 · 学习反思（轮末）</div>
+    <div class="row" data-chat-turn="9" data-chat-flow-key="a9" data-chat-flow-kind="assistant-step">无需记忆</div>
   </div>
 </div>
 <pre id="results">running…</pre>
@@ -77,13 +90,17 @@
     check('real user turn untouched', !dirty('1'))
     check('other plugin notice untouched', !dirty('3'))
     check('other plugin turn-trigger untouched', !dirty('5'))
+    check('meow no-op reflection untouched', !dirty('6'))
+    check('subagent turn untouched', !dirty('7'))
+    check('legacy 已补记 still folds', folded('8'))
+    check('legacy no-op 无需记忆 untouched', !dirty('9'))
 
     var bar2 = barOf('2')
     check('bar exists for the reflection turn', bar2 !== null)
     check('bar sits before the first row of that turn', bar2 !== null && bar2.nextElementSibling === rows('2')[0])
     check('bar label is the summary', bar2 !== null && bar2.textContent.trim() === '问学 · 学习反思（轮末）')
     check('bar is collapsed by aria', bar2 !== null && bar2.querySelector('button').getAttribute('aria-expanded') === 'false')
-    check('one bar per task turn', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 2)
+    check('one bar per task turn', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 3)
 
     bar2.querySelector('button').click()
     await flush()

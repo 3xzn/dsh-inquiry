@@ -6,13 +6,14 @@
  * data-chat-turn 归组、用一个属性选择器隐藏，点开才看正文。宿主的标记（2026-12-05 读 dsh-client-ui-chat
  * 源码并在 0.2.2-rc.5 上核对）：
  *
- *   流容器   [data-slot="conversation.chat.flow"]
+ *   流容器   div[data-chat-flow]（ChatView 的 column，父级是 [data-conversation-scroll]；
+ *            0.5.6 找的 [data-slot="conversation.chat.flow"] 在真机上不存在，所以折叠从未运行）
  *   每一行   div[data-chat-turn="N"][data-chat-flow-key][data-chat-flow-kind]
  *   任务轮   起点是 [data-chat-flow-kind="turn-trigger"]。agent.followup 的消息会被宿主建成
- *            turn-trigger，不是 context；context 才有 [data-context-summary]。所以按摘要认轮
- *            在当前宿主上永远找不到。
- *   认轮依据 同一轮里没有 user/steering 行，且有一个 assistant-step 行以「已补记 / 无需记忆 /
- *            整理： / 无需整理」开头（两个 prompt 都把最后输出固定成这几种）。
+ *            turn-trigger，不是 context；context 才有 [data-context-summary]。
+ *   认轮依据 同一轮里没有 user/steering 行，且有一个 assistant-step 行以「问学反思：」或
+ *            「问学整理：」开头（0.5.7 起；旧版「已补记 / 整理：」仍兼容，只有问学用；
+ *            「无需记忆 / 无需整理」必须带前缀，否则会误折 meow-memory 的无操作反思）。
  *
  * 失败时闭上嘴：认不出轮就什么都不做，绝不误折别的消息。模型侧的文本不受影响。
  *
@@ -25,8 +26,10 @@
   var FOLD_ATTR = 'data-dsh-inquiry-folded'
   var BAR_ATTR = 'data-dsh-inquiry-bar'
   var STYLE_ID = 'dsh-inquiry-fold-css'
-  var TASK_REPLY_RE = /(?:^|\n)\s*(已补记|无需记忆|整理：|无需整理)/
-  var DREAM_REPLY_RE = /^(整理：|无需整理)/
+  var TASK_REPLY_RE = /(?:^|\n)\s*问学(反思|整理)[：:]/
+  // 0.5.6 及以前的问学回复没有前缀；`已补记`/`整理：` 只有问学用，保留兼容。
+  // `无需记忆`/`无需整理` 不在此列：meow-memory 的无操作反思也回「无需记忆」。
+  var LEGACY_REPLY_RE = /(?:^|\n)\s*(已补记|整理[：:])/
   var LABEL_REFLECT = '问学 · 学习反思（轮末）'
   var LABEL_DREAM = '问学 · 学习记忆整理（闲置）'
 
@@ -99,12 +102,18 @@
         if (kind === 'user' || kind === 'steering') hasHuman = true
         if (kind === 'turn-trigger') hasTrigger = true
         if (kind === 'assistant-step') {
-          var hit = String(own[j].textContent || '').match(TASK_REPLY_RE)
-          if (hit !== null && reply === '') reply = hit[1]
+          var text = String(own[j].textContent || '')
+          var hit = text.match(TASK_REPLY_RE)
+          if (hit !== null) {
+            reply = hit[1]
+          } else if (reply === '') {
+            var legacy = text.match(LEGACY_REPLY_RE)
+            if (legacy !== null) reply = legacy[1] === '已补记' ? '反思' : '整理'
+          }
         }
       }
       if (hasHuman || !hasTrigger || reply === '') continue
-      out[key] = { label: DREAM_REPLY_RE.test(reply) ? LABEL_DREAM : LABEL_REFLECT }
+      out[key] = { label: reply === '整理' ? LABEL_DREAM : LABEL_REFLECT }
     }
     return out
   }
@@ -149,6 +158,11 @@
     var observer = null
 
     function flowOf() {
+      var scoped = root.querySelector('[data-conversation-scroll] [data-chat-flow]')
+      if (scoped !== null) return scoped
+      var flow = root.querySelector('[data-chat-flow]')
+      if (flow !== null) return flow
+      // Older builds/tests only had the slot marker; keep it as a last resort.
       return root.querySelector('[data-slot="conversation.chat.flow"]')
     }
 

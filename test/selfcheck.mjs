@@ -100,6 +100,18 @@ try {
   })
   check('portrait boundary', boundary.kind === 'boundary' && boundary.source === 'agent')
   const language = mem.recordPortrait({ kind: 'language', content: '他说「发生学」「总体化」；不用「理解程度」。' })
+  const languageTopic = mem.recordPortrait({
+    kind: 'language',
+    topic: '语言',
+    content: '标题与术语给英文即可，正文全中文；不要用英文句子复述。',
+  })
+  check('language portrait records its topic', languageTopic.topic === '语言')
+  const semBoundary = mem.recordPortrait({
+    kind: 'boundary',
+    topic: '符号学',
+    content: '符号学里不要把否定性当成占位的根据。',
+  })
+  check('topic-boundary portrait records its topic', semBoundary.topic === '符号学')
   const oldState = mem.recordPortrait({ kind: 'state', content: '这周在赶项目，没有整块时间。' })
   const newState = mem.recordPortrait({ kind: 'state', content: '本周有空，可以连着讲两小时。', supersedes: oldState.id })
   check('portrait supersede recorded', newState.supersedes === oldState.id)
@@ -111,6 +123,11 @@ try {
   const imageView = mem.portraitView({ topic: '图像化' })
   check('portrait view labels topic', imageView.text.includes('（图像化）'))
   check('portrait view filters other topics', !view.text.includes('多列表格'))
+  const philosophyView = mem.portraitView({ topic: '哲学' })
+  check('language portrait is global across topics', philosophyView.text.includes('标题与术语'))
+  check('language portrait keeps its topic label', philosophyView.text.includes('（语言）'))
+  check('language portrait also appears under math', view.text.includes('标题与术语'))
+  check('a topic boundary is still filtered from another topic', !view.text.includes('符号学里不要'))
   let badPortraitSupersede = false
   try {
     mem.recordPortrait({ kind: 'state', content: 'x', supersedes: 'por-nope' })
@@ -292,7 +309,7 @@ try {
   const stats = mem.stats()
   const counts = Object.fromEntries(stats.rows.map((r) => [r.table, r.count]))
   check('stats events', counts.events === 3, JSON.stringify(counts))
-  check('stats portrait', counts.portrait === 5, JSON.stringify(counts))
+  check('stats portrait', counts.portrait === 7, JSON.stringify(counts))
   check('stats methods', counts.methods === 3, JSON.stringify(counts))
   check('stats materials', counts.materials === 1, JSON.stringify(counts))
   check('stats sessions', counts.sessions === 2, JSON.stringify(counts))

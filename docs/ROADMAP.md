@@ -1,8 +1,12 @@
 # Roadmap
 
-## 0.5.6 — current (2026-12-05)
+## 0.5.7 — current (2026-12-05)
 
-Fixed after the 0.5.5 evaluation: the client fold matches the real host node type (`turn-trigger` + the assistant's fixed reply, not `context` + `data-context-summary`); consolidation has a `dreamDirty` guard and no longer re-arms forever; a real user turn cancels the pending idle timer; peak-hour delay goes to the end of the window; short real questions are no longer classified as trivial; `answerTo`/`supersedes` are validated; `inquiry_open` includes the `open` text; portraits are topic-scoped and labelled; the Node floor is 22.13; the drift check takes `DSH_INSTALL_DIR` instead of a hard-coded path.
+The real-machine trial exposed that the 0.5.6 fold never ran: the host renders `div[data-chat-flow]`, not the `data-slot` container the client looked for. 0.5.7 fixes the selector, uses the real markup in the fixture, adds `问学反思：` / `问学整理：` prefixes so a meow-memory no-op is not folded (older `已补记` / `整理：` still fold), and makes `language` portraits global while other portrait kinds stay topic-scoped. The READMEs now state the Chinese-first scope and the icon's provenance.
+
+## 0.5.6 — previous (2026-12-05)
+
+Fixed after the 0.5.5 evaluation: the fold matched `turn-trigger` + the assistant's fixed reply, not `context` + `data-context-summary`; consolidation gained a `dreamDirty` guard; a real user turn cancels the pending idle timer; peak-hour delay goes to the end of the window; short real questions are no longer trivial; `answerTo`/`supersedes` are validated; `inquiry_open` includes the `open` text; portraits are topic-scoped; the Node floor is 22.13; the drift check takes `DSH_INSTALL_DIR` instead of a hard-coded path.
 
 ## 0.5.5 — previous (2026-12-05)
 
@@ -14,13 +18,13 @@ The 0.5.4 openness pass stands: courses, levels, progress tracking and exams are
 
 Not promised, in rough order of value:
 
-1. **Trial data first.** The repository stays private until the 0.5.6 folding and the memory features have been used a handful of times (`PD-0143`). What that trial should produce: at least ten real turns with at least two method cases that were written by reflection rather than by hand, and one portrait correction that actually changed a later form.
+1. **Trial data first.** The repository stays private until the 0.5.7 folding and the memory features have been used a handful of times (`PD-0143`). The 2026-12-05 run produced 14 events, 5 method cases, 7 reflections and a second-session continuation; G1 passes. G2 still needs one portrait correction that actually changed a later form.
 2. **One shared run with a course or exam plugin.** The docs now say the two can sit together; no one has yet run a session with both open. Before 0.6, do one real run and record what each side wrote.
 3. **A concrete wording for "no single criterion".** The reflection prompt states the principle (judge by object and intent), but there is no checkable form for it yet. Candidate: make the reflection turn answer three questions before writing — what was the object, what did he want from it, what would count as answered for *that* object — and store the answers on the event.
-4. **Object types beyond knowledge/idea.** `object_type` is a two-value enum, but INTENT §4 also names mathematical ability and exams as objects with their own criteria. Decide whether to extend the enum or make the object type free text plus an `intent` field; do not add a taxonomy by accident.
-5. **Reflection cost.** Every non-trivial turn triggers one full-context reflection turn, so a long session roughly doubles its input tokens. Decide a cheaper policy: every N turns, only after record-worthy turns, or a smaller model where the host allows it.
+4. **Object types beyond knowledge/idea (decided: C).** `object_type` becomes free text plus an `intent` field; do not add a four-value taxonomy. This is the `PD-0150` answer and the first schema change for 0.6.
+5. **Reflection cost (decided: B, N=2 or 3) plus a manual command.** Reflect every N turns instead of every turn, and add a user-invoked command (like meow-memory's `/dream`) so a reflection or consolidation can be requested without waiting. `PD-0152` answer; implement after the trial's token data.
 6. **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation between events in different domains is the smallest step, but it needs a design that does not reintroduce a taxonomy.
-7. **Export.** The library is local and deletable; a readable export (Markdown per event, one file per month) would make the memory inspectable without SQL. Not planned in 0.5.x because deletion was the more urgent obligation.
+7. **Export.** The library is local and deletable; a readable export (Markdown per event, one file per month) would make the memory inspectable without SQL. `PA-0063` is ready for a decision; it is not in 0.5.7.
 
 ## Not planned
 

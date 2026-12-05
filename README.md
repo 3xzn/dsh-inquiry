@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.6" src="https://img.shields.io/badge/version-0.5.6-2f6fb0">
+  <img alt="Version 0.5.7" src="https://img.shields.io/badge/version-0.5.7-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="Tests: 80 + 62 + 6" src="https://img.shields.io/badge/tests-80%20%2B%2062%20%2B%206-2f855a">
+  <img alt="Tests: 86 + 62 + 6" src="https://img.shields.io/badge/tests-86%20%2B%2062%20%2B%206-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -57,7 +57,7 @@ One local SQLite library, four tables. They are the minimum structure that makes
 
 **Consolidation.** Three hours after the last activity, and only if there was new activity since the last consolidation, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped by moving to the end of the window, not by adding another three hours.
 
-The client half recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`已补记` / `无需记忆` / `整理：` / `无需整理`), and folds it into one status row. Turns with a user or steering row, and other plugins' triggers, are left alone. It fails closed; the model-facing text is untouched.
+The client half recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`问学反思：…` / `问学整理：…`), finds the flow at `div[data-chat-flow]` (the host's real container; 0.5.6 looked for a `data-slot` that the host does not render), and folds it into one status row. Replies from 0.5.6 and earlier (`已补记` / `整理：`) still fold; `无需记忆` / `无需整理` alone do not, because a meow-memory no-op reflection says the same thing. Turns with a user or steering row, and other plugins' triggers, are left alone. It fails closed; the model-facing text is untouched.
 
 ## Working with other learning plugins
 
@@ -78,6 +78,10 @@ One boundary to know: installing or removing plugins inside this preset goes bac
 | `inquiry_read` | global, read-only | one record by id |
 
 The read-only tools are visible in every mode, so another session can ask how this person learns without switching modes. Writing stays inside the preset.
+
+## Language
+
+The preset's own surface — display name, protocol, reflection and consolidation prompts, task-turn replies and tool descriptions — is **Chinese-first**. `locale/en.json` translates the plugin card only; an English UI does not make the preset English. This is a known gap, recorded here so it is not forgotten: if an English product surface is promised later, this section must change with it.
 
 ## Install
 
@@ -116,11 +120,11 @@ The preset half also accepts `reflect` (default `true`), `dream` (default `true`
 npm test
 ```
 
-No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirecheck.mjs` (preset half against a stubbed host, including reflection and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: a `turn-trigger` row plus the assistant's fixed reply, not a `context` row.
+No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirecheck.mjs` (preset half against a stubbed host, including reflection and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant's fixed reply, and a meow no-op negative case.
 
 ## Status
 
-0.5.6 fixes the client fold for the real host (a `followup` task turn is a `turn-trigger`, not a `context`), stops consolidation from re-arming forever, removes the length rule that skipped seven-character real questions, enforces `answerTo`/`supersedes` integrity, makes `inquiry_open` include the `open` text, scopes portraits by topic, and raises the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The introduction says what the mode does and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.7 makes the client fold actually run: 0.5.6 looked for a `data-slot` container that the host does not render, so the fold never fired. The real flow is `div[data-chat-flow]`; task replies now carry `问学反思：` / `问学整理：` prefixes so a meow-memory no-op is not folded; `已补记` / `整理：` from older turns still fold. Language portraits are no longer filtered by topic. The README states the Chinese-first scope and the icon's provenance. 0.5.6 fixed the fold's node type, stopped consolidation from re-arming forever, removed the length rule that skipped seven-character real questions, enforced `answerTo`/`supersedes` integrity, made `inquiry_open` include the `open` text, scoped portraits by topic, and raised the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The repository stays private; publishing waits until the folded memory features have been used a few more times (ledger `PD-0143`).
 
 The project has been named three times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学. On 2026-12-05 the Agent preset's display name changed to 求索模式; the project name stays 问学. Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 
@@ -132,4 +136,4 @@ The project has been named three times: `dsh-teach` → `dsh-learning-memory` �
 
 ## License
 
-MIT.
+MIT. The icon is a tracing of the author's own reference image (2026-12-05), supplied by him, and is covered by the same license.

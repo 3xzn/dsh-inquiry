@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.7] — 2026-12-05
+
+- **The client fold now runs on the host's real flow container.** 0.5.6 looked for `[data-slot="conversation.chat.flow"]`; the host renders `div[data-chat-flow]` inside `[data-conversation-scroll]`, so `flowOf()` returned `null` and the fold never fired. The 0.5.6 fixture used the same wrong selector, which is why its checks passed. The fixture now uses the real markup; this is the regression the fold needed.
+- **Inquiry-specific task replies.** The reflection prompt now ends with `问学反思：已补记 N 条` / `问学反思：无需记忆`; the consolidation prompt with `问学整理：…` / `问学整理：无需整理`. The client recognises those prefixes and skips a `turn-trigger` whose only reply is a meow-memory `无需记忆`. Replies from 0.5.6 and earlier (`已补记` / `整理：`) still fold for continuity; the shared no-op strings `无需记忆` / `无需整理` do not.
+- **Language portraits are global.** `portraitView({topic})` always includes `language` entries, with their topic label; `boundary`, `goal`, `state`, `self` and `observation` keep the topic filter. A language preference recorded in a philosophy session is no longer dropped from the next one.
+- **Docs for the two public decisions.** The READMEs state the Chinese-first scope of the preset itself (the English locale covers the plugin card only) and record that the icon is a tracing of the author's own reference image (MIT). The `PD-0149` and `PD-0151` decisions are recorded in the ledger.
+- Tests: selfcheck 86, wirecheck 62, standard-drift 6; the browser fixture is 23 checks and now fails if the flow selector regresses to `data-slot`.
+
 ## [0.5.6] — 2026-12-05
 
 - **Client fold fixed for the real host.** A `followup` task turn is rendered as `turn-trigger`, not `context`; `data-context-summary` only exists on `context` rows, so the 0.5.0 match never fired. The fold now recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`已补记` / `无需记忆` / `整理：` / `无需整理`), and skips turns with user/steering rows or other plugins' triggers. The browser fixture now uses the real markup.

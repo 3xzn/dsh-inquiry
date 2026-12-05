@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.5.6" src="https://img.shields.io/badge/version-0.5.6-2f6fb0">
+  <img alt="版本 0.5.7" src="https://img.shields.io/badge/version-0.5.7-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 80 + 62 + 6" src="https://img.shields.io/badge/tests-80%20%2B%2062%20%2B%206-2f855a">
+  <img alt="测试 86 + 62 + 6" src="https://img.shields.io/badge/tests-86%20%2B%2062%20%2B%206-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -61,7 +61,7 @@
 
 **整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。
 
-**折叠**：客户端按 `turn-trigger` 行 + 助手固定的一行回复（`已补记` / `无需记忆` / `整理：` / `无需整理`）认出任务轮，折成会话里的一条状态行，点开才看正文；有 user/steering 行的轮、别的插件的 trigger 不折。模型侧收到的文本不变。
+**折叠**：客户端按 `turn-trigger` 行 + 助手固定的一行回复（`问学反思：…` / `问学整理：…`）认出任务轮，折成会话里的一条状态行，点开才看正文；0.5.6 及以前的 `已补记` / `整理：` 仍兼容，但单独的「无需记忆」/「无需整理」不再认——meow-memory 的无操作反思也说「无需记忆」。流容器用宿主真实的 `div[data-chat-flow]`（0.5.6 找的 `data-slot` 在真机上不存在，所以折叠从未运行）。有 user/steering 行的轮、别的插件的 trigger 不折。模型侧收到的文本不变。
 
 ## 和别的学习插件一起用
 
@@ -82,6 +82,10 @@
 | `inquiry_read` | 全局，只读 | 按 id 读一条完整记录 |
 
 只读工具在所有模式可见，别的会话不必切模式就能问「他是怎么学的」。写入只在预设作用域内。
+
+## 语言
+
+预设自己的界面——显示名、学习协议、反思与整理提示词、任务轮回复、工具描述——是**中文优先**。`locale/en.json` 只翻译插件卡片；英文 UI 不等于预设已经英文化。这是一个已知缺口，写在这里是为了不忘记：以后真要承诺英文产品面，改的是这一节，不只是 README 的译文。
 
 ## 安装
 
@@ -120,11 +124,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/selfcheck.mjs`（记忆层）、`test/wirecheck.mjs`（预设半边对桩宿主，含反思与整理的排程）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`turn-trigger` 行 + 助手固定回复，不是 `context` 行。
+不装依赖，纯 Node：`test/selfcheck.mjs`（记忆层）、`test/wirecheck.mjs`（预设半边对桩宿主，含反思与整理的排程）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。
 
 ## 状态
 
-0.5.6 修了客户端折叠（真机任务是 `turn-trigger`，不是 `context`）、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。0.5.4 删掉了介绍里的否定性表述，改成说清它做什么：课程、等级、进度、考试都可以是他选用的形式，也可以和提供这些的插件一起用。0.5.3 按作者给的参考图把图标 1:1 复刻；0.5.0 是实质那一版：蓝图、客户端折叠、删除路径、漂移自检。0.4.0 做了轮末反思与闲置整理。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
+0.5.7 让客户端折叠真正跑起来：0.5.6 找的是 `data-slot` 容器，宿主并不渲染它，所以折叠从未触发；真实的流容器是 `div[data-chat-flow]`。任务回复加了 `问学反思：` / `问学整理：` 前缀，meow-memory 的无操作反思不会被误折；旧轮的 `已补记` / `整理：` 仍兼容。语言画像不再按主题过滤。README 写清了中文优先的范围与图标来源。0.5.6 修了折叠的节点类型、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
 
 项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 
@@ -136,4 +140,4 @@ npm test
 
 ## 许可
 
-MIT。
+MIT。图标是作者本人提供的参考图的 1:1 复刻（2026-12-05），随项目以同一许可授权。
