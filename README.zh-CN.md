@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.5.7" src="https://img.shields.io/badge/version-0.5.7-2f6fb0">
+  <img alt="版本 0.5.8" src="https://img.shields.io/badge/version-0.5.8-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
   <img alt="测试 86 + 62 + 6" src="https://img.shields.io/badge/tests-86%20%2B%2062%20%2B%206-2f855a">
@@ -40,7 +40,7 @@
 
 最该防的失败是封闭：某一种形式（课程、路线、等级）成了唯一的路，或者他没选过的形式变成了默认。防线在结构上：这个库没有路径、等级、进度这些字段，这类形式只能由他或另一个插件明确带进来；事件不可改写；协议要求提路线时标明它只是其中一条、可撤回。
 
-带出处与行号的完整蓝图在 [docs/INTENT.md](docs/INTENT.md)，那份是正本，本文件是它的公开版。
+完整蓝图在 [docs/INTENT.md](docs/INTENT.md)，它自己把论证与作者原话讲完；那份是正本，本文件是它的公开版。
 
 ## 记什么
 
@@ -91,7 +91,9 @@
 
 要求：DSH ≥ 0.2.2-rc.5，Node ≥ 22.13（`node:sqlite` 从 22.13 起免 flag）。
 
-`plugin_manager` 是给 agent 的工具，不是 shell 命令：在 DSH 里让 agent 执行，或从插件市场安装。
+`plugin_manager` 是给 agent 的工具，不是 shell 命令。桌面版从侧栏 **「插件」→「插件市场」** 安装；或者让 DSH 里的 agent 执行下面几条。下面写的是 agent 的工具调用，不是终端命令。
+
+让 agent 执行：
 
 ```
 plugin_manager install_bundle github:3xzn/dsh-inquiry
@@ -109,7 +111,9 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 - 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite、WAL、`user_version = 3`）。
 - 产物：`$DSH_HOME/storages/dsh-inquiry/artifacts/`，模式被要求把值得长期留的东西写在这里。
-- 数据不出本机。删掉这个目录等于清空学习记忆，下次使用时插件会重建一个空库；只删单条用 `inquiry_forget`，它会把删掉的 id 与被清理的引用数报出来。
+- 库留在这台机器上，记的是他的原话与 agent 的回复。任何能访问这个目录的人都能读到它；它不加密。
+- 插件本身不出网。会话仍会发给 DSH 配置的模型提供方，适用的是那家的保留政策。
+- 删掉这个目录等于不可逆地清空学习记忆，下次使用时插件会重建一个空库；只删单条用 `inquiry_forget`，它会把删掉的 id 与被清理的引用数报出来。
 - 库是 WAL 模式。备份要拷整个目录（含 `-wal`、`-shm`）；只拷 `learn.db` 可能丢掉最近的写入。
 
 ## 配置
@@ -128,7 +132,7 @@ npm test
 
 ## 状态
 
-0.5.7 让客户端折叠真正跑起来：0.5.6 找的是 `data-slot` 容器，宿主并不渲染它，所以折叠从未触发；真实的流容器是 `div[data-chat-flow]`。任务回复加了 `问学反思：` / `问学整理：` 前缀，meow-memory 的无操作反思不会被误折；旧轮的 `已补记` / `整理：` 仍兼容。语言画像不再按主题过滤。README 写清了中文优先的范围与图标来源。0.5.6 修了折叠的节点类型、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
+0.5.8 是公开文档版：蓝图改成自足的论证，不再依赖本机路径、会话 id 或内部决策编号；隐私表述改正；补了 CONTRIBUTING 与 SECURITY。没有运行时代码改动。0.5.7 让客户端折叠真正跑起来：0.5.6 找的是 `data-slot` 容器，宿主并不渲染它，所以折叠从未触发；真实的流容器是 `div[data-chat-flow]`。任务回复加了 `问学反思：` / `问学整理：` 前缀，meow-memory 的无操作反思不会被误折；旧轮的 `已补记` / `整理：` 仍兼容。语言画像不再按主题过滤。0.5.6 修了折叠的节点类型、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。
 
 项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 
@@ -137,6 +141,12 @@ npm test
 - [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
 - [CHANGELOG.md](CHANGELOG.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md)
+
+## 参与
+
+开 PR 前先读 [CONTRIBUTING.md](CONTRIBUTING.md)。蓝图是治理文件；bug、兼容性修复、测试与文档都欢迎。[SECURITY.md](SECURITY.md) 写本地库、删除与漏洞上报。
 
 ## 许可
 

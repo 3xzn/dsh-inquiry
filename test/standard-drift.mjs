@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PA-0061：问学预设的 child 列表是 standard.patch.yml 的手抄本。
+ * 问学预设的 child 列表是 standard.patch.yml 的手抄本。
  * DSH 升级后 standard 可能多一行、少一行、改名；这份自检把它查出来，免得问学少一个工具而没人知道。
  *
  * 口径：

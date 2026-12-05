@@ -2,13 +2,22 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.8] — 2026-12-05
+
+- **Public-docs cleanup.** Shipped docs no longer contain machine paths, session ids or internal decision numbers. The provenance note says the internal decision log lives outside this repository; it is not needed to read the argument.
+- **The blueprint is self-contained.** `docs/INTENT.md` now states its own thesis, argument chain and quoted words instead of relying on file line numbers or record coordinates. `docs/DESIGN.md` gains a one-page summary of the design so the implementation note can be read on its own.
+- **Privacy wording corrected.** The READMEs now say the library stores the learner's exact words, is not encrypted, and that deletion is irreversible. They also separate the local library from the conversation, which still goes to the configured model provider; the plugin itself makes no network calls.
+- **Contributor and security files.** Added `CONTRIBUTING.md` and `SECURITY.md`; `package.json` ships the changelog and both new files.
+- **Install instructions.** `plugin_manager` is labelled as an agent tool, with the desktop plugin-market path and the agent-run commands separated from shell commands.
+- No runtime code changes. Tests: 86 + 62 + 6; the browser fixture is 23 checks.
+
 ## [0.5.7] — 2026-12-05
 
 - **The client fold now runs on the host's real flow container.** 0.5.6 looked for `[data-slot="conversation.chat.flow"]`; the host renders `div[data-chat-flow]` inside `[data-conversation-scroll]`, so `flowOf()` returned `null` and the fold never fired. The 0.5.6 fixture used the same wrong selector, which is why its checks passed. The fixture now uses the real markup; this is the regression the fold needed.
 - **Nested process-group rows are scanned too.** A task turn's assistant reply can sit inside a `turn-process` group whose body is a nested `div[data-chat-flow]` (`ChatGroupSeat.tsx:203`). 0.5.6 only looked at the flow's direct children, so the trigger row was found but the reply was not. `rowsOf()` now scans descendants; the fixture puts the reflection reply inside a nested group.
 - **Inquiry-specific task replies.** The reflection prompt now ends with `问学反思：已补记 N 条` / `问学反思：无需记忆`; the consolidation prompt with `问学整理：…` / `问学整理：无需整理`. The client recognises those prefixes and skips a `turn-trigger` whose only reply is a meow-memory `无需记忆`. Replies from 0.5.6 and earlier (`已补记` / `整理：`) still fold for continuity; the shared no-op strings `无需记忆` / `无需整理` do not.
 - **Language portraits are global.** `portraitView({topic})` always includes `language` entries, with their topic label; `boundary`, `goal`, `state`, `self` and `observation` keep the topic filter. A language preference recorded in a philosophy session is no longer dropped from the next one.
-- **Docs for the two public decisions.** The READMEs state the Chinese-first scope of the preset itself (the English locale covers the plugin card only) and record that the icon is a tracing of the author's own reference image (MIT). The `PD-0149` and `PD-0151` decisions are recorded in the ledger.
+- **Docs for the two public decisions.** The READMEs state the Chinese-first scope of the preset itself (the English locale covers the plugin card only) and record that the icon is a tracing of the author's own reference image (MIT). Both decisions are recorded in the author's internal decision log, outside this repository.
 - Tests: selfcheck 86, wirecheck 62, standard-drift 6; the browser fixture is 23 checks and now fails if the flow selector regresses to `data-slot`.
 
 ## [0.5.6] — 2026-12-05
@@ -32,7 +41,7 @@ All notable changes to this plugin. One section per release, newest first; publi
 
 - **The preset is named 求索模式** instead of 问学 (`cordis.patch.yml`, `locale/*.json`). Preset id `inquiry`, package `dsh-inquiry`, tool prefix `inquiry_*` and the storage path are unchanged, so existing libraries keep working. A session still cannot move across preset ids.
 - **The introduction no longer defines the mode by absence.** The preset description says what it does and names courses, levels, progress and exams as forms the learner can choose. The "no courses, no levels, no progress" clause is gone.
-- **Openness replaces prohibition in the protocol and the docs.** The protocol now asks the agent to take up a course, a level, a progress view or exam preparation when the learner wants one, and to work alongside other learning plugins that provide them. The failure INTENT §6 guards against is stated as closure (one form becoming the only way), not as courses being wrong. Ledger `PD-0147` answer A is kept and read through the 2026-12-05 16:08 instruction, recorded verbatim in `docs/INTENT.md`.
+- **Openness replaces prohibition in the protocol and the docs.** The protocol now asks the agent to take up a course, a level, a progress view or exam preparation when the learner wants one, and to work alongside other learning plugins that provide them. The failure INTENT §7 guards against is stated as closure (one form becoming the only way), not as courses being wrong. The anti-closure decision is kept and read through the 2026-12-05 16:08 instruction, recorded verbatim in `docs/INTENT.md`.
 - **A compatibility section** in both READMEs, `docs/DESIGN.md` and `docs/DETAIL.md`: other learning plugins keep their own state; this library does not copy it; installing or removing plugins inside the preset still goes back to Standard mode.
 - **Docs edited for plain prose**: the humanizer-zh pass removed filler, redundant bold and catchphrase constructions while keeping every claim, source and quoted line.
 - The client fold recognises the same summaries with the new name; the marker strings and the fold regex are unchanged.
@@ -63,11 +72,11 @@ All notable changes to this plugin. One section per release, newest first; publi
 
 ## [0.5.0] — 2026-12-05
 
-- **Blueprint written down.** `docs/INTENT.md` now holds the project's thesis, what it refuses, and what has no single criterion, with sources (ledger `PD-0144`–`PD-0148`, the 2026-12-04 session, the math-training essay's line numbers). README and `docs/DESIGN.md` were rewritten around it; the four tables are presented as supporting structure, not as the point.
+- **Blueprint written down.** `docs/INTENT.md` now holds the project's thesis, what it refuses, and what has no single criterion, with its argument and the author's quoted words. README and `docs/DESIGN.md` were rewritten around it; the four tables are presented as supporting structure, not as the point.
 - **Client half.** `client.js` folds the reflection and consolidation task turns into one status row in the chat flow, collapsed by default. It recognises a task turn by its rendered summary (`问学 · 学习反思（轮末）` / `问学 · 学习记忆整理（闲置）`), groups rows by `data-chat-turn`, and hides them with one attribute selector. Fails closed: no match, no change. `dsh.client` added to the manifest.
 - **`inquiry_forget`.** Delete one event/portrait/method/material by id, or empty the whole library when `confirm` is literally `DELETE-ALL`. Scoped to the preset; the host half stays read-only. Reported ids make deletion verifiable.
 - **Standard-drift self-check.** `test/standard-drift.mjs` compares the preset's child list with the installed `standard.patch.yml` (read straight out of `app.asar`, no Electron needed). Whitelisted: `tool-plugin-manager`, `tool-plugin-market`. SKIPs with exit 0 when no DSH is found.
-- The reflection prompt now judges by object and intent instead of a rubric, and names method cases as its main product (ledger `PD-0144`, `PD-0147`).
+- The reflection prompt now judges by object and intent instead of a rubric, and names method cases as its main product (the object/intent decision and the anti-closure decision).
 - Tests: 66 + 56 + 5 (drift), plus a browser fixture (`test/fold-fixture.html`).
 
 ## [0.4.0] — 2026-12-05

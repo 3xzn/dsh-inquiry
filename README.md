@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.7" src="https://img.shields.io/badge/version-0.5.7-2f6fb0">
+  <img alt="Version 0.5.8" src="https://img.shields.io/badge/version-0.5.8-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
   <img alt="Tests: 86 + 62 + 6" src="https://img.shields.io/badge/tests-86%20%2B%2062%20%2B%206-2f855a">
@@ -36,7 +36,7 @@ There is no single test for "learned it". The test depends on the object and on 
 
 The failure to guard against is closure: one form (a course, a route, a level) becoming the only way through, or a form he never chose becoming the default. The guard is structural. The schema has no path, level or progress column, so such forms enter only when he or another plugin brings them. Events are never rewritten. The protocol asks any proposed route to be marked as one option, revocable.
 
-The full blueprint, with sources and line numbers, is [docs/INTENT.md](docs/INTENT.md) (Chinese). It is the canonical statement; this README is its public version.
+The full blueprint, with its argument and the author's quoted words, is [docs/INTENT.md](docs/INTENT.md) (Chinese). It is the canonical statement; this README is its public version.
 
 ## What it remembers
 
@@ -87,7 +87,9 @@ The preset's own surface — display name, protocol, reflection and consolidatio
 
 Requirements: DSH ≥ 0.2.2-rc.5, Node ≥ 22.13 (`node:sqlite` is unflagged from 22.13).
 
-`plugin_manager` is an agent tool, not a shell command: ask the agent in DSH to run it, or install the bundle from the plugin market.
+`plugin_manager` is an agent tool, not a shell command. In the desktop app, use the sidebar **Plugins → Plugin market**; or ask the agent in DSH to run the commands below. They are shown as the agent's tool calls, not as shell lines.
+
+Ask the agent to run:
 
 ```
 plugin_manager install_bundle github:3xzn/dsh-inquiry
@@ -105,7 +107,9 @@ Then create a session and pick **求索模式 / Inquiry**. No dependencies are i
 
 - Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 3`).
 - Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/`, where the mode is told to put anything worth keeping.
-- Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use. For a single record use `inquiry_forget`, which reports the deleted id and any references it cleared.
+- The library stays on this machine and holds the learner's exact words and the agent's replies. Anyone with access to this directory can read it; it is not encrypted.
+- The plugin makes no network calls. The conversation still goes to the model provider configured in DSH, under that provider's retention policy.
+- Deleting the directory erases the learning memory irreversibly; the plugin recreates an empty one on next use. For a single record use `inquiry_forget`, which reports the deleted id and any references it cleared.
 - The library runs in WAL mode. Back up the whole directory, including `-wal` and `-shm`; copying `learn.db` alone can lose recent writes.
 
 ## Config
@@ -124,7 +128,7 @@ No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirechec
 
 ## Status
 
-0.5.7 makes the client fold actually run: 0.5.6 looked for a `data-slot` container that the host does not render, so the fold never fired. The real flow is `div[data-chat-flow]`; task replies now carry `问学反思：` / `问学整理：` prefixes so a meow-memory no-op is not folded; `已补记` / `整理：` from older turns still fold. Language portraits are no longer filtered by topic. The README states the Chinese-first scope and the icon's provenance. 0.5.6 fixed the fold's node type, stopped consolidation from re-arming forever, removed the length rule that skipped seven-character real questions, enforced `answerTo`/`supersedes` integrity, made `inquiry_open` include the `open` text, scoped portraits by topic, and raised the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The repository stays private; publishing waits until the folded memory features have been used a few more times (ledger `PD-0143`).
+0.5.8 is a public-docs release: the blueprint is self-contained; shipped docs no longer contain machine paths, session ids or internal decision numbers; the privacy wording is corrected; CONTRIBUTING and SECURITY are added. No runtime changes. 0.5.7 makes the client fold actually run: 0.5.6 looked for a `data-slot` container that the host does not render, so the fold never fired. The real flow is `div[data-chat-flow]`; task replies now carry `问学反思：` / `问学整理：` prefixes so a meow-memory no-op is not folded; `已补记` / `整理：` from older turns still fold. Language portraits are no longer filtered by topic. 0.5.6 fixed the fold's node type, stopped consolidation from re-arming forever, removed the length rule that skipped seven-character real questions, enforced `answerTo`/`supersedes` integrity, made `inquiry_open` include the `open` text, scoped portraits by topic, and raised the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The repository stays private; publishing waits until the folded memory features have been used a few more times.
 
 The project has been named three times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学. On 2026-12-05 the Agent preset's display name changed to 求索模式; the project name stays 问学. Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 
@@ -133,6 +137,12 @@ The project has been named three times: `dsh-teach` → `dsh-learning-memory` �
 - [docs/DETAIL.md](docs/DETAIL.md): data model, tools, scheduling, limits
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is next
 - [CHANGELOG.md](CHANGELOG.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md)
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. The blueprint is the governance document; bug reports, compatibility fixes, tests and docs are welcome. [SECURITY.md](SECURITY.md) covers the local library, deletion and vulnerability reporting.
 
 ## License
 

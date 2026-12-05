@@ -1,6 +1,10 @@
 # How the four tables carry the blueprint
 
-The blueprint is [INTENT.md](INTENT.md). This note only covers the implementation choices that follow from it: why four tables, why the injection is asymmetric, why the client half works at the DOM level. Read INTENT first; if a choice here contradicts it, this file is the one that changes.
+The full argument is in [INTENT.md](INTENT.md); the one-page summary below is enough to follow this note. This file only covers the implementation choices that follow from it: why four tables, why the injection is asymmetric, why the client half works at the DOM level. If a choice here contradicts the blueprint, this file is the one that changes.
+
+## 0 The design in one page
+
+Three claims generate the schema. Learning is a relation between a learner, content and a form; understanding happens when a question is answered by connecting grounds to a result. A curriculum is that relation projected onto a timeline, and it fixes the form before the person speaks. The mode therefore refuses the curriculum as a default but accepts it when the learner brings it. What must survive a session is the movement of questions and answers, plus the conditions that changed how the next form was chosen. Hence four tables — events, portrait, methods, materials — and no path, level or progress column. The rest of this file explains each choice; the blueprint gives the full argument, but this file should be readable on its own for the implementation.
 
 ## 1 Learning is an activity between three things
 
@@ -12,7 +16,7 @@ A learning session has three moments:
 
 Understanding happens in the relation: he meets the content through a form, a question gets connected to its grounds. A curriculum is that relation projected onto a timeline, and it freezes the form before the person has spoken.
 
-INTENT §1 refuses to make that projection the default. This file records how the default is enforced: no path, level, progress or mastery column exists in the schema. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
+That is why the schema refuses to make that projection the default: no path, level, progress or mastery column exists. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
 
 ## 2 `events` — the unit is a question answered, not a lesson delivered
 
@@ -28,7 +32,7 @@ Two rules keep it honest:
 The portrait answers one question: *when studying with this person, what should I do?* The test for every entry is whether it can change the form. If it cannot, it is a fact, not a portrait.
 
 - Six kinds: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`.
-- Scores and levels are not stored here. INTENT §3 explains why the scale is a mistake about the object, not a matter of tone; an exam plugin can keep its own grades.
+- Scores and levels are not stored here. The blueprint's account of understanding explains why the scale is a mistake about the object, not a matter of tone; an exam plugin can keep its own grades.
 - Corrections add a row that supersedes the old one. The old one stays readable.
 
 ## 4 `methods` — a case, never a rule
@@ -72,7 +76,7 @@ Consequences worth knowing:
 
 ## 8 Artwork rules for the icon
 
-The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 1024² reference image (white 「门」 and question mark on a dark plate with a rim) after rejecting three interpretations, and asked for an exact copy — colour was the only freedom he left. He confirmed the reference is his own and may be released under the project's MIT license (`PD-0151`=A). The numbers below were measured from that image (bright mask threshold 190/255, connected components, row and column run lengths) and are what the SVG is built from.
+The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 1024² reference image (white 「门」 and question mark on a dark plate with a rim) after rejecting three interpretations, and asked for an exact copy — colour was the only freedom he left. He confirmed on the same day that the reference is his own and may be released under the project's MIT license. The numbers below were measured from that image (bright mask threshold 190/255, connected components, row and column run lengths) and are what the SVG is built from.
 
 - **36×36 viewBox, and the icon carries its own dark field.** Field `#0C0C0C`, plate disc `#161616` at r 13.54 centred (17.97, 17.76), rim `#4A4A4A` stroke 0.5 on that same circle. This deliberately breaks the "transparent field, no tile" rule: the reference has the field, and the author's instruction outranks the house rule. Removing the field is one line if the Plugin Manager's own tile turns out to be enough.
 - **门 is three separate pieces, as in the reference.** 竖: rect (9.39, 11.95) 2.46 × 15.08. 横折钩: one polygon — top bar x 15.68–26.58, y 8.68–10.86; right stile x 24.12–26.58 down to y 27.03; foot x 20.78–26.58, y 24.54–27.03. 点: a 43° bar with corners (11.88, 7.86) (14.99, 10.76) (13.46, 12.40) (10.35, 9.50). The gaps between the three are the letter; do not close them.

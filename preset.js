@@ -4,7 +4,7 @@
  * 三件事：
  *   1. 常驻学习协议 prompt section
  *   2. inquiry_record：写事件 / 画像 / 形式案例 / 资料
- *   3. agent/pre-step 注入：首轮画像 + 形式案例；话题切换补一次案例（PD-0140=B）
+ *   3. agent/pre-step 注入：首轮画像 + 形式案例；话题切换补一次案例
  *
  * 只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_trace / inquiry_read）
  * 在宿主半边 host.js，所有模式可见。记忆存储与视图在 memory.js。

@@ -663,7 +663,7 @@ export function openMemory(options = {}) {
   }
 
   /**
-   * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例（PD-0140=B）。
+   * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
    * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift', topic: string} | null}
    */
