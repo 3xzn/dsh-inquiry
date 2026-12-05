@@ -5,8 +5,8 @@
 <h1 align="center">问学 · Inquiry</h1>
 
 <p align="center">
-  <b>A learning mode for DeepSeek Harness built around one question: how should a person learn with an AI in this era?</b><br>
-  <sub>探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式</sub>
+  <b>To explore a human–AI learning paradigm for this era: open, individual, multi-disciplinary, and free to cross between fields.</b><br>
+  <sub>A learning mode for DeepSeek Harness that remembers the person it studies with, instead of running a course.</sub>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. It remembers what a person asked, how it was answered, and what is still open — so that a second session continues a relation rather than restarting a course.
 
-Everything follows from the sentence above. The Chinese original is the primary text: 「探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式」.
+Everything below follows from that sentence.
 
 ## Why it is built this way
 

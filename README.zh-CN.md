@@ -5,8 +5,8 @@
 <h1 align="center">问学 · Inquiry</h1>
 
 <p align="center">
-  <b>一个围绕「这个时代的人该怎么和 AI 一起学」做起的 DeepSeek Harness 学习模式</b><br>
-  <sub>探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式</sub>
+  <b>探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式</b><br>
+  <sub>一个围绕「这个时代的人该怎么和 AI 一起学」做起的 DeepSeek Harness 学习模式</sub>
 </p>
 
 <p align="center">
