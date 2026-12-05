@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="问学 · Inquiry">
-  <!-- 门框三笔（左竖、横折钩、左上那一点）＋门里一整只问号，合起来读作「问」。
-       门用蓝、问号用暖色，一眼先看见问题，再看见它在一道门里。 -->
-  <path d="M10 30V9.8H26" fill="none" stroke="#2F6FB0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M26 9.8V28.4C26 29.5 25.4 30 24.3 30" fill="none" stroke="#2F6FB0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M11 10L12.6 11.5" fill="none" stroke="#2F6FB0" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M15 18.6C15 14.8 16.3 12.9 18 12.9S21 14.8 21 18.6C21 20.8 20 21.9 18.8 22.9C18.1 23.5 17.9 23.9 17.9 24.9"
-        fill="none" stroke="#C2570B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="17.9" cy="27.2" r="1.8" fill="#C2570B"/>
+  <!-- 门 = 三笔互不相连（点 / 竖 / 横折钩），门里一整只问号：门 + ? 读作「问」。
+       门用朱（#E8551F）、问号用克莱因蓝（#002FA7）——暖的门框，冷的追问。 -->
+  <path d="M9.15 29.4V11.8" fill="none" stroke="#E8551F" stroke-width="2" stroke-linecap="butt"/>
+  <path d="M15.22 9.2H26.85V26.09Q26.85 29.35 21.04 29.35" fill="none" stroke="#E8551F" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M10.47 7.81L12.57 9.91" fill="none" stroke="#E8551F" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M15.7 14.9C16.59 13.5 18.34 13.16 19.61 14.14C20.62 14.92 21.05 16.33 20.67 17.62C20.06 19.68 18 18.33 18 20.29L18 23.58" fill="none" stroke="#002FA7" stroke-width="1.76" stroke-linecap="butt" stroke-linejoin="round"/>
+  <circle cx="18" cy="26.57" r="1.1" fill="#002FA7"/>
 </svg>

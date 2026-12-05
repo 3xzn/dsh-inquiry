@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.2] — 2026-12-05
+
+- **Icon redrawn from the character instead of from memory.** 门 is three disconnected strokes — 点, 竖, 横折钩 — with the gaps the typeface actually has, measured from Microsoft YaHei UI: the 竖→横折钩 gap is 0.265 of the ink width, the 点 is 0.23 × 0.20 of it. The previous version had welded the dot into the corner; the author read that as connecting strokes the character keeps apart.
+- **Uniform stroke weight**, 2.0 units inside a 19.6 × 22.8 ink box. The old thin-left / heavy-right contrast reads as a picture frame at row size.
+- **The question mark follows a spec** instead of a hand-drawn arc: width 0.505 H, stroke 0.12 H, elliptical bowl with ry/rx = 1.1, flat-cut terminal and stem, dot 0.15 H with a 0.13 H gap. The previous shape was called distorted, and it was: a circular bowl with a short tail is not a question mark.
+- **Warm frame, cool mark.** 朱 `#E8551F` for 门 and Klein blue `#002FA7` for the question, the safety-orange / IKB pair of the Swiss palette. The old cold frame with an amber mark had the two colours fighting.
+- `docs/DESIGN.md` §8 now carries the spec and the reasons; the numbers there are what the icon is generated from.
+- Checked at 20 / 24 / 36 / 48 / 96 / 160 px in a browser, on light and dark, next to installed plugin icons.
+
 ## [0.5.1] — 2026-12-05
 
 - **Thesis wording.** The one-sentence thesis now reads 「探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式」 — the leading 「自由、」 was dropped by the author. Updated in `docs/INTENT.md`, both READMEs and the package description.

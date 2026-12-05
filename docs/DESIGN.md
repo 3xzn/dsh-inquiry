@@ -64,13 +64,15 @@ Consequences worth knowing:
 
 ## 8 Artwork rules for the icon
 
-Written down after two rounds of the author rejecting a draft, so they do not have to be repeated:
+Written down after three rounds of the author rejecting a draft. The numbers are the spec the icon is generated from; they are not a description of something drawn by eye.
 
 - **36×36 viewBox, transparent field, no tile.** Plugin Manager draws its own tile behind the icon.
-- **Read as a character, not as an abstraction.** The mark is 「门」's three strokes (left vertical, top-turning-hook, its dot) with one question mark inside: 门 + ? reads as 问. An earlier version replaced the 口 with a square dot; it read as a framed question, not as the character.
-- **Weight contrast carries the calligraphy.** Left vertical and top bar are thinner than the right vertical-with-hook; equal strokes made it look like a picture frame.
-- **The question mark keeps its round dot and one colour.** The 门 frame is blue `#2F6FB0`, the question mark deep amber `#C2570B`; two colours, no tints, no gradients.
-- **Leave air.** At least one unit between the question mark and the frame; the dot of 门 tucked at the corner rather than floating.
+- **门 is three separate strokes, because the character is.** In the installed sans (Microsoft YaHei UI, 600 px em) `门` renders as three disconnected ink pieces: the 点 (0.23 × 0.20 of the ink box), the 竖 (0.093 wide, top at 0.21 of the height), and the 横折钩 (starts at 0.358 of the width). Gluing the dot into the corner turns the mark into a picture frame with a speck in it; the gap is the letter.
+- **One weight, no calligraphic contrast.** All three frame strokes are 2.0 units inside a 19.6 × 22.8 ink box (0.10 of the width). An earlier version thinned the left vertical and thickened the right; at row size that reads as a frame, not as writing.
+- **The question mark is built from a spec, not by hand.** Width 0.505 H, stroke 0.12 H, elliptical bowl with ry/rx = 1.1, terminal and stem cut flat (butt caps), stem to 0.745 H, dot 0.15 H with a 0.13 H gap. A hand-drawn arc-and-dot reads as distorted even when its bounding box is right.
+- **Warm frame, cool mark.** 朱 `#E8551F` for 门, Klein blue `#002FA7` for the question — the safety-orange / IKB pair of the Swiss palette. The larger mass takes the warm colour, the small mark the cold one; the earlier cold-frame / warm-mark pairing had the two colours fighting.
+- **Separation and air are the content.** The 点 clears the 竖 by 0.7 unit and the 横折钩 by 1.4; the question mark keeps at least 1.5 units of air from every frame stroke.
+- **Judge pixels, not coordinates.** Render at 20 / 24 / 36 / 48 / 96 / 160 px beside installed plugin icons, on light and dark, and look at the result before calling it done.
 
 ## What this design gives up
 
