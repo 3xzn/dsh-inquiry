@@ -39,13 +39,19 @@
     '[' + BAR_ATTR + '] > button[aria-expanded="true"]::before { content: "⌄"; }',
   ].join('\n')
 
+  var styleRefs = 0
   function installStyle(doc) {
-    if (doc.getElementById(STYLE_ID) !== null) return function () {}
-    var style = doc.createElement('style')
-    style.id = STYLE_ID
-    style.textContent = CSS
-    ;(doc.head || doc.documentElement).appendChild(style)
+    var style = doc.getElementById(STYLE_ID)
+    if (style === null) {
+      style = doc.createElement('style')
+      style.id = STYLE_ID
+      style.textContent = CSS
+      ;(doc.head || doc.documentElement).appendChild(style)
+    }
+    styleRefs++
     return function () {
+      styleRefs = Math.max(0, styleRefs - 1)
+      if (styleRefs > 0) return
       try { style.remove() } catch (error) { /* ignore */ }
     }
   }
