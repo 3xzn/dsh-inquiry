@@ -42,7 +42,8 @@ function reflectionPrompt() {
 
 回顾刚才那一轮（它还在上下文里），把还没记下的东西用 inquiry_record 补上：
 1 事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。已经记过的不要重复。
-2 这一轮如果对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
+2 判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
+3 这一轮如果出现了可复用的形式（内容与条件都写得出），记一条形式案例：内容、形式、条件、结果。没有就跳过。形式案例是反思的主要产物，只补事件等于记流水账。
 先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「无需记忆」，不要编。
 最后只回一行：『已补记 N 条』或『无需记忆』，不要解释。`
 }
@@ -64,7 +65,7 @@ function taskMessage(marker, text) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: marker === DREAM_MARKER ? '学习记忆整理（闲置触发）' : '学习反思（轮末触发）',
+      summary: marker === DREAM_MARKER ? '问学 · 学习记忆整理（闲置）' : '问学 · 学习反思（轮末）',
     },
   })
 }
@@ -102,7 +103,8 @@ function protocolText(artifactDir) {
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
 学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。不写「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
-要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。`
+要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。
+他要删记录时用 inquiry_forget，删完把 id 报给他；清空整个学习库要他逐字确认。`
 }
 
 function textOf(message) {
@@ -295,6 +297,66 @@ function buildRecorder(mem) {
 }
 
 /**
+ * @param {ReturnType<typeof openMemory>} mem
+ * @param {{info?: (message: string) => void}} [logger]
+ */
+function buildForget(mem, logger) {
+  return {
+    name: 'inquiry_forget',
+    description:
+      '删掉学习记忆里的一条记录，或在明确确认后清空整个学习库。他要求删除私密材料、错误记录、或不想留下某条时用。删除不可撤销；清空要逐字确认。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind'],
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['event', 'portrait', 'method', 'material', 'all'],
+          description: '删哪一类；all 表示清空整个库，此时必须同时把 confirm 逐字写成 DELETE-ALL。',
+        },
+        id: { type: 'string', description: '要删的记录 id（kind 不是 all 时填；先用 inquiry_read 或 inquiry_trace 拿到）。' },
+        confirm: { type: 'string', description: 'kind=all 时必填，逐字写 DELETE-ALL。' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok', 'kind', 'deleted'],
+        properties: {
+          ok: { type: 'boolean' },
+          kind: { type: 'string' },
+          id: { type: 'string' },
+          deleted: { type: 'number' },
+        },
+      },
+      render: (_args, value) => [
+        {
+          type: 'text',
+          text: value.kind === 'all'
+            ? `已清空学习库（删除 ${value.deleted} 行）`
+            : value.deleted > 0
+              ? `已删除${labelOf(value.kind)}：${value.id}`
+              : `${labelOf(value.kind)}里没有这条：${value.id}`,
+        },
+      ],
+    },
+    execute: async (args) => {
+      const kind = String(args?.kind ?? '').trim()
+      if (kind === 'all') {
+        const result = mem.forgetAll(args?.confirm)
+        logger?.info?.(`dsh-inquiry: forgot all（删除 ${result.deleted} 行）`)
+        return { ok: true, ...result }
+      }
+      const result = mem.forget(kind, args?.id)
+      logger?.info?.(`dsh-inquiry: forgot ${kind} ${result.id}（deleted=${result.deleted}）`)
+      return { ok: true, ...result }
+    },
+  }
+}
+
+/**
  * @param {import('@deepseek-ai/cordis').Context} ctx
  * @param {{homeDir?: string}} [config]
  */
@@ -318,6 +380,7 @@ export async function apply(ctx, config = {}) {
     text: protocolText(artifactDir),
   }))
   ctx.effect(() => ctx.tools.register(buildRecorder(mem)))
+  ctx.effect(() => ctx.tools.register(buildForget(mem, ctx.logger)))
 
   const reflectEnabled = config.reflect !== false
   const dreamEnabled = config.dream !== false

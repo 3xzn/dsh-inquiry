@@ -5,7 +5,7 @@
 #                      所有模式可见，不注入。
 #   preset-inquiry       Agent 预设。child 列表是完整声明、不继承 standard：这里复制 standard 的列表，
 #                      换上学习伴读 persona 与学习协议行。升级 DSH 后如果 standard.patch.yml 变了，
-#                      需要把变动手工同步进这份列表。
+#                      `node test/standard-drift.mjs` 会把缺的行报出来（白名单见该文件）。
 #
 # 没抄的两个 standard 行：tool-plugin-manager、tool-plugin-market——问学不需要装卸插件。
 - insert:
@@ -16,7 +16,7 @@
       config:
         id: inquiry
         name: 问学
-        description: 陪一个具体的人学：学习者画像与形式案例按需给出，学完记事件；记忆只在本模式写入。
+        description: 学从问起：陪一个具体的人学，记住他问过什么、怎么答的、还开着什么；不给课程、等级、进度。
         order: 5
         plugins:
           - id: persona

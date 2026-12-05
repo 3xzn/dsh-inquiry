@@ -224,6 +224,26 @@ try {
   check('describe material', mem.describe('material', mem.read('material', material.id)).includes('位置'))
   check('describe missing', mem.describe('event', mem.read('event', 'nope')) === '没有这条记录。')
 
+  // 删除路径：一条记录一条路，清空要逐字确认
+  const doomed = mem.recordPortrait({ kind: 'state', content: '临时状态，马上删掉。' })
+  const wipedOne = mem.forget('portrait', doomed.id)
+  check('forget deletes one row', wipedOne.deleted === 1 && mem.read('portrait', doomed.id) === null)
+  check('forget on a missing id is a no-op', mem.forget('portrait', 'por-nope').deleted === 0)
+  let rejected = false
+  try {
+    mem.forget('sessions', 'x')
+  } catch {
+    rejected = true
+  }
+  check('forget rejects an unknown kind', rejected)
+  rejected = false
+  try {
+    mem.forgetAll('delete-all')
+  } catch {
+    rejected = true
+  }
+  check('forgetAll needs the exact word', rejected)
+
   const stats = mem.stats()
   const counts = Object.fromEntries(stats.rows.map((r) => [r.table, r.count]))
   check('stats events', counts.events === 3, JSON.stringify(counts))
@@ -239,6 +259,18 @@ try {
   check('reopen keeps events', reopened.stats().rows.find((r) => r.table === 'events').count === 3)
   check('reopen keeps version', reopened.stats().version === 3)
   reopened.close()
+
+  // 清空：另开一个库，免得毁掉上面的断言
+  {
+    const wipeHome = join(root, 'wipe')
+    const wipe = openMemory({ homeDir: wipeHome })
+    wipe.recordPortrait({ kind: 'goal', content: '要被清掉的一条' })
+    wipe.recordEvent({ kind: 'question', object: '临时', question: '临时疑问？' })
+    const result = wipe.forgetAll('DELETE-ALL')
+    check('forgetAll reports deleted rows', result.deleted >= 2, String(result.deleted))
+    check('forgetAll leaves an empty library', wipe.stats().rows.every((row) => row.count === 0))
+    wipe.close()
+  }
 } finally {
   try {
     mem.close()

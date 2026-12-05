@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dsh-inquiry fold fixture</title>
+<style>
+  body { font: 14px/1.6 system-ui, sans-serif; margin: 24px; color: #222; }
+  .row { padding: 6px 8px; margin: 4px 0; border: 1px solid #ddd; border-radius: 6px; }
+  #results { white-space: pre-wrap; background: #f6f6f6; padding: 12px; border-radius: 8px; }
+  .ok { color: #1a7f37; }
+  .fail { color: #b42318; }
+</style>
+</head>
+<body>
+<!--
+  这份 fixture 复制宿主会话流的结构（2026-12-05 读 dsh-client-ui-chat 源码）：
+  流容器 data-slot="conversation.chat.flow"；每行 data-chat-turn / data-chat-flow-kind；
+  插件通知行里有 data-context-summary。client.js 的折叠引擎按这些标记工作。
+-->
+<div id="host">
+  <div data-slot="conversation.chat.flow">
+    <div class="row" data-chat-turn="1" data-chat-flow-key="u1" data-chat-flow-kind="user">我想学一致连续</div>
+    <div class="row" data-chat-turn="1" data-chat-flow-key="a1" data-chat-flow-kind="assistant-step">先给反例，再说定义</div>
+
+    <div class="row" data-chat-turn="2" data-chat-flow-key="c2" data-chat-flow-kind="context">
+      <span data-context-summary>问学 · 学习反思（轮末）</span>
+      <div>[dsh-inquiry-reflect] 回顾刚才那一轮……</div>
+    </div>
+    <div class="row" data-chat-turn="2" data-chat-flow-key="a2" data-chat-flow-kind="assistant-step">已补记 2 条</div>
+
+    <div class="row" data-chat-turn="3" data-chat-flow-key="i3" data-chat-flow-kind="context">
+      <span data-context-summary>记忆自动注入 · dsh-memory-semantic</span>
+      <div>别的插件的通知，不该被折</div>
+    </div>
+    <div class="row" data-chat-turn="3" data-chat-flow-key="a3" data-chat-flow-kind="assistant-step">收到</div>
+
+    <div class="row" data-chat-turn="4" data-chat-flow-key="c4" data-chat-flow-kind="context">
+      <span data-context-summary>问学 · 学习记忆整理（闲置）</span>
+      <div>[dsh-inquiry-dream] 整理这个库……</div>
+    </div>
+    <div class="row" data-chat-turn="4" data-chat-flow-key="a4" data-chat-flow-kind="assistant-step">整理：2 条</div>
+  </div>
+</div>
+<pre id="results">running…</pre>
+
+<script src="../client.js"></script>
+<script>
+(function () {
+  var out = []
+  var failed = 0
+  function check(name, ok, detail) {
+    if (ok) out.push('ok   ' + name)
+    else { failed++; out.push('FAIL ' + name + (detail ? ' — ' + detail : '')) }
+  }
+  function rows(turn) {
+    return Array.prototype.slice.call(document.querySelectorAll('[data-chat-turn="' + turn + '"]'))
+  }
+  function folded(turn) {
+    return rows(turn).every(function (row) { return row.getAttribute('data-dsh-inquiry-folded') === 'true' })
+  }
+  function dirty(turn) {
+    return rows(turn).some(function (row) { return row.hasAttribute('data-dsh-inquiry-folded') })
+  }
+  function barOf(turn) {
+    return document.querySelector('[data-dsh-inquiry-bar="' + turn + '"]')
+  }
+  function flush() {
+    return new Promise(function (resolve) { setTimeout(resolve, 60) })
+  }
+
+  var dispose = null
+  async function run() {
+    check('engine exposed', typeof window.__dshInquiry?.createFold === 'function')
+    dispose = window.__dshInquiry.createFold(document)
+    await flush()
+
+    check('reflection turn folded', folded('2'))
+    check('dream turn folded', folded('4'))
+    check('real user turn untouched', !dirty('1'))
+    check('other plugin notice untouched', !dirty('3'))
+
+    var bar2 = barOf('2')
+    check('bar exists for the reflection turn', bar2 !== null)
+    check('bar sits before the first row of that turn', bar2 !== null && bar2.nextElementSibling === rows('2')[0])
+    check('bar label is the summary', bar2 !== null && bar2.textContent.trim() === '问学 · 学习反思（轮末）')
+    check('bar is collapsed by aria', bar2 !== null && bar2.querySelector('button').getAttribute('aria-expanded') === 'false')
+    check('one bar per task turn', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 2)
+
+    bar2.querySelector('button').click()
+    await flush()
+    check('click expands the turn', !dirty('2'))
+    check('expanded label says collapse', bar2.textContent.indexOf('收起') >= 0)
+    check('aria flips to true', bar2.querySelector('button').getAttribute('aria-expanded') === 'true')
+    check('expansion does not touch the other turn', folded('4'))
+
+    bar2.querySelector('button').click()
+    await flush()
+    check('second click folds again', folded('2'))
+
+    var extra = document.createElement('div')
+    extra.className = 'row'
+    extra.setAttribute('data-chat-turn', '2')
+    extra.setAttribute('data-chat-flow-key', 'a2b')
+    extra.setAttribute('data-chat-flow-kind', 'assistant-step')
+    extra.textContent = '流式追加的一行'
+    rows('2')[0].parentElement.appendChild(extra)
+    await flush()
+    check('late rows join the folded turn', extra.getAttribute('data-dsh-inquiry-folded') === 'true')
+
+    dispose()
+    await flush()
+    check('dispose removes bars', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 0)
+    check('dispose unhides everything', document.querySelectorAll('[data-dsh-inquiry-folded]').length === 0)
+
+    out.push('')
+    out.push(failed === 0 ? 'ALL CHECKS PASSED' : 'FAILED: ' + failed)
+    document.getElementById('results').textContent = out.join('\n')
+    document.title = failed === 0 ? 'PASS' : 'FAIL'
+  }
+
+  run().catch(function (error) {
+    document.getElementById('results').textContent = 'THREW: ' + (error && error.stack || error)
+    document.title = 'THREW'
+  })
+})()
+</script>
+</body>
+</html>

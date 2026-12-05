@@ -1,49 +1,70 @@
-# Why four tables and an asymmetric injection
+# How the four tables carry the blueprint
 
-This is the design note behind `dsh-inquiry`. It is deliberately short: the point is not a theory of education, but four choices that decide what the plugin can remember.
+The blueprint is [INTENT.md](INTENT.md). This note only covers the implementation choices that follow from it: why four tables, why the injection is asymmetric, why the client half works at the DOM level. Read INTENT first; if a choice here contradicts it, this file is the one that changes.
 
-## 1. Learning is an activity between three things, not a curriculum
+## 1 Learning is an activity between three things
 
 A learning session has three moments:
 
 1. **The learner** — his state, goals, existing grasp, language, boundaries.
-2. **The content** — the idea or skill itself, which does not change because of who is learning it.
+2. **The content** — the item of knowledge or the idea itself, which does not change because of who is learning it.
 3. **The form** — how it is presented: order, examples, materials, rhythm, what to do with the hands.
 
-Understanding happens in the relation: he meets the content through a form, and a question gets connected to its grounds. A curriculum is a projection of that relation onto a timeline, and it tends to freeze the form before the person has spoken. That is the failure this plugin refuses: no paths, no levels, no progress state.
+Understanding happens in the relation: he meets the content through a form, a question gets connected to its grounds. A curriculum is that relation projected onto a timeline, and it freezes the form before the person has spoken.
 
-## 2. `events` — the unit is a question answered, not a lesson delivered
+That projection is what INTENT §1 refuses. This file only records how the refusal is enforced: no path, level, progress or mastery column exists in the schema; adding one requires a migration and a change to the blueprint first.
+
+## 2 `events` — the unit is a question answered, not a lesson delivered
 
 An event records object, form, question, grounds, connection, result, what stayed open, his reaction, and his exact words.
 
 Two rules keep it honest:
 
-- **An answer is a new row that points at the question** (`answerTo`). The question row is never edited. What "was open" stays visible as history; no status table pretends the movement did not happen.
+- **An answer is a new row that points at the question** (`answerTo`). The question row is never edited. What was open stays visible as history; no status column pretends the movement did not happen.
 - **A diary line is not an event.** "Taught X today" is rejected: it contains neither what he asked nor what changed.
 
-## 3. `portrait` — a judgment about the relation, not a profile of the person
+## 3 `portrait` — a judgment about the relation, not a profile of the person
 
 The portrait answers one question: *when studying with this person, what should I do?* The test for every entry is whether it can change the form. If it cannot, it is a fact, not a portrait.
 
 - Six kinds: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`.
-- **No scores, no levels, no "degree of understanding".**
-- **Corrections add a row that supersedes the old one.** The old one stays readable. Movement is preserved; the state table is gone.
+- No scores, no levels, no "degree of understanding". INTENT §3 explains why that scale is a mistake about the object, not a matter of tone.
+- Corrections add a row that supersedes the old one. The old one stays readable.
 
-## 4. `methods` — a case, never a rule
+## 4 `methods` — a case, never a rule
 
-A method row binds content, form, conditions, reaction and effect. It is the memory of *what worked, for what, under which conditions*. Calling it a rule would make the agent classify the current situation under an old form instead of looking at it.
+A method row binds content, form, conditions, reaction and effect: what worked, for what, under which conditions. Calling it a rule would make the agent classify the current situation under an old form instead of looking at it.
 
-## 5. The injection is asymmetric for that reason
+## 5 The injection is asymmetric for that reason
 
 At the first turn the plugin injects two blocks:
 
 - **The portrait, directly.** It is a concrete determination of this relation and can be given as background.
 - **Three to five method cases, as cases.** With the instruction: these are past attempts, check whether the conditions still hold, keep it if they do, change it if they do not, record the result afterwards.
 
-Injecting the cases as rules would make the agent apply them blindly. Not injecting them at all would leave it unaware of what has already been tried. Cases do both jobs: they tell it what was tried, and they force a judgment about the present.
+Injecting the cases as rules would make the agent apply them blindly. Not injecting them at all would leave it unaware of what has already been tried. Cases do both jobs: they say what was tried, and they force a judgment about the present.
+
+## 6 Reflection and consolidation are task turns, not hooks
+
+Writing memory inside the teaching turn was tried and rejected: it splits one turn's attention and loses what happens after the last message. Instead the preset listens for `agent/status === 'idle'` and queues one ordinary turn with a plugin-sourced notice. That turn sees the finished conversation in context, so nothing is re-uploaded, and it writes with the same `inquiry_record` the teaching turn uses.
+
+Consolidation is the same mechanism on an idle timer. It may add method cases and supersede portraits; it may not rewrite events.
+
+Both are fail-open: if the task turn cannot start, the conversation is untouched.
+
+## 7 The client half folds at the DOM level
+
+The chat flow exposes no slot for "this turn is a plugin task", and replacing the `context` node kind would shadow every plugin notice. The client half therefore does what meow-memory does: it finds the task turns by their rendered summary, groups the flow rows by their `data-chat-turn` attribute, hides them with one attribute selector, and inserts one toggle row before the first of them.
+
+Consequences worth knowing:
+
+- It depends on host markup (`[data-slot="conversation.chat.flow"]`, `[data-chat-turn]`, `[data-context-summary]`), so a DSH UI refactor can break it. It fails closed: no match, no change.
+- The model-facing text is untouched; folding is display only.
+- `test/fold-fixture.html` runs the same engine against markup copied from the host, so a break shows up before shipping.
 
 ## What this design gives up
 
-- No automatic consolidation: nothing rewrites events; duplication is meant to be resolved by `supersedes` on portraits and methods. Consolidation is planned as an additive, bounded step (see `ROADMAP.md`), not as a rewrite pass.
-- No client UI half yet: everything in the transcript is a normal message, and the mode adds no panels.
+- No path, level or progress state at all, including "where he is in a subject". The mode cannot answer "how far along is he" — that question assumes the timeline the design refuses.
+- No automatic rewriting of events. Duplication is resolved by `supersedes` on portraits and methods, not by a rewrite pass.
 - One global library, not per-workspace: the learning relation is the unit, not the repository.
+- No compatibility shim across preset ids.

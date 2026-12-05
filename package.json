@@ -1,7 +1,7 @@
 {
   "name": "dsh-inquiry",
-  "version": "0.4.0",
-  "description": "问学 (Inquiry) — a learning mode for DeepSeek Harness: an agent preset that remembers the person it studies with. Learner portrait, learning events, worked-form cases and materials in a local SQLite library. No courses, no levels, no progress state.",
+  "version": "0.5.0",
+  "description": "问学 (Inquiry) — a learning mode for DeepSeek Harness: exploring a human–AI learning paradigm that is free, open, individual and multi-disciplinary. An agent preset with a local learner-memory library; no courses, no levels, no progress state.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -19,6 +19,7 @@
     ".": "./preset.js",
     "./preset": "./preset.js",
     "./host": "./host.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -27,6 +28,7 @@
     "preset.js",
     "host.js",
     "memory.js",
+    "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs/*.md",
@@ -45,7 +47,7 @@
     "dsh": ">=0.2.2-rc.5"
   },
   "scripts": {
-    "test": "node test/selfcheck.mjs && node test/wirecheck.mjs"
+    "test": "node test/selfcheck.mjs && node test/wirecheck.mjs && node test/standard-drift.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "*"
@@ -58,6 +60,11 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
     }
   }
 }

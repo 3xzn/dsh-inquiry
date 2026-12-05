@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.0] — 2026-12-05
+
+- **Blueprint written down.** `docs/INTENT.md` now holds the project's thesis, what it refuses, and what has no single criterion, with sources (ledger `PD-0144`–`PD-0148`, the 2026-12-04 session, the math-training essay's line numbers). README and `docs/DESIGN.md` were rewritten around it; the four tables are presented as supporting structure, not as the point.
+- **Client half.** `client.js` folds the reflection and consolidation task turns into one status row in the chat flow, collapsed by default. It recognises a task turn by its rendered summary (`问学 · 学习反思（轮末）` / `问学 · 学习记忆整理（闲置）`), groups rows by `data-chat-turn`, and hides them with one attribute selector. Fails closed: no match, no change. `dsh.client` added to the manifest.
+- **`inquiry_forget`.** Delete one event/portrait/method/material by id, or empty the whole library when `confirm` is literally `DELETE-ALL`. Scoped to the preset; the host half stays read-only. Reported ids make deletion verifiable.
+- **Standard-drift self-check.** `test/standard-drift.mjs` compares the preset's child list with the installed `standard.patch.yml` (read straight out of `app.asar`, no Electron needed). Whitelisted: `tool-plugin-manager`, `tool-plugin-market`. SKIPs with exit 0 when no DSH is found.
+- The reflection prompt now judges by object and intent instead of a rubric, and names method cases as its main product (ledger `PD-0144`, `PD-0147`).
+- Tests: 66 + 56 + 5 (drift), plus a browser fixture (`test/fold-fixture.html`).
+
 ## [0.4.0] — 2026-12-05
 
 - **End-of-turn reflection.** When a real turn ends and the agent goes idle, the preset queues one task turn (`[dsh-inquiry-reflect]`) that reviews the turn and records what the teaching turn missed. Skipped for subagents, trivial replies, and within 60 s of the previous reflection. It never rewrites events; only portraits and method cases may be added or superseded.

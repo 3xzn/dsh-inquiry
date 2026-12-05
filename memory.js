@@ -341,10 +341,38 @@ export function openMemory(options = {}) {
     return byId('materials', id)
   }
 
+  const TABLE_OF = { event: 'events', portrait: 'portrait', method: 'methods', material: 'materials' }
+
   function read(kind, id) {
-    const table = { event: 'events', portrait: 'portrait', method: 'methods', material: 'materials' }[kind]
+    const table = TABLE_OF[kind]
     if (!table) throw new Error('kind 只能是 event / portrait / method / material')
     return byId(table, id)
+  }
+
+  /**
+   * 删一条记录。学习记忆比项目记忆私人，所以删除要有一条能报出 id 的路。
+   * 删疑问不会连带删回答；回答的 answer_to 指向空 id，读的时候看得出来。
+   */
+  function forget(kind, id) {
+    const table = TABLE_OF[kind]
+    if (!table) throw new Error('kind 只能是 event / portrait / method / material / all')
+    const key = String(id ?? '').trim()
+    if (key === '') throw new Error('id 不能为空')
+    if (!byId(table, key)) return { kind, id: key, deleted: 0 }
+    db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(key)
+    return { kind, id: key, deleted: 1 }
+  }
+
+  /** 清空整个学习库；要逐字确认，免得一句话把长期记忆删了。 */
+  function forgetAll(confirm) {
+    if (String(confirm ?? '') !== 'DELETE-ALL') {
+      throw new Error('清空学习库要逐字确认：confirm 传 DELETE-ALL')
+    }
+    let deleted = 0
+    for (const table of ['events', 'portrait', 'methods', 'materials', 'sessions']) {
+      deleted += Number(db.prepare(`DELETE FROM ${table}`).run().changes ?? 0)
+    }
+    return { kind: 'all', deleted }
   }
 
   function eventLine(e) {
@@ -641,6 +669,8 @@ export function openMemory(options = {}) {
     recordMethod,
     recordMaterial,
     read,
+    forget,
+    forgetAll,
     describe,
     portraitView,
     methodCases,

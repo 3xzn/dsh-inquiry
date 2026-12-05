@@ -97,11 +97,15 @@ try {
   // —— 注册面 ——
   check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
   check('protocol carries prohibitions', sections[0].text.includes('不评理解等级') && sections[0].text.includes('不排封闭课程'))
+  check('protocol points at the delete path', sections[0].text.includes('inquiry_forget'))
   check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
-  check('one preset tool registered', tools.length === 1 && tools[0].name === 'inquiry_record')
+  check('two preset tools registered', tools.length === 2, tools.map((tool) => tool.name).join(','))
+  const recorder = tools.find((tool) => tool.name === 'inquiry_record')
+  const forgetter = tools.find((tool) => tool.name === 'inquiry_forget')
+  check('recorder registered', recorder !== undefined)
+  check('forgetter registered', forgetter !== undefined)
   check('pre-step listener registered', listeners.some((entry) => entry.event === 'agent/pre-step'))
 
-  const recorder = tools[0]
   const agent = makeAgent()
   const exec = { agent }
 
@@ -147,6 +151,22 @@ try {
     threw = true
   }
   check('record portrait without portraitKind throws', threw)
+
+  // —— 删除路径 ——
+  check('forget schema lists all kinds', forgetter.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,all')
+  const doomed = await recorder.execute({ kind: 'portrait', portraitKind: 'state', content: '这条马上要删。' }, exec)
+  const forgotten = await forgetter.execute({ kind: 'portrait', id: doomed.id }, exec)
+  check('forget deletes the row', forgotten.ok === true && forgotten.deleted === 1, JSON.stringify(forgotten))
+  check('forget render names the id', forgetter.output.render({}, forgotten)[0].text.includes(doomed.id))
+  const twice = await forgetter.execute({ kind: 'portrait', id: doomed.id }, exec)
+  check('second forget is a no-op', twice.deleted === 0)
+  threw = false
+  try {
+    await forgetter.execute({ kind: 'all', confirm: 'delete-all' }, exec)
+  } catch {
+    threw = true
+  }
+  check('forget all refuses without exact confirmation', threw)
 
   // —— pre-step 注入 ——
   const handler = listeners.find((entry) => entry.event === 'agent/pre-step').handler
