@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.3] — 2026-12-05
+
+- **The icon is now a tracing of the author's reference image**, not another interpretation. He supplied a 1024² image — white 「门」 and question mark on a dark plate with a rim — and asked for an exact copy with colour as the only freedom. Geometry was measured from it (bright mask, connected components, row/column runs) and rebuilt as flat paths: field, plate, rim, 竖, 横折钩, 点, question mark, dot.
+- **Checked numerically**: at 512 px the icon's white mask against the reference's gives IoU 0.936, bounding boxes within 0.07 unit. The missing 6 % is the reference's bevel and drop shadow, which a flat icon does not carry.
+- The icon carries its own dark field (`#0C0C0C`) because the reference does; that breaks the "transparent field, no tile" rule on purpose, since the author's explicit instruction outranks it. One removed `<rect>` restores a bare mark.
+- `docs/DESIGN.md` §8 rewritten around the reference and its numbers; the earlier rules (weight contrast, tucked dot, warm frame / cool mark) are marked superseded so they do not come back.
+- Sizes checked at 20 / 24 / 36 / 48 / 96 px on light and dark backgrounds.
+
 ## [0.5.2] — 2026-12-05
 
 - **Icon redrawn from the character instead of from memory.** 门 is three disconnected strokes — 点, 竖, 横折钩 — with the gaps the typeface actually has, measured from Microsoft YaHei UI: the 竖→横折钩 gap is 0.265 of the ink width, the 点 is 0.23 × 0.20 of it. The previous version had welded the dot into the corner; the author read that as connecting strokes the character keeps apart.

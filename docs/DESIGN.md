@@ -64,15 +64,14 @@ Consequences worth knowing:
 
 ## 8 Artwork rules for the icon
 
-Written down after three rounds of the author rejecting a draft. The numbers are the spec the icon is generated from; they are not a description of something drawn by eye.
+The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 1024² reference image (white 「门」 and question mark on a dark plate with a rim) after rejecting three interpretations, and asked for an exact copy — colour was the only freedom he left. The numbers below were measured from that image (bright mask threshold 190/255, connected components, row and column run lengths) and are what the SVG is built from.
 
-- **36×36 viewBox, transparent field, no tile.** Plugin Manager draws its own tile behind the icon.
-- **门 is three separate strokes, because the character is.** In the installed sans (Microsoft YaHei UI, 600 px em) `门` renders as three disconnected ink pieces: the 点 (0.23 × 0.20 of the ink box), the 竖 (0.093 wide, top at 0.21 of the height), and the 横折钩 (starts at 0.358 of the width). Gluing the dot into the corner turns the mark into a picture frame with a speck in it; the gap is the letter.
-- **One weight, no calligraphic contrast.** All three frame strokes are 2.0 units inside a 19.6 × 22.8 ink box (0.10 of the width). An earlier version thinned the left vertical and thickened the right; at row size that reads as a frame, not as writing.
-- **The question mark is built from a spec, not by hand.** Width 0.505 H, stroke 0.12 H, elliptical bowl with ry/rx = 1.1, terminal and stem cut flat (butt caps), stem to 0.745 H, dot 0.15 H with a 0.13 H gap. A hand-drawn arc-and-dot reads as distorted even when its bounding box is right.
-- **Warm frame, cool mark.** 朱 `#E8551F` for 门, Klein blue `#002FA7` for the question — the safety-orange / IKB pair of the Swiss palette. The larger mass takes the warm colour, the small mark the cold one; the earlier cold-frame / warm-mark pairing had the two colours fighting.
-- **Separation and air are the content.** The 点 clears the 竖 by 0.7 unit and the 横折钩 by 1.4; the question mark keeps at least 1.5 units of air from every frame stroke.
-- **Judge pixels, not coordinates.** Render at 20 / 24 / 36 / 48 / 96 / 160 px beside installed plugin icons, on light and dark, and look at the result before calling it done.
+- **36×36 viewBox, and the icon carries its own dark field.** Field `#0C0C0C`, plate disc `#161616` at r 13.54 centred (17.97, 17.76), rim `#4A4A4A` stroke 0.5 on that same circle. This deliberately breaks the "transparent field, no tile" rule: the reference has the field, and the author's instruction outranks the house rule. Removing the field is one line if the Plugin Manager's own tile turns out to be enough.
+- **门 is three separate pieces, as in the reference.** 竖: rect (9.39, 11.95) 2.46 × 15.08. 横折钩: one polygon — top bar x 15.68–26.58, y 8.68–10.86; right stile x 24.12–26.58 down to y 27.03; foot x 20.78–26.58, y 24.54–27.03. 点: a 43° bar with corners (11.88, 7.86) (14.99, 10.76) (13.46, 12.40) (10.35, 9.50). The gaps between the three are the letter; do not close them.
+- **The question mark**, measured the same way: circular bowl centred (17.95, 16.58), centreline radius 2.74, stroke 2.36, flat cut at 180°, arc to about 6°, one cubic into the stem at (17.95, 20.49), stem to 21.52, dot r 1.47 at (17.95, 23.88).
+- **Colours are the reference's**: mark `#FBFBFB`, plate `#161616`, field `#0C0C0C`, rim `#4A4A4A`. The earlier vermilion/Klein-blue pair is retired with the interpretations it belonged to.
+- **Verified by pixel overlap, not by eye.** Rendered at 512 px and compared with the reference at the same size, the white mask gives IoU 0.936 with bounding boxes within 0.07 unit. The missing 6 % is the reference's 3-D bevel and drop shadow; a flat icon does not carry those, and at row size they are invisible.
+- **Superseded, do not reintroduce**: calligraphic weight contrast, the dot tucked into the corner, the hand-drawn arc-and-dot, the warm-frame/cool-mark palette. Each was my invention; the standing instruction is to copy a supplied reference instead of interpreting it.
 
 ## What this design gives up
 

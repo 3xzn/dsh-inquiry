@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.1" src="https://img.shields.io/badge/version-0.5.1-2f6fb0">
+  <img alt="Version 0.5.3" src="https://img.shields.io/badge/version-0.5.3-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.5 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
   <img alt="Tests: 66 + 56 + 5" src="https://img.shields.io/badge/tests-66%20%2B%2056%20%2B%205-2f855a">
@@ -113,7 +113,7 @@ No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirechec
 
 ## Status
 
-0.5.1 refreshed the icon and this README; 0.5.0 did the substance — the blueprint, the client half folding reflection and consolidation into one status row, the delete path, and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance — the blueprint, the client half folding reflection and consolidation into one status row, the delete path, and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
 
 Named three times on purpose: `dsh-teach` (teaching) → `dsh-learning-memory` → `dsh-inquiry` / 问学. The last one is the argument: learning starts from the learner's question, not the teacher's syllabus — 学 begins with 问. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 

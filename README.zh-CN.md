@@ -16,7 +16,7 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.5.1" src="https://img.shields.io/badge/version-0.5.1-2f6fb0">
+  <img alt="版本 0.5.3" src="https://img.shields.io/badge/version-0.5.3-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.5 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
   <img alt="测试 66 + 56 + 5" src="https://img.shields.io/badge/tests-66%20%2B%2056%20%2B%205-2f855a">
@@ -117,7 +117,7 @@ npm test
 
 ## 状态
 
-0.5.1 换了图标与这两份 README；0.5.0 是实质那一版：蓝图、客户端折叠、删除路径、漂移自检。0.4.0 做了轮末反思与闲置整理。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
+0.5.3 按作者给的参考图把图标 1:1 复刻；0.5.0 是实质那一版：蓝图、客户端折叠、删除路径、漂移自检。0.4.0 做了轮末反思与闲置整理。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后（台账 `PD-0143`）。
 
 名字改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。最后一个名字就是论点：学从他的疑问开始，不从讲授方的大纲开始。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 
