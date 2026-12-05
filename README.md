@@ -57,7 +57,7 @@ One local SQLite library, four tables. They are the minimum structure that makes
 
 **Consolidation.** Three hours after the last activity, and only if there was new activity since the last consolidation, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped by moving to the end of the window, not by adding another three hours.
 
-The client half recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`问学反思：…` / `问学整理：…`), finds the flow at `div[data-chat-flow]` (the host's real container; 0.5.6 looked for a `data-slot` that the host does not render), and folds it into one status row. Replies from 0.5.6 and earlier (`已补记` / `整理：`) still fold; `无需记忆` / `无需整理` alone do not, because a meow-memory no-op reflection says the same thing. Turns with a user or steering row, and other plugins' triggers, are left alone. It fails closed; the model-facing text is untouched.
+The client half recognises a task turn by its `turn-trigger` row plus the assistant's fixed one-line reply (`问学反思：…` / `问学整理：…`), finds the flow at `div[data-chat-flow]` (the host's real container; 0.5.6 looked for a `data-slot` that the host does not render), scans nested process-group rows (the host can put the reply inside a nested `div[data-chat-flow]`), and folds it into one status row. Replies from 0.5.6 and earlier (`已补记` / `整理：`) still fold; `无需记忆` / `无需整理` alone do not, because a meow-memory no-op reflection says the same thing. Turns with a user or steering row, and other plugins' triggers, are left alone. It fails closed; the model-facing text is untouched.
 
 ## Working with other learning plugins
 

@@ -58,7 +58,7 @@
 
 认轮是难点：`agent.followup` 的消息被宿主建成 `turn-trigger`，不是 `context`；`data-context-summary` 只在 `context` 行。所以折叠要求同一轮同时满足：有 `turn-trigger` 行、没有 user/steering 行、助手最后一行以 `问学反思：` / `问学整理：` 开头（0.5.7 起；0.5.6 及以前的 `已补记` / `整理：` 仍兼容；单独的 `无需记忆` / `无需整理` 不认，meow-memory 的无操作反思也回「无需记忆」）。别的插件的 `turn-trigger` 不折。0.5.6 之前按摘要认轮，在当前宿主上永远找不到。0.5.6 的 fixture 还用了错的 `data-slot` 流容器，所以测试全过但折叠仍是死代码；0.5.7 改用真实的 `div[data-chat-flow]`。
 
-它依赖宿主会话流的标记（`div[data-chat-flow]`，父级通常是 `[data-conversation-scroll]`；`data-chat-turn`、`data-chat-flow-kind`），所以是一次 DOM 层的工作，宿主 UI 重构会打断它。失败时它什么都不做（认不出轮就不折），不会误折别的消息。`test/fold-fixture.html` 用宿主的真实标记（`[data-chat-flow]` + `turn-trigger` + 助手回复）在浏览器里跑同一个引擎。
+它依赖宿主会话流的标记（`div[data-chat-flow]`，父级通常是 `[data-conversation-scroll]`；`data-chat-turn`、`data-chat-flow-kind`）。流里可能有嵌套的 `div[data-chat-flow]`：`turn-process` 分组把助手回复放在分组正文里（`ChatGroupSeat.tsx:203`），所以 `rowsOf()` 扫全部后代，不只扫直接子节点。宿主 UI 重构会打断它；失败时它什么都不做（认不出轮就不折），不会误折别的消息。`test/fold-fixture.html` 用宿主的真实标记（`[data-chat-flow]` + `turn-trigger` + 助手回复 + 一个嵌套分组）在浏览器里跑同一个引擎。
 
 ## 和课程、等级、进度、考试类插件一起用
 

@@ -66,9 +66,9 @@ Turns that fail any condition are left alone, including other plugins' `turn-tri
 
 Consequences worth knowing:
 
-- It depends on host markup (`div[data-chat-flow]`, `[data-chat-turn]`, `[data-chat-flow-kind]`) and on the assistant keeping the one-line reply, so a DSH UI refactor or a prompt change can break it. It fails closed: no match, no change.
+- It depends on host markup (`div[data-chat-flow]`, `[data-chat-turn]`, `[data-chat-flow-kind]`) and on the assistant keeping the one-line reply, so a DSH UI refactor or a prompt change can break it. The flow can contain nested `div[data-chat-flow]` elements: a `turn-process` group puts its members inside one, so the row scan must cover descendants, not only direct children. It fails closed: no match, no change.
 - The model-facing text is untouched; folding is display only.
-- `test/fold-fixture.html` runs the same engine against the host's real shape: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant reply. The 0.5.6 fixture used a `data-slot` container the host never renders, so it passed while the real fold did nothing. The fixture now uses the actual flow container and a negative meow case, so that failure cannot quietly return.
+- `test/fold-fixture.html` runs the same engine against the host's real shape: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant reply, with the reply inside a nested process-group flow. The 0.5.6 fixture used a `data-slot` container the host never renders, so it passed while the real fold did nothing. The fixture now uses the actual flow container, nested group rows, and a negative meow case, so that failure cannot quietly return.
 
 ## 8 Artwork rules for the icon
 

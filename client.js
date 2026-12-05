@@ -69,10 +69,11 @@
 
   function rowsOf(flow) {
     var out = []
-    for (var i = 0; i < flow.children.length; i++) {
-      var el = flow.children[i]
-      if (el && typeof el.getAttribute === 'function' && el.getAttribute('data-chat-turn') !== null) out.push(el)
-    }
+    // 不能只扫 flow.children：宿主把一次任务轮的助手回复放进 turn-process 分组，
+    // 分组正文是嵌套的 div[data-chat-flow]（ChatGroupSeat.tsx:203），行在更深处。
+    // 扫全部后代；分组根也带 data-chat-turn，会一起被折。
+    var all = flow.querySelectorAll('[data-chat-turn]')
+    for (var i = 0; i < all.length; i++) out.push(all[i])
     return out
   }
 
@@ -120,10 +121,8 @@
 
   function barsOf(flow) {
     var out = []
-    for (var i = 0; i < flow.children.length; i++) {
-      var el = flow.children[i]
-      if (el && typeof el.hasAttribute === 'function' && el.hasAttribute(BAR_ATTR)) out.push(el)
-    }
+    var all = flow.querySelectorAll('[' + BAR_ATTR + ']')
+    for (var i = 0; i < all.length; i++) out.push(all[i])
     return out
   }
 
