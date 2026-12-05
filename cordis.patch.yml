@@ -1,4 +1,4 @@
-# 问学（inquiry）：宿主半边 + Agent 预设。
+# 求索模式（dsh-inquiry）：宿主半边 + Agent 预设。
 #
 # 两行：
 #   inquiry-memory-host  宿主只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_trace / inquiry_read），
@@ -7,7 +7,8 @@
 #                      换上学习伴读 persona 与学习协议行。升级 DSH 后如果 standard.patch.yml 变了，
 #                      `node test/standard-drift.mjs` 会把缺的行报出来（白名单见该文件）。
 #
-# 没抄的两个 standard 行：tool-plugin-manager、tool-plugin-market——问学不需要装卸插件。
+# standard 里的插件装卸两行（tool-plugin-manager、tool-plugin-market）没抄进来：
+# 在本模式里装卸插件要回标准模式。
 - insert:
     - id: inquiry-memory-host
       name: 'dsh-inquiry/host'
@@ -15,8 +16,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: inquiry
-        name: 问学
-        description: 学从问起：陪一个具体的人学，记住他问过什么、怎么答的、还开着什么；不给课程、等级、进度。
+        name: 求索模式
+        description: 陪一个具体的人学：记住他问过什么、怎么答的、还开着什么。课程、等级、进度、考试都可以是他选用的形式，要不要用由他定。
         order: 5
         plugins:
           - id: persona

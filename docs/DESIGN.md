@@ -12,7 +12,7 @@ A learning session has three moments:
 
 Understanding happens in the relation: he meets the content through a form, a question gets connected to its grounds. A curriculum is that relation projected onto a timeline, and it freezes the form before the person has spoken.
 
-That projection is what INTENT §1 refuses. This file only records how the refusal is enforced: no path, level, progress or mastery column exists in the schema; adding one requires a migration and a change to the blueprint first.
+INTENT §1 refuses to make that projection the default. This file records how the default is enforced: no path, level, progress or mastery column exists in the schema. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
 
 ## 2 `events` — the unit is a question answered, not a lesson delivered
 
@@ -28,7 +28,7 @@ Two rules keep it honest:
 The portrait answers one question: *when studying with this person, what should I do?* The test for every entry is whether it can change the form. If it cannot, it is a fact, not a portrait.
 
 - Six kinds: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`.
-- No scores, no levels, no "degree of understanding". INTENT §3 explains why that scale is a mistake about the object, not a matter of tone.
+- Scores and levels are not stored here. INTENT §3 explains why the scale is a mistake about the object, not a matter of tone; an exam plugin can keep its own grades.
 - Corrections add a row that supersedes the old one. The old one stays readable.
 
 ## 4 `methods` — a case, never a rule
@@ -73,9 +73,15 @@ The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 102
 - **Verified by pixel overlap, not by eye.** Rendered at 512 px and compared with the reference at the same size, the white mask gives IoU 0.936 with bounding boxes within 0.07 unit. The missing 6 % is the reference's 3-D bevel and drop shadow; a flat icon does not carry those, and at row size they are invisible.
 - **Superseded, do not reintroduce**: calligraphic weight contrast, the dot tucked into the corner, the hand-drawn arc-and-dot, the warm-frame/cool-mark palette. Each was my invention; the standing instruction is to copy a supplied reference instead of interpreting it.
 
+## 9 Working with other learning plugins
+
+The library and the tools are namespaced (`inquiry_*`, `$DSH_HOME/storages/dsh-inquiry`), so a course, level, progress or exam plugin can keep its own state beside this one. The mode neither copies that state nor requires the other plugin to be off. When both are on, each writes its own side.
+
+The preset declares its own tool list (see `cordis.patch.yml`), so a plugin's tools appear in this mode when they are registered at the profile root. Installing or removing plugins happens in Standard mode, where `tool-plugin-manager` and `tool-plugin-market` are mounted; the preset deliberately leaves both out.
+
 ## What this design gives up
 
-- No path, level or progress state at all, including "where he is in a subject". The mode cannot answer "how far along is he" — that question assumes the timeline the design refuses.
+- The library holds no path, level, progress or mastery state, including "where he is in a subject". It cannot answer "how far along is he" from its own data. If a course plugin holds that state, ask that plugin.
 - No automatic rewriting of events. Duplication is resolved by `supersedes` on portraits and methods, not by a rewrite pass.
 - One global library, not per-workspace: the learning relation is the unit, not the repository.
 - No compatibility shim across preset ids.

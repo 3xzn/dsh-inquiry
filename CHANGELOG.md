@@ -2,6 +2,16 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.4] — 2026-12-05
+
+- **The preset is named 求索模式** instead of 问学 (`cordis.patch.yml`, `locale/*.json`). Preset id `inquiry`, package `dsh-inquiry`, tool prefix `inquiry_*` and the storage path are unchanged, so existing libraries keep working. A session still cannot move across preset ids.
+- **The introduction no longer defines the mode by absence.** The preset description says what it does and names courses, levels, progress and exams as forms the learner can choose. The "no courses, no levels, no progress" clause is gone.
+- **Openness replaces prohibition in the protocol and the docs.** The protocol now asks the agent to take up a course, a level, a progress view or exam preparation when the learner wants one, and to work alongside other learning plugins that provide them. The failure INTENT §6 guards against is stated as closure (one form becoming the only way), not as courses being wrong. Ledger `PD-0147` answer A is kept and read through the 2026-12-05 16:08 instruction, recorded verbatim in `docs/INTENT.md`.
+- **A compatibility section** in both READMEs, `docs/DESIGN.md` and `docs/DETAIL.md`: other learning plugins keep their own state; this library does not copy it; installing or removing plugins inside the preset still goes back to Standard mode.
+- **Docs edited for plain prose**: the humanizer-zh pass removed filler, redundant bold and catchphrase constructions while keeping every claim, source and quoted line.
+- The client fold recognises the same summaries with the new name; the marker strings and the fold regex are unchanged.
+- Tests updated for the new protocol wording, plus guards that the preset is named 求索模式 and that the old blanket prohibitions are gone: 66 + 58 + 6.
+
 ## [0.5.3] — 2026-12-05
 
 - **The icon is now a tracing of the author's reference image**, not another interpretation. He supplied a 1024² image — white 「门」 and question mark on a dark plate with a rim — and asked for an exact copy with colour as the only freedom. Geometry was measured from it (bright mask, connected components, row/column runs) and rebuilt as flat paths: field, plate, rim, 竖, 横折钩, 点, question mark, dot.

@@ -96,7 +96,9 @@ try {
 
   // —— 注册面 ——
   check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
-  check('protocol carries prohibitions', sections[0].text.includes('不评理解等级') && sections[0].text.includes('不排封闭课程'))
+  check('protocol names the mode', sections[0].text.includes('【求索模式 · 学习协议】'))
+  check('protocol takes up courses, levels, progress and exams', sections[0].text.includes('课程、等级、进度、考试') && sections[0].text.includes('由他定'))
+  check('protocol drops the old blanket prohibitions', !sections[0].text.includes('不排封闭课程') && !sections[0].text.includes('不评理解等级'))
   check('protocol points at the delete path', sections[0].text.includes('inquiry_forget'))
   check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
   check('two preset tools registered', tools.length === 2, tools.map((tool) => tool.name).join(','))
@@ -114,7 +116,7 @@ try {
   check('record schema lists four kinds', recorder.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material')
 
   // —— 写入 ——
-  const portrait = await recorder.execute({ kind: 'portrait', portraitKind: 'boundary', content: '不要排封闭课程：路线要标明是其中一条、可撤回。' }, exec)
+  const portrait = await recorder.execute({ kind: 'portrait', portraitKind: 'boundary', content: '课程、等级、进度、考试都可以是他选的形式；路线只是其中一条。' }, exec)
   check('record portrait', portrait.ok === true && portrait.id.startsWith('por-'), JSON.stringify(portrait))
   check('record portrait render', recorder.output.render({}, portrait)[0].text.includes('已记入画像'))
   const method = await recorder.execute({
@@ -179,7 +181,7 @@ try {
   check('injected sits before the user message', out1.messages[0] !== first && out1.messages[1].id === first.id)
   check('injected source kind', injected.source.kind === 'plugin:dsh-inquiry' && injected.source.form === 'snapshot')
   check('injected has two sections', injected.source.sections.length === 2 && injected.source.sections[0].name === '学习者画像')
-  check('injected carries portrait', injected.content[0].text.includes('封闭课程'))
+  check('injected carries portrait', injected.content[0].text.includes('课程、等级、进度、考试'))
   check('injected carries method case', injected.content[0].text.includes('先给 δ 依赖 x 的反例'))
 
   const out2 = await handler({ agent, messages: [first], signal: { aborted: false } }, () => enter([first]))
@@ -201,7 +203,7 @@ try {
   check('topic shift injects a case block', out4.messages.length === 2)
   check('topic shift uses notice form', out4.messages[0].source.form === 'notice' && typeof out4.messages[0].source.summary === 'string')
   check('topic shift names the topic', out4.messages[0].source.summary.includes('操作系统'), out4.messages[0].source.summary)
-  check('topic shift carries the case', out4.messages[0].content[0].text.includes('缺页') && out4.messages[0].content[0].text.includes('不是规则'))
+  check('topic shift carries the case', out4.messages[0].content[0].text.includes('缺页') && out4.messages[0].content[0].text.includes('过去的尝试'))
   check('topic shift case exists', shiftMethod.ok === true)
 
   const sub = makeAgent({ id: 'sub-1', origin: 'subagent' })
@@ -310,7 +312,7 @@ try {
   check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
   const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
-  check('host portrait tool reads the shared library', view.text.includes('封闭课程'))
+  check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))
   const readTool = hostTools.find((tool) => tool.name === 'inquiry_read')
   const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })
   check('host read tool reads a preset-written record', readBack.text.includes('先给 δ 依赖 x 的反例'))

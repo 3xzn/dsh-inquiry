@@ -1,5 +1,5 @@
 /**
- * dsh-inquiry / preset.js — 问学的预设半边（只在这个预设的作用域内生效）
+ * dsh-inquiry / preset.js — 求索模式的预设半边（只在这个预设的作用域内生效）
  *
  * 三件事：
  *   1. 常驻学习协议 prompt section
@@ -65,7 +65,7 @@ function taskMessage(marker, text) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: marker === DREAM_MARKER ? '问学 · 学习记忆整理（闲置）' : '问学 · 学习反思（轮末）',
+      summary: marker === DREAM_MARKER ? '求索模式 · 学习记忆整理（闲置）' : '求索模式 · 学习反思（轮末）',
     },
   })
 }
@@ -87,21 +87,22 @@ function isPeakHour(date) {
 }
 
 function protocolText(artifactDir) {
-  return `【问学 · 学习协议】
+  return `【求索模式 · 学习协议】
 
 你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
 
 学习者画像与相关形式案例会在第一轮自动给出；之后要自己查：inquiry_portrait（画像）、inquiry_methods（形式案例）、inquiry_open（还没答的疑问）、inquiry_trace（某一对象或领域的事件）。
-案例不是规则：先判断当前情境与条件是否相同，相同可参考，不同就换。
+案例是过去的尝试：先判断当前情境与条件是否相同，相同可参考，不同就换。
 画像是学习关系里的判断，不是他的属性；他说不对，新增一条纠正并指向旧条，旧条不改。
 
-可以提出路线，但要标明它只是其中一条、可撤回、不封闭。不排封闭课程。
-不评理解等级，不写「理解到几成」「真正理解」。
-不拿模式化题目当理解标准；题只在它是与所学直接相关的实际问题时才算数。
-不把他固定成画像。用他的词，不用我造的词。
+路线可以提，但要说清它只是其中一条、可以撤、不封口。他要是想上课程、按等级走、看进度、准备考试，这些都是学习可以采取的形式，接住它们；要不要用、用到哪一步，由他定。别的学习插件提供这类东西时照常配合：课程、等级、进度、考试都是他选的形式，不设成默认。
+
+理解先按对象与意向来判：知识点能说得通，idea 要能讲出生成逻辑、适用范围、必要性与能否推广，考试看能不能解与所学直接相关的题。同一句「懂了」在这几种场合判法不同，不要压成一把统一的尺子，也不写「理解到几成」「真正理解」。
+题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
+画像随新情况改；用他的词，不用我造的词。
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
-学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。不写「今天学了 XXX」的流水账。
+学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
 要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。
 他要删记录时用 inquiry_forget，删完把 id 报给他；清空整个学习库要他逐字确认。`
@@ -166,7 +167,7 @@ function buildRecorder(mem) {
   return {
     name: 'inquiry_record',
     description:
-      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件记疑问与回答，不记「今天学了 XXX」的流水账；答了哪条疑问就记 answer 事件并用 answerTo 指向它。画像不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
+      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账；答了哪条疑问就记 answer 事件并用 answerTo 指向它。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -525,5 +526,5 @@ export async function apply(ctx, config = {}) {
     }
   })
 
-  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
+  ctx.logger?.info?.(`dsh-inquiry: 求索模式已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
 }

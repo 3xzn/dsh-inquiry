@@ -149,7 +149,7 @@ try {
   check('method recorded', method.id.startsWith('mth-') && method.domains.includes('数学分析'))
   const cases = mem.methodCases({ text: '我想学数学分析的一致连续' })
   check('method cases match by content', cases.ids.includes(method.id))
-  check('method cases say not rules', cases.text.includes('不是规则'))
+  check('method cases say they are past attempts', cases.text.includes('过去的尝试'))
   const noCase = mem.methodCases({ text: '虚拟定位' })
   check('method cases miss returns none', noCase.ids.length === 0 && noCase.text.includes('没有与当前话题匹配'))
   const replaced = mem.recordMethod({

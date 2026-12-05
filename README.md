@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="icon.svg" width="88" height="88" alt="问学 (Inquiry) icon">
+  <img src="icon.svg" width="88" height="88" alt="求索模式 (Inquiry) icon">
 </p>
 
-<h1 align="center">问学 · Inquiry</h1>
+<h1 align="center">求索模式 · Inquiry</h1>
 
 <p align="center">
   <b>To explore a human–AI learning paradigm for this era: open, individual, multi-disciplinary, and free to cross between fields.</b><br>
-  <sub>A learning mode for DeepSeek Harness that remembers the person it studies with, instead of running a course.</sub>
+  <sub>A learning mode for DeepSeek Harness that remembers the person it studies with.</sub>
 </p>
 
 <p align="center">
@@ -16,27 +16,25 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.5.3" src="https://img.shields.io/badge/version-0.5.3-2f6fb0">
+  <img alt="Version 0.5.4" src="https://img.shields.io/badge/version-0.5.4-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.5 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.5-4a5568">
-  <img alt="Tests: 66 + 56 + 5" src="https://img.shields.io/badge/tests-66%20%2B%2056%20%2B%205-2f855a">
+  <img alt="Tests: 66 + 58 + 6" src="https://img.shields.io/badge/tests-66%20%2B%2058%20%2B%206-2f855a">
 </p>
 
-**问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. It remembers what a person asked, how it was answered, and what is still open — so that a second session continues a relation rather than restarting a course.
-
-Everything below follows from that sentence.
+**Inquiry (求索模式)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
 
 ## Why it is built this way
 
-Turning a textbook into a plugin is the easy move, and it is the one this project refuses. A textbook's sequencing and averaging were compromises under scarcity — the conditions of print, classrooms and examinations. Knowledge and thought themselves are a network, and a learner's interest grows along the way, not on a schedule. Reproducing the textbook's authority on a system that no longer needs those compromises is regression, not teaching.
+Putting a textbook into a plugin is the easy move. A textbook's sequencing and averaging were compromises under scarcity: print, classrooms, examinations. Knowledge and thought form a network, and a learner's interest grows along the way. The mode does not make the textbook the default authority, and it does not refuse one either. A learner who wants to follow a book can, as long as that path is his choice.
 
-So the mode gives no roadmap, no chapter list, no levels, no progress bar, and no "degree of understanding". What it keeps instead is what actually carries a second session: the questions this person asked, the grounds and connections that answered them, what stayed open, which forms worked and under which conditions.
+By default the mode keeps what carries a second session: the questions this person asked, the grounds and connections that answered them, what stayed open, which forms worked and under which conditions. Roadmaps, chapter lists, levels, progress bars and exams can come in when he brings them. They are not the default, and they are not blocked.
 
-The second leg is a critique of ordinary "understanding". Most systems treat every understanding as conceptual understanding, then add qualifiers to distinguish "depth" or "true understanding". On this project's account, understanding happens when a question is answered by connecting grounds to a result, and the apparent hierarchy comes from mistaking two different objects — an item of knowledge and an *idea* — for one object measured at two levels. Hence: no scores, no levels; record the movement instead.
+The second leg is a critique of ordinary "understanding". Most systems treat every understanding as conceptual understanding, then add qualifiers to distinguish "depth" or "true understanding". On this project's account, understanding happens when a question is answered by connecting grounds to a result. The apparent hierarchy comes from mistaking two different objects, an item of knowledge and an *idea*, for one object measured at two levels. Hence: record the movement, not a score.
 
-There is no single test for "learned it". The test depends on the object and on what the learner wants from it: for an item of knowledge, being able to answer questions about it is enough; for an idea, being able to state how it arises, where it applies, why it is needed and whether it generalises; for an exam, whether the exercise is a real problem of the thing being learned rather than a patterned drill. The mode does not apply a rubric; it asks what this turn's object was and what the learner was after.
+There is no single test for "learned it". The test depends on the object and on what the learner wants from it: for an item of knowledge, being able to answer questions about it is enough; for an idea, being able to state how it arises, where it applies, why it is needed and whether it generalises; for an exam, whether the exercise is a real problem of the thing being learned. Patterned drills can be practised, but they are not the criterion, and no rubric is applied. The mode asks what this turn's object was and what the learner was after.
 
-The failure this design guards against is concrete: **quietly turning back into a course**. The defence is structural — the schema has no fields for paths, levels or progress, events are never rewritten, and the protocol states the prohibitions.
+The failure to guard against is closure: one form (a course, a route, a level) becoming the only way through, or a form he never chose becoming the default. The guard is structural. The schema has no path, level or progress column, so such forms enter only when he or another plugin brings them. Events are never rewritten. The protocol asks any proposed route to be marked as one option, revocable.
 
 The full blueprint, with sources and line numbers, is [docs/INTENT.md](docs/INTENT.md) (Chinese). It is the canonical statement; this README is its public version.
 
@@ -53,13 +51,19 @@ One local SQLite library, four tables. They are the minimum structure that makes
 
 ## How it behaves
 
-**Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with three to five form cases that match the current topic — given as cases, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
+**Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with three to five form cases that match the current topic. They are given as past attempts, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
 
 **Reflection.** When a real turn ends and the agent goes idle, one task turn reviews it in the same session and writes what the teaching turn missed. It is skipped for subagents, trivial replies and within 60 seconds of the previous reflection. It never rewrites events.
 
 **Consolidation.** Three hours after the last activity, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped.
 
 The client half folds both task turns into one status row in the transcript; the model-facing text is untouched.
+
+## Working with other learning plugins
+
+Plugins that provide courses, levels, progress or exams can stay installed and switched on. The mode does not take over their state or ask for them to be turned off: they keep their routes and grades, it keeps its learning events. When both are open, each records its own side, and neither copies the other.
+
+One boundary to know: installing or removing plugins inside this preset goes back to Standard mode, because the preset declares its own tool set. That is a tool-set boundary, not a rejection of other plugins.
 
 ## Tools
 
@@ -89,17 +93,17 @@ or point it at a local checkout:
 plugin_manager install_bundle /absolute/path/to/dsh-inquiry
 ```
 
-Then create a session and pick **问学 / Inquiry**. No dependencies are installed: the memory layer only uses `node:sqlite`.
+Then create a session and pick **求索模式 / Inquiry**. No dependencies are installed: the memory layer only uses `node:sqlite`.
 
 ## Data
 
 - Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 3`).
-- Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/` — where the mode is told to put anything worth keeping.
+- Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/`, where the mode is told to put anything worth keeping.
 - Nothing leaves the machine. Deleting that directory erases the learning memory; the plugin recreates an empty one on next use. For a single record use `inquiry_forget`, which reports the deleted id.
 
 ## Config
 
-Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-inquiry`). Set it on both rows or neither — they open the same library independently.
+Both halves accept `homeDir` (defaults to `$DSH_HOME/storages/dsh-inquiry`). Set it on both rows or neither: they open the same library independently.
 
 The preset half also accepts `reflect` (default `true`), `dream` (default `true`), `reflectCooldownMs` (default `60000`), `dreamIdleMs` (default `10800000`, three hours) and `avoidPeakHours` (default `true`).
 
@@ -113,14 +117,14 @@ No dependencies, plain Node: `test/selfcheck.mjs` (memory layer), `test/wirechec
 
 ## Status
 
-0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance — the blueprint, the client half folding reflection and consolidation into one status row, the delete path, and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
+0.5.4 changed the preset's display name from 问学 to 求索模式 and rewrote the introduction and the docs. The introduction now says what the mode does, and names courses, levels, progress and exams as forms the learner can choose, alongside plugins that provide them. 0.5.3 rebuilt the icon as an exact tracing of the author's reference image; 0.5.0 did the substance: the blueprint, the client-side folding, the delete path and the drift guard. 0.4.0 added end-of-turn reflection and idle consolidation. The repository stays private; publishing waits until the folding and the rest of the memory features have been used a few more times (ledger `PD-0143`).
 
-Named three times on purpose: `dsh-teach` (teaching) → `dsh-learning-memory` → `dsh-inquiry` / 问学. The last one is the argument: learning starts from the learner's question, not the teacher's syllabus — 学 begins with 问. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
+Named four times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学 → 求索模式 (display name, 2026-12-05). Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 
-- [docs/INTENT.md](docs/INTENT.md) — the blueprint: what this is for, what it refuses, what has no criterion (canonical, Chinese)
-- [docs/DESIGN.md](docs/DESIGN.md) — the implementation choices behind the four tables
-- [docs/DETAIL.md](docs/DETAIL.md) — data model, tools, scheduling, limits
-- [docs/ROADMAP.md](docs/ROADMAP.md) — what is next
+- [docs/INTENT.md](docs/INTENT.md): the blueprint, what it is for, what it claims, where there is no single criterion (canonical, Chinese)
+- [docs/DESIGN.md](docs/DESIGN.md): the implementation choices behind the four tables
+- [docs/DETAIL.md](docs/DETAIL.md): data model, tools, scheduling, limits
+- [docs/ROADMAP.md](docs/ROADMAP.md): what is next
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## License

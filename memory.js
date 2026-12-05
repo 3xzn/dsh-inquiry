@@ -8,7 +8,7 @@
  * - 事件是学习过程的痕迹：内容、形式、疑问、根据、结果、他的反应。
  * - 画像不是档案，是学习关系的具体规定：带情境、带证据、可纠正、不评分。
  * - 形式案例不是规则，是「内容＋形式＋条件＋结果」的案例。
- * - 不做状态、不做等级、不做计划、不做 session 层。
+ * - 库里不存路径、等级、进度、计划；这些由他或别的插件管。
  */
 
 import { DatabaseSync } from 'node:sqlite'
@@ -387,7 +387,7 @@ export function openMemory(options = {}) {
     const rows = activeRows('portrait')
     if (rows.length === 0) {
       return {
-        text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。',
+        text: '【学习者画像】\n画像还是空的。这是第一次进入求索模式：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。',
         ids: [],
       }
     }
@@ -426,7 +426,7 @@ export function openMemory(options = {}) {
   function methodCases({ text = '', domains = [], k = 5 } = {}) {
     const rows = activeRows('methods')
     if (rows.length === 0) {
-      return { text: '【形式案例 · 不是规则】\n还没有形式案例；按内容与人现定形式。', ids: [] }
+      return { text: '【形式案例 · 按条件取用】\n还没有形式案例；按内容与人现定形式。', ids: [] }
     }
     const tokens = tokenize(text)
     const wanted = new Set(normalizeDomains(domains))
@@ -439,13 +439,13 @@ export function openMemory(options = {}) {
     let picked = scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k)
     if (picked.length === 0) {
       return {
-        text: '【形式案例 · 不是规则】\n没有与当前话题匹配的案例；要看全部用 inquiry_methods，按内容与人现定形式。',
+        text: '【形式案例 · 按条件取用】\n没有与当前话题匹配的案例；要看全部用 inquiry_methods，按内容与人现定形式。',
         ids: [],
       }
     }
     const lines = picked.map((x) => methodLine(x.m))
     const block = [
-      '【形式案例 · 不是规则】',
+      '【形式案例 · 按条件取用】',
       '这些是过去的尝试，带条件与结果。先判断当前情境与条件是否相同；相同可参考，不同就换；用完记下这次的结果。',
       lines.join('\n'),
       '（没有匹配的案例就按内容与人现定形式。）',
