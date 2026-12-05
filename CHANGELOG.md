@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.5.9] — 2026-12-05
+
+- **The client half is actually served now.** The host turns a Loader row into a client bundle only when the row's name is exactly the package name; subpath rows such as `dsh-inquiry/host` and `dsh-inquiry/preset` are skipped, so `dsh.client` is never read and `client.js` never reaches the browser. The fold has shipped since 0.5.0 and had never run. The bundle patch now mounts the bare package name, resolved to the host half (`exports["."]` and `main` are `host.js`); `./preset` stays a separate export. New `test/client-entry.mjs` pins the wiring.
+- Host behaviour is unchanged: same tools, same preset, same library, same fold code.
+- Tests: 86 + 62 + 6 + 8; the browser fixture is 23 checks.
+
 ## [0.5.8] — 2026-12-05
 
 - **Public-docs cleanup.** Shipped docs no longer contain machine paths, session ids or internal decision numbers. The provenance note says the internal decision log lives outside this repository; it is not needed to read the argument.

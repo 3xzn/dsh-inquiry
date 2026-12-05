@@ -12,7 +12,7 @@
 # 在本模式里装卸插件要回标准模式。
 - insert:
     - id: inquiry-memory-host
-      name: 'dsh-inquiry/host'
+      name: 'dsh-inquiry'
     - id: preset-inquiry
       name: '@deepseek-ai/dsh-agent-preset'
       config:

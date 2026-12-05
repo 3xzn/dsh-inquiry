@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "description": "问学 (Inquiry) — a learning mode for DeepSeek Harness: exploring a human–AI learning paradigm that is open, individual, multi-disciplinary and free to cross between fields. An agent preset (display name 求索模式) with a local learner-memory library; courses, levels, progress tracking and exams are forms the learner can bring in, not defaults the mode imposes.",
   "keywords": [
     "deepseek-harness",
@@ -14,9 +14,9 @@
     "sqlite"
   ],
   "type": "module",
-  "main": "preset.js",
+  "main": "host.js",
   "exports": {
-    ".": "./preset.js",
+    ".": "./host.js",
     "./preset": "./preset.js",
     "./host": "./host.js",
     "./client": "./client.js",
@@ -52,7 +52,7 @@
     "dsh": ">=0.2.2-rc.5"
   },
   "scripts": {
-    "test": "node test/selfcheck.mjs && node test/wirecheck.mjs && node test/standard-drift.mjs"
+    "test": "node test/client-entry.mjs && node test/selfcheck.mjs && node test/wirecheck.mjs && node test/standard-drift.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "*"
