@@ -229,7 +229,7 @@ try {
   // 资料
   const material = mem.recordMaterial({
     title: '华东师大《数学分析》',
-    location: 'F:\\math\\books\\数学分析.pdf',
+    location: 'books/数学分析.pdf',
     usage: '课后 A 组题',
     reliability: '教材',
     caveats: '习题答案不在此书',
