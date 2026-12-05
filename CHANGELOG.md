@@ -5,7 +5,7 @@ All notable changes to this plugin. One section per release, newest first; publi
 ## [0.5.1] — 2026-12-05
 
 - **Thesis wording.** The one-sentence thesis now reads 「探索新时代的开放、个性化、多学科与领域自由交叉的人机交互学习范式」 — the leading 「自由、」 was dropped by the author. Updated in `docs/INTENT.md`, both READMEs and the package description.
-- **New icon.** A blue 「门」 frame (left stroke, top-turning-hook, and 门's own dot) with one amber question mark inside, its dot round again: 门 + ? reads as 问. Drawn at 36×36 on a transparent field, flat colours, legible at row size; the old book-with-ribbon icon said "reading", not "asking".
+- **New icon.** A blue 「门」 frame (left stroke, top-turning-hook, and 门's own dot) with one amber question mark inside, its dot round again: 门 + ? reads as 问. Frame strokes carry a calligraphic weight contrast — thin left and top, heavier right-with-hook — and the question mark keeps at least a unit of air from the frame; the first pass read as a picture frame with a sticker. Drawn at 36×36 on a transparent field, flat colours, legible at row size; the old book-with-ribbon icon said "reading", not "asking".
 - **README opening.** Icon, title, the one-sentence thesis, a prominent 简体中文 / English switch and a row of badges (license, version, DSH, Node, tests) come first, so the two language files share one entry point. The English README carries the thesis in English only — a Chinese quotation would leave non-Chinese readers without the sentence that matters most.
 
 ## [0.5.0] — 2026-12-05

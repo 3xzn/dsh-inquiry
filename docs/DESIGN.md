@@ -62,6 +62,16 @@ Consequences worth knowing:
 - The model-facing text is untouched; folding is display only.
 - `test/fold-fixture.html` runs the same engine against markup copied from the host, so a break shows up before shipping.
 
+## 8 Artwork rules for the icon
+
+Written down after two rounds of the author rejecting a draft, so they do not have to be repeated:
+
+- **36×36 viewBox, transparent field, no tile.** Plugin Manager draws its own tile behind the icon.
+- **Read as a character, not as an abstraction.** The mark is 「门」's three strokes (left vertical, top-turning-hook, its dot) with one question mark inside: 门 + ? reads as 问. An earlier version replaced the 口 with a square dot; it read as a framed question, not as the character.
+- **Weight contrast carries the calligraphy.** Left vertical and top bar are thinner than the right vertical-with-hook; equal strokes made it look like a picture frame.
+- **The question mark keeps its round dot and one colour.** The 门 frame is blue `#2F6FB0`, the question mark deep amber `#C2570B`; two colours, no tints, no gradients.
+- **Leave air.** At least one unit between the question mark and the frame; the dot of 门 tucked at the corner rather than floating.
+
 ## What this design gives up
 
 - No path, level or progress state at all, including "where he is in a subject". The mode cannot answer "how far along is he" — that question assumes the timeline the design refuses.
