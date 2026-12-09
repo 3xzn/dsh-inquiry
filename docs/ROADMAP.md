@@ -1,6 +1,6 @@
 # Roadmap
 
-## 0.5.9 — current (2026-12-05)
+## 0.5.9 — previous (2026-12-05)
 
 The client half now actually reaches the browser. The host serves a client bundle only for a Loader row whose name is exactly the package name; subpath rows (`dsh-inquiry/host`, `dsh-inquiry/preset`) are skipped, so `dsh.client` was never read and `client.js` was never served — the fold had not run in any release since 0.5.0. The bundle patch mounts `dsh-inquiry` (resolved to the host half) and `./preset` stays a separate export. New `test/client-entry.mjs` pins the wiring; no host behaviour changes.
 
@@ -24,22 +24,28 @@ The project name is 问学. The Agent preset's display name is 求索模式; the
 
 The 0.5.4 openness pass stands: courses, levels, progress tracking and exams are forms the learner can choose, and the mode is meant to sit beside plugins that provide them. The 0.5.0 substance is still the base: the blueprint, the client half, the delete path and the drift guard.
 
-## 0.6.0 — current (2026-12-09)
+## 0.6.0 — previous (2026-12-09)
 
 The data layer. One schema migration, no client change, no language check, no action bar, no viewer.
 
 - `understandings` (question → grounds → connection → result), `grounds`, `understanding_grounds`, `line_links`.
 - `events` gains `intent`, `source_event`, `quote_start/end`, `needs_split`, `needs_review`, `supersedes`, `message_id`; `sessions` gains `last_assistant_message_id`; `portrait` gains `status`.
-- `grounds` and `message_feedback` are created but not wired: 0.6.1 uses the first, 0.6.2 the second. 0.6.1 / 0.6.2 do not add tables.
+- `contract_checks` and `message_feedback` are created but not wired: 0.6.1 uses the first, 0.6.2 the second. 0.6.1 / 0.6.2 do not add tables.
 - v3 → v4 migrates in place: backup first, leave `sessions` alone, add columns, write 27 legacy lines for old answers. Old `grounds` text stays on the event; no legacy ground rows (quality gate).
 - New tools: `inquiry_ground`, `inquiry_line`; `inquiry_record` no longer requires `answerTo`; `inquiry_open` groups unanswered / legacy / new lines / old open text.
 - Tests: `migration-v4` plus the existing selfcheck / wirecheck / client-entry / standard-drift.
 
-## 0.6.1 — next
+## 0.6.1 — current (2026-12-10)
 
-The contract layer. A soft language check (fact only, no pass/fail gate), `contract_checks`, and the reflection schedule from `PD-0152=B` (every N turns plus a user-invoked reflection command). Preset and prompts only; no schema change.
+The contract layer. No new table, no schema change.
 
-## 0.6.2 — after that
+- The active `language` portraits assemble into a dynamic `【语言契约】` prompt section; it disappears on the next step after the portrait is archived or deleted.
+- The check runs on `session/event` `assistant/message` rather than `agent/pre-step`: pre-step only receives the user messages claimed by that step, so it cannot see the previous reply. Text-only final replies are checked; tool-call steps and task turns are skipped.
+- Three soft rules (`heading_latin`, `terms_ascii`, `english_repeat`) write facts to `contract_checks`; the next turn injects at most one `[语言检查]` line, once per assistant message. No gate, no `3/5`, no compliance rate; the body CJK ratio is deliberately not checked.
+- Automatic reflection defaults to every 2 substantive turns; `reflectEveryTurns` changes it. `/inquiry-reflect` and `/inquiry-dream` let the user enqueue a task turn immediately.
+- Tests: `contract` plus the existing suites; 313 checks in total.
+
+## 0.6.2 — next
 
 The action bar. `message_id`, a static HTTP route (the static client bundle has no `host.call`), the `conversation.chat.assistant-actions` slot, and two independent pairs: understanding (line-level) and approval (message-level), neutral by default. No schema change.
 

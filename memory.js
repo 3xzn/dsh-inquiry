@@ -492,6 +492,10 @@ export function openMemory(options = {}) {
     INSERT INTO materials (id, at, title, location, usage, reliability, caveats, domains)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `)
+  const insertContractCheck = db.prepare(`
+    INSERT INTO contract_checks (id, at, session_id, message_id, turn, contract_kind, rule, pass, detail)
+    VALUES (?, ?, ?, ?, ?, 'language', ?, ?, ?)
+  `)
   const sessionGet = db.prepare('SELECT * FROM sessions WHERE session_id = ?')
   const sessionUpsert = db.prepare(`
     INSERT INTO sessions (session_id, workspace, topic, first_injected_at, last_message_key, updated_at, last_assistant_message_id)
@@ -1450,6 +1454,71 @@ export function openMemory(options = {}) {
   }
 
   /**
+   * 当前启用的语言契约：active 的 language 画像按时间升序拼接，一行一条。
+   * 没有契约返回空串；契约内容来自画像，不写死在代码里。
+   */
+  function languageContract() {
+    return activeRows('portrait')
+      .filter((row) => row.kind === 'language')
+      .sort((a, b) => a.at - b.at)
+      .map((row) => String(row.content ?? '').trim())
+      .filter((content) => content !== '')
+      .join('\n')
+  }
+
+  /**
+   * 写一条助手回复的语言检查结果。checks 是 contract.js 的返回值：
+   * [{ rule, pass, detail }]。一条规则一行；只存事实，不算通过率。
+   */
+  function recordContractChecks(sessionId, messageId, turn, checks) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '' || !Array.isArray(checks) || checks.length === 0) return 0
+    const at = now()
+    const rowTurn = Number.isInteger(turn) ? turn : 0
+    let written = 0
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const check of checks) {
+        const rule = String(check?.rule ?? '').trim().slice(0, 80)
+        if (rule === '') continue
+        insertContractCheck.run(
+          `chk-${randomUUID()}`,
+          at,
+          sid,
+          mid,
+          rowTurn,
+          rule,
+          check?.pass ? 1 : 0,
+          String(check?.detail ?? '').slice(0, 1000),
+        )
+        written++
+      }
+      db.exec('COMMIT')
+    } catch (error) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        /* ignore */
+      }
+      throw error
+    }
+    return written
+  }
+
+  /** 某条助手消息上未通过的检查事实；只读，供下一轮注入一行。 */
+  function latestContractFailures(sessionId, messageId) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '') return []
+    return db.prepare(`
+      SELECT rule, detail FROM contract_checks
+      WHERE session_id = ? AND message_id = ? AND pass = 0
+      ORDER BY at, rule
+    `).all(sid, mid).map((row) => ({ rule: String(row.rule ?? ''), detail: String(row.detail ?? '') }))
+  }
+
+  /**
    * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
    * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift', topic: string} | null}
@@ -1539,6 +1608,9 @@ export function openMemory(options = {}) {
     detectTopic,
     sessionState,
     saveSession,
+    languageContract,
+    recordContractChecks,
+    latestContractFailures,
     buildInjection,
     stats,
     close,

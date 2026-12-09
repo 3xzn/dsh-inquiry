@@ -20,6 +20,7 @@ import {
   defaultArtifactDir,
   openMemory,
 } from './memory.js'
+import { checkReply } from './contract.js'
 
 export const name = 'dsh-inquiry-preset'
 export const inject = ['tools', 'systemPrompt']
@@ -31,44 +32,53 @@ const KIND_LABEL = { event: '事件', portrait: '画像', method: '形式案例'
 const REFLECT_MARKER = '[dsh-inquiry-reflect]'
 const DREAM_MARKER = '[dsh-inquiry-dream]'
 const DEFAULT_REFLECT_COOLDOWN_MS = 60_000
+const DEFAULT_REFLECT_EVERY_TURNS = 2
 const DEFAULT_DREAM_IDLE_MS = 3 * 60 * 60 * 1000
+/** 手动命令：用户自己叫一次反思或整理。名字带前缀，避免和别的插件的 /dream 撞。 */
+const REFLECT_COMMAND = 'inquiry-reflect'
+const DREAM_COMMAND = 'inquiry-dream'
 /** followup 静默失败时，防止 reflecting 状态永久卡死。 */
 const TASK_RELEASE_MS = 120_000
 /** 排到下一次会话/下一轮再跑（给 followup 留一点收尾时间）。 */
 const TASK_DELAY_MS = 400
 
-function reflectionPrompt() {
-  return `学习反思任务（自动触发，不是他对你说的话）。
+function reflectionPrompt(focus = '') {
+  const note = String(focus ?? '').trim()
+  return `学习反思任务（插件排的任务轮，不是他对你说的话）。
 
-回顾刚才那一轮（它还在上下文里），把还没记下的东西用 inquiry_record / inquiry_ground / inquiry_line 补上：
+回顾上次反思以来的这几轮（它们还在上下文里），把还没记下的东西用 inquiry_record / inquiry_ground / inquiry_line 补上：
 1 发言与疑问：原话放 quote；一条发言有多个疑问，拆成多条 question，每条 question 自足。对象类型与意向写 objectType / intent，自由文本，不替对象预设理解维度。
 2 回答：答了哪条疑问，记一条 answer 事件；answerTo 可选，只用于兼容旧数据，不再强制。
 3 理解线：为每个疑问建一条 inquiry_line，写 connection / result / open；根据先用 inquiry_ground 逐条写，再把 id 挂到线。不要用一段 answer 的 grounds 代替线。
 4 线关系：依赖、对照、细化、收编用 inquiry_line action=link 记；supersedes 与 subsumes 不是一回事。
 5 形式案例：这一轮出现了可复用的形式（内容与条件都写得出），记一条形式案例；没有就跳过。
 判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
-先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「问学反思：无需记忆」，不要编。
+先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「问学反思：无需记忆」，不要编。${note ? `\n他这次特别指出：${note.slice(0, 500)}` : ''}
 最后只回一行：『问学反思：已补记 N 条』或『问学反思：无需记忆』，不要解释。`
 }
 
-function dreamPrompt() {
-  return `学习记忆整理任务（自动触发，这个会话已闲置三小时以上）。
+function dreamPrompt(focus = '') {
+  const note = String(focus ?? '').trim()
+  return `学习记忆整理任务（插件排的整理轮，不是他对你说的话）。
 
 整理这个库，只动画像与形式案例，绝不改写事件：
 1 同一形式在事件里重复出现三次以上且结果一致的，提升为一条形式案例：内容、形式、条件、结果写清，证据填事件 id。
 2 与新事件矛盾的画像：新增一条纠正并用 supersedes 指向旧条，旧条不改。
 3 长期未答的疑问保持开着，不要用散文把它「解决」掉。
-先看 inquiry_trace 与 inquiry_open 再动手；没有可整理的回复「问学整理：无需整理」。
+先看 inquiry_trace 与 inquiry_open 再动手；没有可整理的回复「问学整理：无需整理」。${note ? `\n他这次特别指出：${note.slice(0, 500)}` : ''}
 最后只回一行：『问学整理：…』或『问学整理：无需整理』，不要解释。`
 }
 
-function taskMessage(marker, text) {
+function taskMessage(marker, text, manual = false) {
+  const label = marker === DREAM_MARKER
+    ? (manual ? '问学 · 学习记忆整理（手动）' : '问学 · 学习记忆整理（闲置）')
+    : (manual ? '问学 · 学习反思（手动）' : '问学 · 学习反思（轮末）')
   return createUserMessage({
     content: [{ type: 'text', text: `${marker} ${text}` }],
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: marker === DREAM_MARKER ? '问学 · 学习记忆整理（闲置）' : '问学 · 学习反思（轮末）',
+      summary: label,
     },
   })
 }
@@ -121,6 +131,8 @@ function protocolText(artifactDir) {
 题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
 画像随新情况改；用他的词，不用我造的词。
 
+语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【语言检查】时，那是上一轮的事实，不是训话。
+
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
 发言、疑问、理解线三件事分开：原话是源，疑问是读出来的对象，线是「根据 → 连接 → 结果」的单元。一条发言有多个疑问，拆成多条 question；一段回答回答多个疑问，就建多条线；每条线有自己的根据、连接、结果。不要用一段散文代替三条线。
 根据用 inquiry_ground 逐条记；复用就传 id；不要把多段根据塞进一个 grounds 字段。线用 inquiry_line 建；线之间的关系用 inquiry_line action=link 记。answer 事件的 grounds/connection/result 只是源文本，结构化内容走 inquiry_ground + inquiry_line。
@@ -137,6 +149,31 @@ function textOf(message) {
     .filter((block) => block?.type === 'text' && typeof block.text === 'string')
     .map((block) => block.text)
     .join(' ')
+}
+
+/** 助手消息的正文；没有文本返回空串。 */
+function assistantText(message) {
+  const content = Array.isArray(message?.content) ? message.content : []
+  return content
+    .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('\n')
+}
+
+/** 带 tool-call 的消息是中间步骤，不是最终回复；不拿它做语言检查。 */
+function hasToolCall(message) {
+  const content = Array.isArray(message?.content) ? message.content : []
+  return content.some((block) => block?.type === 'tool-call')
+}
+
+const RULE_LABEL = { heading_latin: '标题', terms_ascii: '行内代码', english_repeat: '英文句' }
+
+function contractCheckLine(failures) {
+  const parts = failures.map((failure) => {
+    const label = RULE_LABEL[failure.rule] ?? failure.rule
+    return failure.detail ? `${label} ${failure.detail}` : label
+  })
+  return `[语言检查] 上一轮 ${failures.length} 处（只报事实）：${parts.join('；')}`
 }
 
 function isSubagent(agent) {
@@ -185,6 +222,14 @@ function injectionMessage(block) {
   })
 }
 
+/** 语言检查行：只在有失败时出现，一条助手消息只出现一次。 */
+function contractCheckMessage(text) {
+  return createUserMessage({
+    content: [{ type: 'text', text }],
+    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 语言检查（只报事实）' },
+  })
+}
+
 /** @param {ReturnType<typeof openMemory>} mem */
 function buildRecorder(mem) {
   return {
@@ -228,7 +273,7 @@ function buildRecorder(mem) {
         quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
         quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
         answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
-        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：durable assistant message id；可省略，0.6.0 不自动推导。' },
+        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：durable assistant message id；可省略，0.6.1 仍只写显式传入的值。' },
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
@@ -578,6 +623,17 @@ export async function apply(ctx, config = {}) {
     order: 140,
     text: protocolText(artifactDir),
   }))
+  // 语言契约做成动态 section：契约在时每步都在，撤掉画像后下一轮就不再出现。
+  // 不用逐轮 notice，避免会话流里每轮多一条插件通知。
+  ctx.effect(() => ctx.systemPrompt.section({
+    name: 'dsh-inquiry:language-contract',
+    order: 141,
+    interpolate: false,
+    text: () => {
+      const contract = mem.languageContract()
+      return contract === '' ? '' : `【语言契约】\n${contract}\n（只约束你的输出；没有这条就不启用。）`
+    },
+  }))
   ctx.effect(() => ctx.tools.register(buildRecorder(mem)))
   ctx.effect(() => ctx.tools.register(buildGround(mem)))
   ctx.effect(() => ctx.tools.register(buildLine(mem)))
@@ -587,6 +643,9 @@ export async function apply(ctx, config = {}) {
   const dreamEnabled = config.dream !== false
   const avoidPeakHours = config.avoidPeakHours !== false
   const reflectCooldownMs = Number(config.reflectCooldownMs) > 0 ? Number(config.reflectCooldownMs) : DEFAULT_REFLECT_COOLDOWN_MS
+  const reflectEveryTurns = Number.isInteger(Number(config.reflectEveryTurns)) && Number(config.reflectEveryTurns) >= 1
+    ? Number(config.reflectEveryTurns)
+    : DEFAULT_REFLECT_EVERY_TURNS
   const dreamIdleMs = Number(config.dreamIdleMs) > 0 ? Number(config.dreamIdleMs) : DEFAULT_DREAM_IDLE_MS
   const states = new Map()
 
@@ -597,7 +656,11 @@ export async function apply(ctx, config = {}) {
         agent: null,
         turnSeen: false,
         turnSubstantive: false,
+        turnsSinceReflect: 0,
         lastUserText: '',
+        lastUserMessageId: '',
+        lastAssistantText: '',
+        lastCheckShownFor: '',
         substantive: false,
         dreamDirty: false,
         lastDreamAt: 0,
@@ -613,28 +676,31 @@ export async function apply(ctx, config = {}) {
     return state
   }
 
-  /** 排一轮插件任务（反思或整理）：先置状态，再 followup 起一个新轮。 */
-  const startTask = (state, agent, marker, text) => {
-    if (state.reflecting || typeof agent?.followup !== 'function') return
-    if (agent?.status !== undefined && agent.status !== 'idle') return
+  /** 排一轮插件任务（反思或整理）：先置状态，再 followup 起一个新轮。返回是否排入。 */
+  const startTask = (state, agent, marker, text, options = {}) => {
+    if (state.reflecting || typeof agent?.followup !== 'function') return false
+    if (agent?.status !== undefined && agent.status !== 'idle') return false
+    const manual = options?.manual === true
+    const delayMs = Number.isFinite(options?.delayMs) ? Math.max(0, Number(options.delayMs)) : TASK_DELAY_MS
     state.reflecting = true
     state.reflectSince = Date.now()
     state.sendTimer = setTimeout(() => {
       state.sendTimer = null
       try {
-        agent.followup(taskMessage(marker, text))
-        ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}`)
+        agent.followup(taskMessage(marker, text, manual))
+        ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}${manual ? '（手动）' : ''}`)
       } catch (error) {
         state.reflecting = false
         ctx.logger?.warn?.(`dsh-inquiry: 任务轮启动失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
       }
-    }, TASK_DELAY_MS)
+    }, delayMs)
     state.sendTimer.unref?.()
     state.releaseTimer = setTimeout(() => {
       state.releaseTimer = null
       if (state.reflecting && Date.now() - state.reflectSince > TASK_RELEASE_MS) state.reflecting = false
     }, TASK_RELEASE_MS)
     state.releaseTimer.unref?.()
+    return true
   }
 
   /** 每轮结束都把闲置计时重新挂上；只有自上次整理后有新活动才起整理轮。 */
@@ -693,6 +759,11 @@ export async function apply(ctx, config = {}) {
         return decision
       }
 
+      // 同一轮后续步骤会再次进入 pre-step；按用户消息 id 去重，避免契约/检查行重复。
+      const userMessageId = typeof last.id === 'string' ? last.id : ''
+      if (userMessageId !== '' && state.lastUserMessageId === userMessageId) return decision
+      if (userMessageId !== '') state.lastUserMessageId = userMessageId
+
       state.turnSeen = true
       state.lastUserText = text
       // 真实用户轮一开始就取消闲置计时：整理只能在 idle 之后起，不能插进活跃会话。
@@ -707,17 +778,76 @@ export async function apply(ctx, config = {}) {
       }
 
       const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent) })
-      if (!block) return decision
 
-      const injected = injectionMessage(block)
+      // 上一轮助手回复的语言检查失败：只注入一次；没有失败就不打扰。
+      let checkText = ''
+      const lastAssistantId = mem.sessionState(sid)?.lastAssistantMessageId ?? ''
+      if (lastAssistantId !== '' && state.lastCheckShownFor !== lastAssistantId) {
+        const failures = mem.latestContractFailures(sid, lastAssistantId)
+        if (failures.length > 0) {
+          checkText = contractCheckLine(failures)
+          state.lastCheckShownFor = lastAssistantId
+        }
+      }
+
+      if (!block && checkText === '') return decision
+
+      const injected = []
+      if (block) injected.push(injectionMessage(block))
+      if (checkText !== '') injected.push(contractCheckMessage(checkText))
       const index = messages.indexOf(last)
       const rewritten = [...messages]
-      rewritten.splice(index < 0 ? messages.length : index, 0, injected)
-      ctx.logger?.info?.(`dsh-inquiry: injected ${block.kind} (${block.text.length} chars, ${block.ids.length} ids) session=${sid}`)
+      rewritten.splice(index < 0 ? messages.length : index, 0, ...injected)
+      ctx.logger?.info?.(
+        `dsh-inquiry: injected ${[block?.kind, checkText ? 'contract-check' : ''].filter(Boolean).join('+')}`
+        + ` (${(block?.text.length ?? 0) + checkText.length} chars) session=${sid}`,
+      )
       return { ...decision, messages: rewritten }
     } catch (error) {
       ctx.logger?.warn?.(`dsh-inquiry: pre-step 注入失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
       return decision
+    }
+  })
+
+  // 语言检查：pre-step 拿不到上一轮回复（decision.messages 只有本步 claim 的 user 消息），
+  // 所以改在 session/event 的 assistant/message 上检查。只检查有文本、没有 tool-call 的最终回复；
+  // 任务轮（反思/整理）由 reflecting 标记排除。检查结果只写事实，下一轮 pre-step 只注入一次失败行。
+  ctx.on('session/event', (session, event) => {
+    try {
+      if (event?.type !== 'assistant/message') return
+      if (session?.header?.origin === 'subagent') return
+      const presetId = session?.header?.agentPreset
+      if (presetId !== undefined && presetId !== 'inquiry') return
+      const sid = typeof session?.id === 'string' ? session.id : ''
+      if (sid === '') return
+      // 本预设只处理自己的会话：要么 pre-step 已经见过它，要么 header 明确是 inquiry。
+      // 这样即使监听器落在全局作用域，也不会把别的模式的回复写进学习库。
+      if (!states.has(sid) && presetId !== 'inquiry') return
+      const state = stateOf(sid)
+      if (state.reflecting) return
+      const message = event?.data?.message
+      const text = assistantText(message)
+      if (text.trim() === '') return
+      if (hasToolCall(message)) return
+      const messageId = typeof message?.id === 'string' ? message.id : ''
+      if (messageId === '') return
+
+      const previousText = state.lastAssistantText
+      state.lastAssistantText = text
+      state.lastCheckShownFor = ''
+      mem.saveSession(sid, { lastAssistantMessageId: messageId })
+
+      if (mem.languageContract() === '') return
+      const checks = checkReply(text, { previousText })
+      if (checks.length === 0) return
+      const turn = Number.isInteger(event?.data?.turn) ? event.data.turn : 0
+      mem.recordContractChecks(sid, messageId, turn, checks)
+      const failed = checks.filter((check) => check.pass === 0).length
+      if (failed > 0) {
+        ctx.logger?.info?.(`dsh-inquiry: 语言检查 ${failed} 处失败 session=${sid} message=${messageId}`)
+      }
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-inquiry: 语言检查失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
     }
   })
 
@@ -741,11 +871,15 @@ export async function apply(ctx, config = {}) {
       const turnSubstantive = state.turnSubstantive
       state.turnSeen = false
       state.turnSubstantive = false
+      if (sawTurn && turnSubstantive) state.turnsSinceReflect += 1
       if (sawTurn
         && reflectEnabled
         && turnSubstantive
+        && state.turnsSinceReflect >= reflectEveryTurns
         && Date.now() - state.lastReflectAt >= reflectCooldownMs) {
-        startTask(state, agent, REFLECT_MARKER, reflectionPrompt())
+        if (startTask(state, agent, REFLECT_MARKER, reflectionPrompt())) {
+          state.turnsSinceReflect = 0
+        }
       }
       armDream(state, agent)
     } catch (error) {
@@ -753,5 +887,83 @@ export async function apply(ctx, config = {}) {
     }
   })
 
-  ctx.logger?.info?.(`dsh-inquiry: 问学已装配，库 ${mem.dbPath}（反思 ${reflectEnabled ? '开' : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`)
+  // 手动命令：用户自己叫一次反思或整理。命令只排任务轮，不直接写库；
+  // 名字带 inquiry- 前缀，避免和 meow-memory 的 /dream 撞。
+  const manualCommand = (marker) => {
+    const isReflect = marker === REFLECT_MARKER
+    return {
+      name: isReflect ? REFLECT_COMMAND : DREAM_COMMAND,
+      description: isReflect
+        ? '让问学现在反思：补记这一轮与上次反思以来漏掉的发言、疑问、回答、理解线与形式案例。'
+        : '让问学现在整理：只整理画像与形式案例，不改事件与理解线。',
+      input: { hint: isReflect ? '可选：这次想重点补记什么' : '可选：这次想重点整理什么' },
+      handler: (invocation) => {
+        const agent = invocation?.agent
+        if (!agent) return { kind: 'error', text: '问学：无法确定当前会话。' }
+        if (agent?.session?.header?.origin === 'subagent') {
+          return { kind: 'error', text: '问学：子代理没有独立的学习库，手动命令只能在主会话使用。' }
+        }
+        const sid = sessionOf(agent)
+        if (sid === '') return { kind: 'error', text: '问学：无法确定当前会话 id。' }
+        const state = stateOf(sid)
+        state.agent = agent
+        if (state.reflecting) {
+          return { kind: 'error', text: '问学：已经在反思或整理中，等这一轮结束再试。' }
+        }
+        if (agent?.status !== undefined && agent.status !== 'idle') {
+          return { kind: 'error', text: '问学：当前这一轮还没结束，等它结束后再试。' }
+        }
+        const focus = typeof invocation?.rawInput === 'string' ? invocation.rawInput.trim().slice(0, 500) : ''
+        const text = isReflect ? reflectionPrompt(focus) : dreamPrompt(focus)
+        if (!startTask(state, agent, marker, text, { delayMs: 0, manual: true })) {
+          return { kind: 'error', text: '问学：没能排入任务轮，当前会话不可用。' }
+        }
+        if (isReflect) {
+          state.turnsSinceReflect = 0
+          return { kind: 'success', text: '已排入反思轮；它会接着这条命令运行，补记缺口。' }
+        }
+        state.dreamDirty = false
+        state.lastDreamAt = Date.now()
+        return { kind: 'success', text: '已排入整理轮；它只整理画像与形式案例，不改事件与理解线。' }
+      },
+    }
+  }
+  const reflectCommand = manualCommand(REFLECT_MARKER)
+  const dreamCommand = manualCommand(DREAM_MARKER)
+  let commandTimer = null
+  const tryRegisterCommands = (attempt) => {
+    if (typeof ctx.get !== 'function') return
+    let commands
+    try {
+      commands = ctx.get('commands')
+    } catch {
+      commands = undefined
+    }
+    if (commands !== undefined && typeof commands.register === 'function') {
+      try {
+        ctx.effect(() => commands.register(reflectCommand))
+        ctx.effect(() => commands.register(dreamCommand))
+        ctx.logger?.info?.('dsh-inquiry: /inquiry-reflect 与 /inquiry-dream 已注册')
+      } catch (error) {
+        ctx.logger?.warn?.(`dsh-inquiry: 手动命令注册失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return
+    }
+    if (attempt < 20) {
+      commandTimer = setTimeout(() => tryRegisterCommands(attempt + 1), 1000)
+      commandTimer.unref?.()
+    } else {
+      ctx.logger?.warn?.('dsh-inquiry: commands 服务 20s 内未就绪，手动命令未注册（自动反思/整理不受影响）')
+    }
+  }
+  tryRegisterCommands(0)
+  ctx.effect(() => () => {
+    if (commandTimer) clearTimeout(commandTimer)
+    commandTimer = null
+  })
+
+  ctx.logger?.info?.(
+    `dsh-inquiry: 问学已装配，库 ${mem.dbPath}`
+    + `（反思 ${reflectEnabled ? `每 ${reflectEveryTurns} 轮` : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`,
+  )
 }

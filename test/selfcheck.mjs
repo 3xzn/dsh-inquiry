@@ -487,6 +487,36 @@ try {
     fm.close()
   }
 
+  // 语言契约与 contract_checks：独立库，避免改动主库的事件计数
+  {
+    const cm = openMemory({ homeDir: join(root, 'contract') })
+    check('empty library has no language contract', cm.languageContract() === '')
+    const firstLanguage = cm.recordPortrait({ kind: 'language', content: '标题与术语给英文即可，正文全中文。' })
+    check('language contract reads one portrait', cm.languageContract() === '标题与术语给英文即可，正文全中文。')
+    const secondLanguage = cm.recordPortrait({ kind: 'language', content: '不要用英文句子复述。' })
+    check('language contract joins in time order', cm.languageContract().endsWith('不要用英文句子复述。'))
+    check('language contract keeps both lines', cm.languageContract().split('\n').length === 2)
+    check('language portrait ids are readable', cm.read('portrait', firstLanguage.id)?.content.includes('正文全中文') === true)
+
+    const wrote = cm.recordContractChecks('sess-c1', 'msg-c1', 4, [
+      { rule: 'heading_latin', pass: 0, detail: '「为什么是量词」' },
+      { rule: 'terms_ascii', pass: 1, detail: '' },
+    ])
+    check('contract checks are written', wrote === 2)
+    const failures = cm.latestContractFailures('sess-c1', 'msg-c1')
+    check('contract failures are read back', failures.length === 1 && failures[0].rule === 'heading_latin')
+    check('contract failure detail survives', failures[0]?.detail.includes('为什么是量词') === true)
+    const noFailures = cm.latestContractFailures('sess-c1', 'msg-none')
+    check('unknown message has no failures', noFailures.length === 0)
+    const emptyWrite = cm.recordContractChecks('', '', 0, [{ rule: 'heading_latin', pass: 0, detail: 'x' }])
+    check('contract check needs session and message ids', emptyWrite === 0)
+
+    cm.saveSession('sess-c1', { topic: '数学', lastAssistantMessageId: 'msg-c1' })
+    check('session keeps last assistant message id', cm.sessionState('sess-c1')?.lastAssistantMessageId === 'msg-c1')
+    check('stats counts contract checks', cm.stats().rows.find((row) => row.table === 'contract_checks')?.count === 2)
+    cm.close()
+  }
+
   // 重新打开同一个库：数据还在，版本不重复迁移
   mem.close()
   const reopened = openMemory({ homeDir: home })

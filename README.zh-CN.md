@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.5.9" src="https://img.shields.io/badge/version-0.5.9-2f6fb0">
+  <img alt="版本 0.6.1" src="https://img.shields.io/badge/version-0.6.1-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 86 + 62 + 6 + 8" src="https://img.shields.io/badge/tests-86%20%2B%2062%20%2B%206%20%2B%208-2f855a">
+  <img alt="测试 313" src="https://img.shields.io/badge/tests-313-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -62,9 +62,11 @@
 
 **注入**：会话第一轮直接给画像（它是这段关系的背景），再给最多五条与当前话题匹配的形式案例（库小的时候更少；没有匹配时给一条说明），并标明它们是案例，先判断条件是否还成立。之后不再自动注入；话题切换时补一次案例。其他模式不注入，需要时自己调只读工具。
 
-**反思**：一个真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾刚才那一轮，把教学轮漏记的疑问、根据与理解线补上。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。
+**语言契约**：库里 active 的 `language` 画像会拼成【语言契约】放进系统提示，每步都在；删掉或归档画像后，下一轮就不再出现。助手回复里若出现全中文标题、含中文的标识符，或与上一轮逐字重复的长英文句，检查会把事实写进 `contract_checks`，并在下一轮注入一行【语言检查】。它只报事实：不阻断、不累计、不评分；正文的英文比例不检查，避免技术回答误报。
 
-**整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。
+**反思**：默认每两个非琐碎真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾这几轮，把教学轮漏记的疑问、根据与理解线补上（`reflectEveryTurns` 可改）。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。想要立刻反思，敲 `/inquiry-reflect`；它和自动反思走同一条任务轮，也可以带一句重点。
+
+**整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。想要立刻整理，敲 `/inquiry-dream`；手动整理不受峰时与闲置限制。
 
 **折叠**：客户端按 `turn-trigger` 行 + 助手固定的一行回复（`问学反思：…` / `问学整理：…`）认出任务轮，折成会话里的一条状态行，点开才看正文；0.5.6 及以前的 `已补记` / `整理：` 仍兼容，但单独的「无需记忆」/「无需整理」不再认——meow-memory 的无操作反思也说「无需记忆」。流容器用宿主真实的 `div[data-chat-flow]`（0.5.6 找的 `data-slot` 在真机上不存在，所以折叠从未运行）；宿主会把助手回复放进 `turn-process` 分组，分组正文是嵌套的 `div[data-chat-flow]`，0.5.7 连嵌套行一起扫。有 user/steering 行的轮、别的插件的 trigger 不折。模型侧收到的文本不变。
 
@@ -127,7 +129,14 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 两边都认 `homeDir`（默认 `$DSH_HOME/storages/dsh-inquiry`）。两行都设或都不设，它们各自打开同一个库。
 
-预设这一半还认 `reflect`（默认开）、`dream`（默认开）、`reflectCooldownMs`（默认 60000）、`dreamIdleMs`（默认 10800000，三小时）、`avoidPeakHours`（默认开）。
+预设这一半还认 `reflect`（默认开）、`reflectEveryTurns`（默认 2）、`dream`（默认开）、`reflectCooldownMs`（默认 60000）、`dreamIdleMs`（默认 10800000，三小时）、`avoidPeakHours`（默认开）。
+
+## 手动命令
+
+- `/inquiry-reflect`：立刻排一轮反思，补记这一轮与上次反思之间的缺口；可带一句重点。
+- `/inquiry-dream`：立刻排一轮整理，只整理画像与形式案例；可带一句重点。
+
+命令只在会话空闲时排入；已经在反思/整理中，或当前轮还没结束，会直接说排不进去。它们和自动反思/整理走同一条任务轮，不直接写库。
 
 ## 测试
 
@@ -135,9 +144,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边）、`test/selfcheck.mjs`（记忆层）、`test/wirecheck.mjs`（预设半边对桩宿主，含反思与整理的排程）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。
+不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、反思频率、手动命令与整理排程）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 313 项。
 
 ## 状态
+
+0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则（全中文标题、含中文的标识符、与上一轮逐字重复的长英文句）只把事实写进 `contract_checks`，下一轮最多注入一行【语言检查】。反思改成默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
 
 0.6.0 是数据层：schema v4 加理解线、可寻址根据与线关系；v3 先备份再原地迁移，`sessions` 不改名，27 条旧回答迁成 legacy 线。旧 `grounds` 文本留在事件里，不建 legacy 根据行（质量门禁）。新增 `inquiry_ground` 与 `inquiry_line`；`answerTo` 不再必填。没有客户端、语言检查、动作栏或查看器。测试：新增 `migration-v4`，其余套件照跑。
 
@@ -149,6 +160,7 @@ npm test
 - [docs/DESIGN.md](docs/DESIGN.md) — 内容表与理解线背后的实现取舍
 - [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
 - [docs/PLAN-0.6.0.md](docs/PLAN-0.6.0.md) — 0.6.0 数据层施工方案与迁移记录
+- [docs/PLAN-0.6.1.md](docs/PLAN-0.6.1.md) — 0.6.1 契约层施工方案
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
 - [docs/DEMO.md](docs/DEMO.md) — 脱敏的两会话演示：第二次首轮注入了什么、回答的起手式怎么变
 - [CHANGELOG.md](CHANGELOG.md)

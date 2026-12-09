@@ -41,6 +41,7 @@ export function boundContextSummary(text) {
 `)
 cpSync(join(packageRoot, 'preset.js'), join(root, 'preset.js'))
 cpSync(join(packageRoot, 'memory.js'), join(root, 'memory.js'))
+cpSync(join(packageRoot, 'contract.js'), join(root, 'contract.js'))
 cpSync(join(packageRoot, 'host.js'), join(root, 'host.js'))
 
 const home = join(root, 'data')
@@ -92,15 +93,21 @@ try {
   const preset = await import(pathToFileURL(join(root, 'preset.js')).href)
   check('preset module has apply', typeof preset.apply === 'function')
 
-  await preset.apply(ctx, { homeDir: home })
+  await preset.apply(ctx, { homeDir: home, reflectEveryTurns: 1 })
 
   // —— 注册面 ——
-  check('protocol section registered', sections.length === 1 && sections[0].name === 'dsh-inquiry:protocol')
-  check('protocol names the project', sections[0].text.includes('【问学 · 学习协议】'))
-  check('protocol takes up courses, levels, progress and exams', sections[0].text.includes('课程、等级、进度、考试') && sections[0].text.includes('由他定'))
-  check('protocol drops the old blanket prohibitions', !sections[0].text.includes('不排封闭课程') && !sections[0].text.includes('不评理解等级'))
-  check('protocol points at the delete path', sections[0].text.includes('inquiry_forget'))
-  check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
+  const protocolSection = sections.find((section) => section.name === 'dsh-inquiry:protocol')
+  const contractSection = sections.find((section) => section.name === 'dsh-inquiry:language-contract')
+  check('two prompt sections registered', sections.length === 2, sections.map((section) => section.name).join(','))
+  check('protocol section registered', protocolSection !== undefined)
+  check('contract section registered', contractSection !== undefined && typeof contractSection.text === 'function')
+  check('protocol names the project', protocolSection.text.includes('【问学 · 学习协议】'))
+  check('protocol takes up courses, levels, progress and exams', protocolSection.text.includes('课程、等级、进度、考试') && protocolSection.text.includes('由他定'))
+  check('protocol drops the old blanket prohibitions', !protocolSection.text.includes('不排封闭课程') && !protocolSection.text.includes('不评理解等级'))
+  check('protocol points at the delete path', protocolSection.text.includes('inquiry_forget'))
+  check('protocol carries artifact dir', protocolSection.text.includes(join(home, 'artifacts')))
+  check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('语言检查'))
+  check('contract section is empty without a language portrait', contractSection.text() === '')
   check('four preset tools registered', tools.length === 4, tools.map((tool) => tool.name).join(','))
   const recorder = tools.find((tool) => tool.name === 'inquiry_record')
   const grounder = tools.find((tool) => tool.name === 'inquiry_ground')
@@ -111,6 +118,7 @@ try {
   check('line tool registered', liner !== undefined)
   check('forgetter registered', forgetter !== undefined)
   check('pre-step listener registered', listeners.some((entry) => entry.event === 'agent/pre-step'))
+  check('session/event listener registered', listeners.some((entry) => entry.event === 'session/event'))
 
   const agent = makeAgent()
   const exec = { agent }
@@ -128,6 +136,14 @@ try {
   const portrait = await recorder.execute({ kind: 'portrait', portraitKind: 'boundary', content: '课程、等级、进度、考试都可以是他选的形式；路线只是其中一条。' }, exec)
   check('record portrait', portrait.ok === true && portrait.id.startsWith('por-'), JSON.stringify(portrait))
   check('record portrait render', recorder.output.render({}, portrait)[0].text.includes('已记入画像'))
+  const languagePortrait = await recorder.execute({
+    kind: 'portrait',
+    portraitKind: 'language',
+    content: '标题与术语给英文即可，正文全中文；不要用英文句子复述。',
+  }, exec)
+  check('record language portrait', languagePortrait.ok === true && languagePortrait.id.startsWith('por-'))
+  check('contract section reads the language portrait', contractSection.text().includes('标题与术语给英文即可'))
+  check('contract section formats the heading', contractSection.text().includes('【语言契约】'))
   const method = await recorder.execute({
     kind: 'method',
     content: '一致连续',
@@ -219,6 +235,40 @@ try {
   const chat = userMessage('那 δ 怎么挑？')
   const out3 = await handler({ agent, messages: [first, { role: 'assistant', content: [] }, chat], signal: { aborted: false } }, () => enter([first, { role: 'assistant', content: [] }, chat]))
   check('same topic turn stays silent', out3.messages.length === 3)
+
+  // —— 语言检查：session/event 写事实，下一轮 pre-step 注入一次 ——
+  const eventHandler = listeners.find((entry) => entry.event === 'session/event').handler
+  const session = { id: 'sess-1', header: { id: 'sess-1', agentPreset: 'inquiry' } }
+  const assistantReply = { id: 'msg-a1', role: 'assistant', content: [{ type: 'text', text: '# 中文标题\n\n正文。' }] }
+  eventHandler(session, { type: 'assistant/message', data: { turn: 1, step: 1, message: assistantReply } })
+  const afterCheck = userMessage('这句之后还有一条新消息')
+  const outCheck = await handler({
+    agent,
+    messages: [first, assistantReply, afterCheck],
+    signal: { aborted: false },
+  }, () => enter([first, assistantReply, afterCheck]))
+  check('language check is injected once', outCheck.messages.length === 4, `got ${outCheck.messages.length}`)
+  const injectedCheck = outCheck.messages[2]
+  check('language check names the fact', injectedCheck?.content[0]?.text.includes('[语言检查]') === true, injectedCheck?.content[0]?.text)
+  check('language check keeps the heading', injectedCheck?.content[0]?.text.includes('中文标题') === true)
+  check('language check is a notice', injectedCheck?.source.form === 'notice' && injectedCheck?.source.summary.includes('语言检查'))
+  const afterCheckAgain = userMessage('同一事实不重复打扰')
+  const outNoRepeat = await handler({
+    agent,
+    messages: [first, assistantReply, afterCheck, afterCheckAgain],
+    signal: { aborted: false },
+  }, () => enter([first, assistantReply, afterCheck, afterCheckAgain]))
+  check('language check is not repeated', outNoRepeat.messages.length === 4, `got ${outNoRepeat.messages.length}`)
+
+  const toolReply = { id: 'msg-tool', role: 'assistant', content: [{ type: 'text', text: '# 中间步骤' }, { type: 'tool-call', id: 'call-1', name: 'inquiry_read', arguments: '{}' }] }
+  eventHandler(session, { type: 'assistant/message', data: { turn: 1, step: 2, message: toolReply } })
+  const afterTool = userMessage('工具后的新消息')
+  const outTool = await handler({
+    agent,
+    messages: [first, assistantReply, toolReply, afterTool],
+    signal: { aborted: false },
+  }, () => enter([first, assistantReply, toolReply, afterTool]))
+  check('tool-call message is not checked', outTool.messages.length === 4, `got ${outTool.messages.length}`)
 
   const shift = userMessage('换一个：操作系统里的虚拟内存')
   const shiftMethod = await recorder.execute({
@@ -336,6 +386,100 @@ try {
   statusHandler({ agent: shortAgent, status: 'idle' })
   await new Promise((resolve) => setTimeout(resolve, 700))
   check('a short real question still reflects', followups.length === 2, `got ${followups.length}`)
+
+  // —— 反思频率：默认每 2 轮一次 ——
+  {
+    const n2Followups = []
+    const n2Listeners = []
+    const n2Ctx = {
+      effect: (callback) => {
+        const dispose = callback()
+        if (typeof dispose === 'function') dreamDisposers.push(dispose)
+        return dispose
+      },
+      tools: { register: () => () => {} },
+      systemPrompt: { section: () => () => {} },
+      on: (event, listener) => n2Listeners.push({ event, listener }),
+      logger,
+    }
+    await preset.apply(n2Ctx, {
+      homeDir: join(root, 'reflect-n2'),
+      reflectEveryTurns: 2,
+      reflectCooldownMs: 1,
+      dream: false,
+    })
+    const n2Pre = n2Listeners.find((entry) => entry.event === 'agent/pre-step').listener
+    const n2Status = n2Listeners.find((entry) => entry.event === 'agent/status').listener
+    const n2Agent = makeAgent({ id: 'sess-n2' })
+    n2Agent.followup = (message) => n2Followups.push(message)
+    const n2Turn1 = userMessage('第一轮：一致连续的定义是什么？')
+    await n2Pre({ agent: n2Agent, messages: [n2Turn1], signal: { aborted: false } }, () => enter([n2Turn1]))
+    n2Status({ agent: n2Agent, status: 'idle' })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    check('every-2 turns: first turn does not reflect', n2Followups.length === 0, `got ${n2Followups.length}`)
+    const n2Turn2 = userMessage('第二轮：为什么 δ 不能依赖 x？')
+    await n2Pre({ agent: n2Agent, messages: [n2Turn2], signal: { aborted: false } }, () => enter([n2Turn2]))
+    n2Status({ agent: n2Agent, status: 'idle' })
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    check('every-2 turns: second turn reflects once', n2Followups.length === 1, `got ${n2Followups.length}`)
+    check('every-2 reflection keeps the marker', n2Followups[0]?.content[0]?.text.includes('[dsh-inquiry-reflect]') === true)
+  }
+
+  // —— 手动命令：/inquiry-reflect 与 /inquiry-dream ——
+  {
+    const manualFollowups = []
+    const manualListeners = []
+    const manualCommands = []
+    const manualCtx = {
+      effect: (callback) => {
+        const dispose = callback()
+        if (typeof dispose === 'function') dreamDisposers.push(dispose)
+        return dispose
+      },
+      tools: { register: () => () => {} },
+      systemPrompt: { section: () => () => {} },
+      on: (event, listener) => manualListeners.push({ event, listener }),
+      get: (name) => (name === 'commands'
+        ? { register: (definition) => { manualCommands.push(definition); return () => {} } }
+        : undefined),
+      logger,
+    }
+    await preset.apply(manualCtx, {
+      homeDir: join(root, 'manual-command'),
+      reflectEveryTurns: 1,
+      reflectCooldownMs: 1,
+      dream: false,
+    })
+    check('two manual commands registered', manualCommands.length === 2, manualCommands.map((command) => command.name).join(','))
+    check('reflect command is namespaced', manualCommands.some((command) => command.name === 'inquiry-reflect'))
+    check('dream command is namespaced', manualCommands.some((command) => command.name === 'inquiry-dream'))
+    const manualPre = manualListeners.find((entry) => entry.event === 'agent/pre-step').listener
+    const manualStatus = manualListeners.find((entry) => entry.event === 'agent/status').listener
+    const manualAgent = makeAgent({ id: 'sess-manual' })
+    manualAgent.status = 'idle'
+    manualAgent.followup = (message) => manualFollowups.push(message)
+    const reflectCommand = manualCommands.find((command) => command.name === 'inquiry-reflect')
+    const reflectResult = reflectCommand.handler({
+      agent: manualAgent,
+      rawInput: '重点看 δ 的取法',
+      signal: { aborted: false },
+    })
+    check('manual reflect returns success', reflectResult.kind === 'success', JSON.stringify(reflectResult))
+    const busyResult = reflectCommand.handler({ agent: manualAgent, rawInput: '', signal: { aborted: false } })
+    check('manual reflect refuses while busy', busyResult.kind === 'error', JSON.stringify(busyResult))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    check('manual reflect enqueues one turn', manualFollowups.length === 1, `got ${manualFollowups.length}`)
+    check('manual reflect keeps the marker and focus', manualFollowups[0]?.content[0]?.text.includes('[dsh-inquiry-reflect]') && manualFollowups[0]?.content[0]?.text.includes('重点看 δ'))
+    const manualTask = manualFollowups[0]
+    await manualPre({ agent: manualAgent, messages: [manualTask], signal: { aborted: false } }, () => enter([manualTask]))
+    manualStatus({ agent: manualAgent, status: 'idle' })
+    const dreamCommand = manualCommands.find((command) => command.name === 'inquiry-dream')
+    const dreamResult = dreamCommand.handler({ agent: manualAgent, rawInput: '把画像收一收', signal: { aborted: false } })
+    check('manual dream returns success', dreamResult.kind === 'success', JSON.stringify(dreamResult))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    check('manual dream enqueues one turn', manualFollowups.length === 2, `got ${manualFollowups.length}`)
+    check('manual dream keeps the marker', manualFollowups[1]?.content[0]?.text.includes('[dsh-inquiry-dream]') === true)
+  }
 
   // 用户轮开始时要取消待发的整理计时器
   const cancelFollowups = []

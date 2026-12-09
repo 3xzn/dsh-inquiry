@@ -48,15 +48,23 @@ At the first turn the plugin injects two blocks:
 
 Injecting the cases as rules would make the agent apply them blindly. Not injecting them at all would leave it unaware of what has already been tried. Cases do both jobs: they say what was tried, and they force a judgment about the present.
 
-## 6 Reflection and consolidation are task turns, not hooks
+## 6 The language contract is a prompt section, checked on the finished reply
 
-Writing memory inside the teaching turn was tried and rejected: it splits one turn's attention and loses what happens after the last message. Instead the preset listens for `agent/status === 'idle'` and queues one ordinary turn with a plugin-sourced notice. That turn sees the finished conversation in context, so nothing is re-uploaded, and it writes with the same `inquiry_record` the teaching turn uses.
+The contract is not a per-turn chat notice. It is a dynamic `systemPrompt.section` assembled from the active `language` portraits on every step: the model sees it each turn, the user does not get a new notice row each turn, and archiving or deleting the portrait removes it on the next step. A per-turn notice would have been the obvious implementation, but it would add a visible plugin row to every turn for a preference that rarely changes.
+
+The check cannot run at `agent/pre-step`. The host gives that hook only the user messages claimed by the step (`decision.messages`), not the previous assistant reply, so the plan's "check the previous reply before the next step" had no text to check. The check therefore runs on the `session/event` feed for `assistant/message`, where the committed message with its id and content is available. Only text-only final replies are checked; a message with a tool-call block is an intermediate step, and the plugin's own reflection/consolidation turns are skipped.
+
+The rules are deliberately narrow (`PD-0160=B`): a Chinese-only heading is a fact, an identifier-like inline code span containing CJK is a fact, and a long English sentence repeated verbatim from the previous reply is a fact. Pure Chinese terms in backticks are not checked, and the body's CJK ratio is not computed: technical answers contain English terms, code and book titles, so a ratio threshold would produce mostly false positives. Facts go to `contract_checks`; the next turn injects at most one `[语言检查]` line, once per assistant message. There is no gate, no running total and no `3/5` escalation.
+
+## 7 Reflection and consolidation are task turns, not hooks
+
+Writing memory inside the teaching turn was tried and rejected: it splits one turn's attention and loses what happens after the last message. Instead the preset listens for `agent/status === 'idle'` and queues one ordinary turn with a plugin-sourced notice. That turn sees the finished conversation in context, so nothing is re-uploaded, and it writes with the same `inquiry_record` the teaching turn uses. To keep the cost bounded, the automatic path counts substantive turns and fires every `reflectEveryTurns` (default 2); `/inquiry-reflect` and `/inquiry-dream` enqueue the same task turn on demand, and refuse rather than queue twice.
 
 Consolidation is the same mechanism on an idle timer, with two extra guards: a `dreamDirty` flag is set by a substantive user turn and cleared when a dream starts (so an open session does not consolidate every three hours forever), and a real user turn clears the pending timer (so a dream does not fire mid-turn). It may add method cases and supersede portraits; it may not rewrite events.
 
 Both are fail-open: if the task turn cannot start, the conversation is untouched.
 
-## 7 The client half folds at the DOM level
+## 8 The client half folds at the DOM level
 
 The chat flow exposes no slot for "this turn is a plugin task", and replacing the `context` node kind would shadow every plugin notice. The client half therefore does what meow-memory does: it groups the flow rows by their `data-chat-turn` attribute and hides them with one attribute selector.
 
@@ -74,7 +82,7 @@ Consequences worth knowing:
 - The model-facing text is untouched; folding is display only.
 - `test/fold-fixture.html` runs the same engine against the host's real shape: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant reply, with the reply inside a nested process-group flow. The 0.5.6 fixture used a `data-slot` container the host never renders, so it passed while the real fold did nothing. The fixture now uses the actual flow container, nested group rows, and a negative meow case, so that failure cannot quietly return.
 
-## 8 Artwork rules for the icon
+## 9 Artwork rules for the icon
 
 The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 1024² reference image (white 「门」 and question mark on a dark plate with a rim) after rejecting three interpretations, and asked for an exact copy — colour was the only freedom he left. He confirmed on the same day that the reference is his own and may be released under the project's MIT license. The numbers below were measured from that image (bright mask threshold 190/255, connected components, row and column run lengths) and are what the SVG is built from.
 
@@ -85,7 +93,7 @@ The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 102
 - **Verified by pixel overlap, not by eye.** Rendered at 512 px and compared with the reference at the same size, the white mask gives IoU 0.936 with bounding boxes within 0.07 unit. The missing 6 % is the reference's 3-D bevel and drop shadow; a flat icon does not carry those, and at row size they are invisible.
 - **Superseded, do not reintroduce**: calligraphic weight contrast, the dot tucked into the corner, the hand-drawn arc-and-dot, the warm-frame/cool-mark palette. Each was my invention; the standing instruction is to copy a supplied reference instead of interpreting it.
 
-## 9 Working with other learning plugins
+## 10 Working with other learning plugins
 
 The library and the tools are namespaced (`inquiry_*`, `$DSH_HOME/storages/dsh-inquiry`), so a course, level, progress or exam plugin can keep its own state beside this one. The mode neither copies that state nor requires the other plugin to be off. When both are on, each writes its own side.
 

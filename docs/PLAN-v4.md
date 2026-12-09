@@ -378,6 +378,8 @@ ALTER TABLE sessions ADD COLUMN last_assistant_message_id TEXT NOT NULL DEFAULT 
 
 ### 5.2 逐轮注入
 
+> **0.6.1 实测后修订（2026-12-10）**：宿主 `agent/pre-step` 的 `decision.messages` 只有本步 claim 的 user 消息，拿不到上一轮回复；契约改为动态 system prompt section，检查改在 `session/event` 的 `assistant/message` 上。最终实现见 `PLAN-0.6.1.md` §3–§4。下面 §5.2–§5.4 保留为当时的方案记录，不再照此施工。
+
 `agent/pre-step` 在最后一条用户消息之前插入一个 plugin notice：
 
 ```text
