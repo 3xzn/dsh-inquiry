@@ -44,20 +44,25 @@
 
 ## 记什么
 
-一个本地 SQLite 库，四张表。它们是让上面那句话在工程上站得住的最小结构，不是项目的重心。
+一个本地 SQLite 库，内容表与理解线。它们是让上面那句话在工程上站得住的最小结构，不是项目的重心。
 
 | 表 | 内容 |
 |---|---|
-| `events` | 一次教与学的统一：对象、形式、疑问、根据、连接、结果、还开着什么、他的反应与原话。答了哪条疑问就新增一条回答事件指向它（`answerTo`），旧条不改。 |
+| `events` | 一次教与学的统一：发言、疑问、回答、观察、总括、出处。回答是源，不是理解本身。 |
+| `understandings` | 一条理解线：疑问 → 根据 → 连接 → 结果。一条发言多个疑问就多条线；线可以开、可以对照、可以被取代或被收编；确认只由用户触发。 |
+| `grounds` | 一条根据一行，可复用；线通过 `understanding_grounds` 挂根据。反思一条根据＝新增一条并取代旧条，旧条不改。 |
+| `line_links` | 线之间的关系：依赖、对照、细化、收编。两条线共用一条根据由 join 查出，不另存链接。 |
 | `portrait` | 学习者画像，写成关系的具体规定而不是档案：`self`（他的原话）、`observation`（我的观察，带情境与证据）、`boundary`、`goal`、`state`、`language`。每条都必须能改变下一次怎么教。纠正时新增一条指向旧条，旧条不改。 |
 | `methods` | 形式案例：内容、形式、条件、反应、结果。是案例，不是规则。 |
 | `materials` | 资料在哪里、用途、可信度、坑。记忆优先，不预置书单。 |
+
+`object_type` 与 `intent` 是自由文本；schema 不按知识点 / idea / 数学能力 / 考试分支。理解的要求由具体疑问承载。
 
 ## 怎么工作
 
 **注入**：会话第一轮直接给画像（它是这段关系的背景），再给最多五条与当前话题匹配的形式案例（库小的时候更少；没有匹配时给一条说明），并标明它们是案例，先判断条件是否还成立。之后不再自动注入；话题切换时补一次案例。其他模式不注入，需要时自己调只读工具。
 
-**反思**：一个真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾刚才那一轮，把教学轮漏记的补上。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。
+**反思**：一个真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾刚才那一轮，把教学轮漏记的疑问、根据与理解线补上。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。
 
 **整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。
 
@@ -73,13 +78,15 @@
 
 | 工具 | 作用域 | 用途 |
 |---|---|---|
-| `inquiry_record` | 仅本模式 | 写一条事件 / 画像 / 形式案例 / 资料 |
-| `inquiry_forget` | 仅本模式 | 删一条记录（纠正条拒绝删除；引用会被清理）；清空整个库要逐字确认 |
+| `inquiry_record` | 仅本模式 | 写一条事件 / 画像 / 形式案例 / 资料；疑问要自足，原话放 `quote` |
+| `inquiry_ground` | 仅本模式 | 写一条可复用的根据；反思时用 `supersedes` 取代旧根据 |
+| `inquiry_line` | 仅本模式 | 建线、连线、或修订线（旧线保留） |
+| `inquiry_forget` | 仅本模式 | 删一条记录（event / portrait / method / material / line / ground）；纠正条与被取代的条拒绝删除；引用会被清理 |
 | `inquiry_portrait` | 全局，只读 | 画像视图，可按主题；每条带主题标签 |
 | `inquiry_methods` | 全局，只读 | 形式案例，按内容或领域 |
-| `inquiry_open` | 全局，只读 | 没有 answer 事件指向的 question，加上事件 `open` 字段里的未决项 |
-| `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件 |
-| `inquiry_read` | 全局，只读 | 按 id 读一条完整记录 |
+| `inquiry_open` | 全局，只读 | 四组：未答、旧回答未确认、新线未确认、旧未决文本 |
+| `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件与线；`link` 也认 ground / question / answer / line id |
+| `inquiry_read` | 全局，只读 | 按 id 读一条完整记录（event / portrait / method / material / line / ground） |
 
 只读工具在所有模式可见，别的会话不必切模式就能问「他是怎么学的」。写入只在预设作用域内。
 
@@ -109,7 +116,7 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 ## 数据
 
-- 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite、WAL、`user_version = 3`）。
+- 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite、WAL、`user_version = 4`）。
 - 产物：`$DSH_HOME/storages/dsh-inquiry/artifacts/`，模式被要求把值得长期留的东西写在这里。
 - 库留在这台机器上，记的是他的原话与 agent 的回复。任何能访问这个目录的人都能读到它；它不加密。
 - 插件本身不出网。会话仍会发给 DSH 配置的模型提供方，适用的是那家的保留政策。
@@ -132,13 +139,16 @@ npm test
 
 ## 状态
 
+0.6.0 是数据层：schema v4 加理解线、可寻址根据与线关系；v3 先备份再原地迁移，`sessions` 不改名，27 条旧回答迁成 legacy 线。旧 `grounds` 文本留在事件里，不建 legacy 根据行（质量门禁）。新增 `inquiry_ground` 与 `inquiry_line`；`answerTo` 不再必填。没有客户端、语言检查、动作栏或查看器。测试：新增 `migration-v4`，其余套件照跑。
+
 0.5.9 让客户端半边真正到达浏览器：宿主只把名字正好是包名的 Loader 行当成客户端行，而两行都是子路径（`dsh-inquiry/host`、`dsh-inquiry/preset`），所以 `client.js` 从来没被发出去、折叠也从来没运行。现在 bundle patch 挂的是 `dsh-inquiry`（解析到宿主半边），`./preset` 仍是单独导出；新增 `test/client-entry.mjs`（8 项）钉住这条接线。0.5.8 是公开文档版：蓝图改成自足的论证，按作者关于理解怎样发生的原文顺序，把知识点/idea 讲成两个不同的理解对象，而不是同一个对象的两个层级；不再依赖本机路径、会话 id 或内部决策编号；隐私表述改正；补了 CONTRIBUTING 与 SECURITY。没有运行时代码改动。0.5.7 让客户端折叠真正跑起来：0.5.6 找的是 `data-slot` 容器，宿主并不渲染它，所以折叠从未触发；真实的流容器是 `div[data-chat-flow]`。任务回复加了 `问学反思：` / `问学整理：` 前缀，meow-memory 的无操作反思不会被误折；旧轮的 `已补记` / `整理：` 仍兼容。语言画像不再按主题过滤。0.5.6 修了折叠的节点类型、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。
 
 项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 
 - [docs/INTENT.md](docs/INTENT.md) — 蓝图：主旨、取舍与没有统一判据的地方（正本）
-- [docs/DESIGN.md](docs/DESIGN.md) — 四张表背后的实现取舍
+- [docs/DESIGN.md](docs/DESIGN.md) — 内容表与理解线背后的实现取舍
 - [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
+- [docs/PLAN-0.6.0.md](docs/PLAN-0.6.0.md) — 0.6.0 数据层施工方案与迁移记录
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
 - [docs/DEMO.md](docs/DEMO.md) — 脱敏的两会话演示：第二次首轮注入了什么、回答的起手式怎么变
 - [CHANGELOG.md](CHANGELOG.md)

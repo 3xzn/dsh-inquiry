@@ -40,10 +40,13 @@ const TASK_DELAY_MS = 400
 function reflectionPrompt() {
   return `学习反思任务（自动触发，不是他对你说的话）。
 
-回顾刚才那一轮（它还在上下文里），把还没记下的东西用 inquiry_record 补上：
-1 事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。答了哪条疑问，记一条 answer 事件并用 answerTo 指向它。已经记过的不要重复。
-2 判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
-3 这一轮如果出现了可复用的形式（内容与条件都写得出），记一条形式案例：内容、形式、条件、结果。没有就跳过。形式案例是反思的主要产物，只补事件等于记流水账。
+回顾刚才那一轮（它还在上下文里），把还没记下的东西用 inquiry_record / inquiry_ground / inquiry_line 补上：
+1 发言与疑问：原话放 quote；一条发言有多个疑问，拆成多条 question，每条 question 自足。对象类型与意向写 objectType / intent，自由文本，不替对象预设理解维度。
+2 回答：答了哪条疑问，记一条 answer 事件；answerTo 可选，只用于兼容旧数据，不再强制。
+3 理解线：为每个疑问建一条 inquiry_line，写 connection / result / open；根据先用 inquiry_ground 逐条写，再把 id 挂到线。不要用一段 answer 的 grounds 代替线。
+4 线关系：依赖、对照、细化、收编用 inquiry_line action=link 记；supersedes 与 subsumes 不是一回事。
+5 形式案例：这一轮出现了可复用的形式（内容与条件都写得出），记一条形式案例；没有就跳过。
+判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
 先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「问学反思：无需记忆」，不要编。
 最后只回一行：『问学反思：已补记 N 条』或『问学反思：无需记忆』，不要解释。`
 }
@@ -119,10 +122,13 @@ function protocolText(artifactDir) {
 画像随新情况改；用他的词，不用我造的词。
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
-学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。answer 事件必须用 answerTo 指向一条已存在的 question 事件；没有先记 question 就先补。open 里写下的未决项会出现在 inquiry_open。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
+发言、疑问、理解线三件事分开：原话是源，疑问是读出来的对象，线是「根据 → 连接 → 结果」的单元。一条发言有多个疑问，拆成多条 question；一段回答回答多个疑问，就建多条线；每条线有自己的根据、连接、结果。不要用一段散文代替三条线。
+根据用 inquiry_ground 逐条记；复用就传 id；不要把多段根据塞进一个 grounds 字段。线用 inquiry_line 建；线之间的关系用 inquiry_line action=link 记。answer 事件的 grounds/connection/result 只是源文本，结构化内容走 inquiry_ground + inquiry_line。
+对象类型与意向写 objectType / intent，自由文本。不要为了分类而分类，也不要替知识点、idea、数学能力、考试各设一套理解维度；理解的要求由具体疑问决定。
+学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。answer 不再强制 answerTo；answerTo 只用于兼容旧数据。open 里写下的未决项会出现在 inquiry_open。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
 要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。
-他要删记录时用 inquiry_forget，删完把 id 报给他；清空整个学习库要他逐字确认。`
+他要删记录时用 inquiry_forget，可删 event / portrait / method / material / line / ground；删完把 id 报给他；清空整个学习库要他逐字确认。`
 }
 
 function textOf(message) {
@@ -184,7 +190,7 @@ function buildRecorder(mem) {
   return {
     name: 'inquiry_record',
     description:
-      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账；answer 事件必须用 answerTo 指向一条已存在的 question 事件，open 里写下的未决项会出现在 inquiry_open。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
+      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账。answer 不再强制 answerTo；结构化内容用 inquiry_ground + inquiry_line，answer 的 grounds/connection/result 只是源文本。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -198,10 +204,11 @@ function buildRecorder(mem) {
         eventKind: {
           type: 'string',
           enum: [...EVENT_KINDS],
-          description: '仅 event：question 疑问 / answer 回答（配 answerTo）/ observation 观察 / totalization 总括 / source 出处。',
+          description: '仅 event：utterance 原话 / question 疑问 / answer 回答 / observation 观察 / totalization 总括 / source 出处。',
         },
-        object: { type: 'string', description: '仅 event：知识点或 idea，写最短可辨认的名字。' },
-        objectType: { type: 'string', enum: ['knowledge', 'idea'], description: '仅 event：对象是知识点还是 idea。' },
+        object: { type: 'string', description: '仅 event：理解对象的名字（知识点、idea、数学能力、考试等，自由文本），写最短可辨认的名字。' },
+        objectType: { type: 'string', description: '仅 event：对象类型，自由文本（如 knowledge / idea / 数学能力 / 考试）；不设枚举。' },
+        intent: { type: 'string', description: '仅 event：这次想从这个对象那里得到什么，一句话；不设枚举。' },
         portraitKind: {
           type: 'string',
           enum: [...PORTRAIT_KINDS],
@@ -210,21 +217,25 @@ function buildRecorder(mem) {
         content: { type: 'string', description: 'portrait 的画像内容 / method 的内容（学的是什么）。' },
         form: { type: 'string', description: 'event 与 method：这次用的形式。' },
         situation: { type: 'string', description: '仅 event：当时的状态与目标，一句。' },
-        question: { type: 'string', description: '仅 event：疑问，尽量用他的原话。' },
-        grounds: { type: 'string', description: '仅 event：根据。' },
-        connection: { type: 'string', description: '仅 event：根据与结果怎么连接。' },
-        result: { type: 'string', description: '仅 event：答成了什么。' },
+        question: { type: 'string', description: '仅 event 且 eventKind=question：一个自足的疑问。原话放 quote；一条发言有多个疑问时，每个疑问各记一条，不要用整句原话。' },
+        grounds: { type: 'string', description: '仅 event：旧式根据文本，作为源文本保留；结构化根据用 inquiry_ground，不要在这里塞多段。' },
+        connection: { type: 'string', description: '仅 event：旧式连接文本；结构化的连接用 inquiry_line。' },
+        result: { type: 'string', description: '仅 event：旧式结果文本；结构化的结果用 inquiry_line。' },
         open: { type: 'string', description: '仅 event：还开着什么。写下的未决项会出现在 inquiry_open。' },
         response: { type: 'string', description: '仅 event：他做了什么（追问、复述、拒绝、要求换形式、自己讲一遍）。method 也用它记他的反应。' },
-        quote: { type: 'string', description: '仅 event：他的原话，逐字。' },
-        answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：必填，指向一条已存在的 question 事件 id。' },
+        quote: { type: 'string', description: '仅 event：他的原话，逐字。question 会用它建一条 utterance；span 用 quoteStart/quoteEnd。' },
+        sourceEvent: { type: 'string', description: '仅 question：这条疑问从哪条 utterance 读出。省略且给了 quote 时，工具先建 utterance 再建 question。' },
+        quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
+        quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
+        answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
+        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：durable assistant message id；可省略，0.6.0 不自动推导。' },
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
         domains: { type: 'array', items: { type: 'string' }, description: '学科或领域，如「数学分析」「操作系统」。' },
         topic: { type: 'string', description: '仅 portrait：这条画像属于哪个主题（如「数学分析」「图像化」）。' },
         evidence: { type: 'array', items: { type: 'string' }, description: 'portrait 与 method：证据（事件 id 或一句情境）。' },
-        supersedes: { type: 'string', description: 'portrait 与 method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。' },
+        supersedes: { type: 'string', description: 'question / portrait / method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。' },
         source: { type: 'string', enum: ['self', 'agent', 'material'], description: '仅 portrait：self 他说的话 / agent 我的观察 / material 资料。默认按 kind 取。' },
         effect: { type: 'string', description: '仅 method：效果。' },
         conditions: { type: 'string', description: '仅 method：条件（什么时候适用）。' },
@@ -245,6 +256,8 @@ function buildRecorder(mem) {
           kind: { type: 'string' },
           id: { type: 'string' },
           line: { type: 'string' },
+          sourceEvent: { type: 'string' },
+          messageId: { type: 'string' },
         },
       },
       render: (_args, value) => [{ type: 'text', text: `已记入${labelOf(value.kind)}（id=${value.id}）：${value.line}` }],
@@ -262,6 +275,7 @@ function buildRecorder(mem) {
           kind: eventKind,
           object: args.object,
           objectType: args.objectType,
+          intent: args.intent,
           domains: args.domains,
           form: args.form,
           situation: args.situation,
@@ -272,7 +286,11 @@ function buildRecorder(mem) {
           open: args.open,
           response: args.response,
           quote: args.quote,
+          sourceEvent: args.sourceEvent,
+          quoteStart: args.quoteStart,
+          quoteEnd: args.quoteEnd,
           answerTo: args.answerTo,
+          messageId: args.messageId,
           methodRef: args.methodRef,
           portraitRefs: args.portraitRefs,
           links: args.links,
@@ -309,7 +327,168 @@ function buildRecorder(mem) {
           domains: args.domains,
         })
       }
-      return { ok: true, kind, id: row.id, line: summaryOf(kind, row) }
+      return {
+        ok: true,
+        kind,
+        id: row.id,
+        line: summaryOf(kind, row),
+        ...(kind === 'event' ? { sourceEvent: row.source_event, messageId: row.message_id } : {}),
+      }
+    },
+  }
+}
+
+/** @param {ReturnType<typeof openMemory>} mem */
+function buildGround(mem) {
+  return {
+    name: 'inquiry_ground',
+    description:
+      '记一条根据（一条可引用的句子），返回 id。一条根据一行；同一条根据要多条线用就复用这个 id，不要复制。反思一条根据：新增一条并用 supersedes 指向旧条，旧条不改。旧事件里的整段 grounds 文本不通过这个工具重写。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['content'],
+      properties: {
+        content: { type: 'string', description: '一条可引用的根据；只写一个句子/一个出处，不把多段塞进来。' },
+        kind: { type: 'string', description: '自由文本，推荐 definition / premise / derivation / evidence / example / other。可省略。' },
+        source: { type: 'string', description: '文本位置、URL 或一句出处；不复制原文。可省略。' },
+        note: { type: 'string', description: '备注。可省略。' },
+        supersedes: { type: 'string', description: '这条纠正/替代哪条根据的 id；旧条标 superseded，内容不改。可省略。' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok', 'id'],
+        properties: { ok: { type: 'boolean' }, id: { type: 'string' } },
+      },
+      render: (_args, value) => [{ type: 'text', text: `已记入根据（id=${value.id}）` }],
+    },
+    execute: async (args) => {
+      const row = mem.recordGround({
+        content: args?.content,
+        kind: args?.kind,
+        source: args?.source,
+        note: args?.note,
+        supersedes: args?.supersedes,
+      })
+      return { ok: true, id: row.id }
+    },
+  }
+}
+
+/** @param {ReturnType<typeof openMemory>} mem */
+function buildLine(mem) {
+  return {
+    name: 'inquiry_line',
+    description:
+      '写一条理解线，或改线之间的关系。action=add：为一个疑问建一条线（questionId + answerEventId + connection/result/open + grounds + links）。action=link：连两条已存在的线（依赖/对照/细化/收编）。action=revise：新建一条线并用 supersedes 指向旧线；旧线标 superseded，内容不改。工具不写 confirmed/rejected，确认只由用户触发。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['add', 'link', 'revise'], description: 'add 建线 / link 连线 / revise 修订。' },
+        questionId: { type: 'string', description: 'add/revise：疑问事件 id。' },
+        answerEventId: { type: 'string', description: 'add/revise：回答源事件 id（answer/utterance/totalization）。' },
+        connection: { type: 'string', description: 'add/revise：根据与结果怎么连接。' },
+        result: { type: 'string', description: 'add/revise：答成了什么。' },
+        open: { type: 'string', description: 'add/revise：还开着什么。' },
+        spanStart: { type: 'integer', description: 'add/revise：这条线在回答文本里的起始位置（code point）。可省略。' },
+        spanEnd: { type: 'integer', description: 'add/revise：结束位置（不含）。可省略。' },
+        grounds: {
+          type: 'array',
+          description: 'add/revise：这条线用的根据；每项 { id, role?, note? }，id 来自 inquiry_ground。',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id'],
+            properties: {
+              id: { type: 'string' },
+              role: { type: 'string' },
+              note: { type: 'string' },
+            },
+          },
+        },
+        links: {
+          type: 'array',
+          description: 'add/revise：这条线连到哪些已存在的线；每项 { toLineId, kind, note? }。',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['toLineId', 'kind'],
+            properties: {
+              toLineId: { type: 'string' },
+              kind: { type: 'string' },
+              note: { type: 'string' },
+            },
+          },
+        },
+        note: { type: 'string', description: '这条线的说明。可省略。' },
+        status: { type: 'string', enum: ['proposed', 'open'], description: 'add/revise：默认 proposed；open 表示还没收口。' },
+        lineId: { type: 'string', description: 'revise：要修订的旧线 id。' },
+        fromLine: { type: 'string', description: 'link：起点线 id。' },
+        toLine: { type: 'string', description: 'link：终点线 id。' },
+        kind: { type: 'string', description: 'link：关系类型，推荐 depends_on / contrasts_with / refines / subsumes / other。' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok', 'action', 'id', 'line'],
+        properties: {
+          ok: { type: 'boolean' },
+          action: { type: 'string' },
+          id: { type: 'string' },
+          line: { type: 'string' },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: `${value.action === 'link' ? '已连线' : '已记入理解线'}（id=${value.id}）：${value.line}` }],
+    },
+    execute: async (args) => {
+      const action = String(args?.action ?? '').trim()
+      if (!['add', 'link', 'revise'].includes(action)) throw new Error('action 必须是 add / link / revise')
+      if (action === 'link') {
+        const row = mem.linkLines({
+          fromLine: args.fromLine,
+          toLine: args.toLine,
+          kind: args.kind,
+          note: args.note,
+        })
+        return { ok: true, action, id: row.id, line: `${row.from_line} → ${row.to_line}（${row.kind}）` }
+      }
+      const row = action === 'revise'
+        ? mem.reviseLine({
+          lineId: args.lineId,
+          questionId: args.questionId,
+          answerEventId: args.answerEventId,
+          connection: args.connection,
+          result: args.result,
+          open: args.open,
+          spanStart: args.spanStart,
+          spanEnd: args.spanEnd,
+          grounds: args.grounds,
+          links: args.links,
+          note: args.note,
+          status: args.status,
+        })
+        : mem.recordLine({
+          questionId: args.questionId,
+          answerEventId: args.answerEventId,
+          connection: args.connection,
+          result: args.result,
+          open: args.open,
+          spanStart: args.spanStart,
+          spanEnd: args.spanEnd,
+          grounds: args.grounds,
+          links: args.links,
+          note: args.note,
+          status: args.status,
+        })
+      const line = mem.describe('line', row)
+      return { ok: true, action, id: row.id, line: line.length > 300 ? `${line.slice(0, 299)}…` : line }
     },
   }
 }
@@ -322,7 +501,7 @@ function buildForget(mem, logger) {
   return {
     name: 'inquiry_forget',
     description:
-      '删掉学习记忆里的一条记录，或在明确确认后清空整个学习库。他要求删除私密材料、错误记录、或不想留下某条时用。删除不可撤销；清空要逐字确认。',
+      '删掉学习记忆里的一条记录，或在明确确认后清空整个学习库。可删 event / portrait / method / material / line / ground。他要求删除私密材料、错误记录、或不想留下某条时用。删除不可撤销；清空要逐字确认。',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -330,7 +509,7 @@ function buildForget(mem, logger) {
       properties: {
         kind: {
           type: 'string',
-          enum: ['event', 'portrait', 'method', 'material', 'all'],
+          enum: ['event', 'portrait', 'method', 'material', 'line', 'ground', 'all'],
           description: '删哪一类；all 表示清空整个库，此时必须同时把 confirm 逐字写成 DELETE-ALL。',
         },
         id: { type: 'string', description: '要删的记录 id（kind 不是 all 时填；先用 inquiry_read 或 inquiry_trace 拿到）。' },
@@ -348,6 +527,7 @@ function buildForget(mem, logger) {
           id: { type: 'string' },
           deleted: { type: 'number' },
           referencesCleared: { type: 'number' },
+          tables: { type: 'object' },
         },
       },
       render: (_args, value) => [
@@ -399,6 +579,8 @@ export async function apply(ctx, config = {}) {
     text: protocolText(artifactDir),
   }))
   ctx.effect(() => ctx.tools.register(buildRecorder(mem)))
+  ctx.effect(() => ctx.tools.register(buildGround(mem)))
+  ctx.effect(() => ctx.tools.register(buildLine(mem)))
   ctx.effect(() => ctx.tools.register(buildForget(mem, ctx.logger)))
 
   const reflectEnabled = config.reflect !== false

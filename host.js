@@ -76,13 +76,13 @@ export async function apply(ctx, config = {}) {
 
   register({
     name: 'inquiry_open',
-    description: '只读学习记忆：未答的疑问。没有 answer 事件指向的 question 事件，加上事件 open 字段里写下的未决项。',
+    description: '只读学习记忆：分成四组——未答的疑问、旧回答未确认、新线未确认、旧未决文本。旧回答不进入「未答」。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         domain: { type: 'string', description: '按领域过滤。可省略。' },
-        k: { type: 'integer', minimum: 1, maximum: 30, description: '返回条数，默认 10。' },
+        k: { type: 'integer', minimum: 1, maximum: 30, description: '每组最多列几条，默认 10。' },
       },
     },
     output,
@@ -91,14 +91,14 @@ export async function apply(ctx, config = {}) {
 
   register({
     name: 'inquiry_trace',
-    description: '只读学习记忆：按对象、领域、链接或关键词取事件（学习过程的记录）。',
+    description: '只读学习记忆：按对象、领域、链接或关键词取事件与理解线。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        object: { type: 'string', description: '对象（知识点或 idea）包含的词。可省略。' },
+        object: { type: 'string', description: '对象名包含的词（知识点、idea、数学能力等，自由文本）。可省略。' },
         domain: { type: 'string', description: '领域过滤。可省略。' },
-        link: { type: 'string', description: '与这条 id 相关的事件（answer_to / method_ref / links / portrait_refs）。可省略。' },
+        link: { type: 'string', description: '与这条 id 相关的事件或线（answer_to / method_ref / links / source_event / question_id / answer_event_id / from_line / to_line / ground_id）。可省略。' },
         query: { type: 'string', description: '关键词或句子。可省略。' },
         k: { type: 'integer', minimum: 1, maximum: 30, description: '返回条数，默认 10。' },
       },
@@ -111,13 +111,13 @@ export async function apply(ctx, config = {}) {
 
   register({
     name: 'inquiry_read',
-    description: '只读学习记忆：按 id 读一条完整记录。kind 选 event / portrait / method / material。',
+    description: '只读学习记忆：按 id 读一条完整记录。kind 选 event / portrait / method / material / line / ground。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['kind', 'id'],
       properties: {
-        kind: { type: 'string', enum: ['event', 'portrait', 'method', 'material'], description: '记录类型。' },
+        kind: { type: 'string', enum: ['event', 'portrait', 'method', 'material', 'line', 'ground'], description: '记录类型。' },
         id: { type: 'string', description: '记录 id。' },
       },
     },

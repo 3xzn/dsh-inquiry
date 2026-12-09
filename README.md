@@ -44,16 +44,21 @@ One local SQLite library, four tables. They are the minimum structure that makes
 
 | Table | What it holds |
 |---|---|
-| `events` | One teaching-learning event: object, form, question, grounds, connection, result, what stayed open, his reaction, his exact words. An answer is a new row pointing at the question (`answerTo`); old rows are never rewritten. |
+| `events` | One teaching-learning event: utterance, question, answer, observation, totalization or source. An answer is a source row, not the understanding itself. |
+| `understandings` | One understanding line: question → grounds → connection → result. Several questions in one utterance get several lines. Lines can be open, contrasted, superseded or subsumed; confirmation is always the learner's. |
+| `grounds` | One addressable ground per row, reusable across lines; a line uses it through `understanding_grounds`. A reflection can supersede a ground without rewriting the old row. |
+| `line_links` | Relations between lines: depends_on, contrasts_with, refines, subsumes, other. A shared ground is a join, not a link. |
 | `portrait` | The learner portrait as a relation, not a profile: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`. Every entry must be able to change how the next session teaches. Corrections add a row that supersedes the old one. |
 | `methods` | Worked-form cases: content, form, conditions, reaction, effect. A case, never a rule. |
 | `materials` | Where a text lives, what it is for, how far it can be trusted, what bites. |
+
+`object_type` and `intent` are free text; the schema does not branch on knowledge point / idea / skill / exam. The question carries what the learner wants from this object.
 
 ## How it behaves
 
 **Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with up to five form cases that match the current topic (fewer when the library is small; a note when none match). They are given as past attempts, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
 
-**Reflection.** When a real turn ends and the agent goes idle, one task turn reviews it in the same session and writes what the teaching turn missed. It is skipped for subagents, exact one-word replies ("好", "继续", …) and within 60 seconds of the previous reflection. A seven-character real question is not trivial. It never rewrites events.
+**Reflection.** When a real turn ends and the agent goes idle, one task turn reviews it in the same session and writes the questions, grounds and understanding lines the teaching turn missed. It is skipped for subagents, exact one-word replies ("好", "继续", …) and within 60 seconds of the previous reflection. A seven-character real question is not trivial. It never rewrites events.
 
 **Consolidation.** Three hours after the last activity, and only if there was new activity since the last consolidation, one task turn promotes repeated forms into method cases and supersedes portraits that newer events contradict. Peak hours (9–12, 14–18 local) are skipped by moving to the end of the window, not by adding another three hours.
 
@@ -69,13 +74,15 @@ One boundary to know: installing or removing plugins inside this preset goes bac
 
 | Tool | Scope | Purpose |
 |---|---|---|
-| `inquiry_record` | this mode only | write one event / portrait / method / material |
-| `inquiry_forget` | this mode only | delete one record (a correction is refused; references are cleared), or empty the library after an explicit confirmation |
+| `inquiry_record` | this mode only | write one event / portrait / method / material; questions carry a self-contained question and their exact quote |
+| `inquiry_ground` | this mode only | write one reusable ground; a reflection supersedes the old ground |
+| `inquiry_line` | this mode only | add a line, link two lines, or revise a line (the old line is kept) |
+| `inquiry_forget` | this mode only | delete one record (event / portrait / method / material / line / ground); corrections and superseded rows are refused; references are cleared |
 | `inquiry_portrait` | global, read-only | portrait view, by topic; entries carry their topic |
 | `inquiry_methods` | global, read-only | form cases, by content or domain |
-| `inquiry_open` | global, read-only | questions that no answer event points at, plus the `open` text on events |
-| `inquiry_trace` | global, read-only | events by object, domain, link or query |
-| `inquiry_read` | global, read-only | one record by id |
+| `inquiry_open` | global, read-only | four groups: unanswered, legacy answer unconfirmed, new line unconfirmed, old open text |
+| `inquiry_trace` | global, read-only | events and lines by object, domain, link or query; `link` accepts event, line and ground ids |
+| `inquiry_read` | global, read-only | one record by id (event / portrait / method / material / line / ground) |
 
 The read-only tools are visible in every mode, so another session can ask how this person learns without switching modes. Writing stays inside the preset.
 
@@ -105,7 +112,7 @@ Then create a session and pick **求索模式 / Inquiry**. No dependencies are i
 
 ## Data
 
-- Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 3`).
+- Library: `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL, `user_version = 4`).
 - Artifacts: `$DSH_HOME/storages/dsh-inquiry/artifacts/`, where the mode is told to put anything worth keeping.
 - The library stays on this machine and holds the learner's exact words and the agent's replies. Anyone with access to this directory can read it; it is not encrypted.
 - The plugin makes no network calls. The conversation still goes to the model provider configured in DSH, under that provider's retention policy.
@@ -128,13 +135,16 @@ No dependencies, plain Node: `test/client-entry.mjs` (the wiring that makes the 
 
 ## Status
 
+0.6.0 is the data layer: schema v4 adds understanding lines, addressable grounds and line links; v3 migrates in place after a `VACUUM INTO` backup, keeps `sessions`, and writes 27 legacy lines for old answers. Old `grounds` text stays on the event; no legacy ground rows are created (quality gate). New tools: `inquiry_ground` and `inquiry_line`; `answerTo` is no longer required. No client change, language check, action bar or viewer yet. Tests: `migration-v4` plus the existing suites.
+
 0.5.9 makes the client half actually reach the browser: the host serves a client bundle only for a Loader row whose name is exactly the package name, and both rows were subpaths (`dsh-inquiry/host`, `dsh-inquiry/preset`), so `client.js` was never served and the fold never ran. The bundle patch now mounts `dsh-inquiry`, resolved to the host half; `./preset` stays a separate export. `test/client-entry.mjs` (8 checks) pins the wiring. 0.5.8 is a public-docs release: the blueprint is self-contained and follows the author's account of how understanding arises to explain the knowledge/idea split as two different objects, not two levels; shipped docs no longer contain machine paths, session ids or internal decision numbers; the privacy wording is corrected; CONTRIBUTING and SECURITY are added. No runtime changes. 0.5.7 makes the client fold actually run: 0.5.6 looked for a `data-slot` container that the host does not render, so the fold never fired. The real flow is `div[data-chat-flow]`; task replies now carry `问学反思：` / `问学整理：` prefixes so a meow-memory no-op is not folded; `已补记` / `整理：` from older turns still fold. Language portraits are no longer filtered by topic. 0.5.6 fixed the fold's node type, stopped consolidation from re-arming forever, removed the length rule that skipped seven-character real questions, enforced `answerTo`/`supersedes` integrity, made `inquiry_open` include the `open` text, scoped portraits by topic, and raised the Node floor to 22.13. 0.5.5 restored the project name to 问学. 0.5.4 changed the Agent preset's display name to 求索模式 and rewrote the introduction and the docs; only the preset's display name changed, and the project, package, preset id, tool prefix and storage stay 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. The repository stays private; publishing waits until the folded memory features have been used a few more times.
 
 The project has been named three times: `dsh-teach` → `dsh-learning-memory` → `dsh-inquiry` / 问学. On 2026-12-05 the Agent preset's display name changed to 求索模式; the project name stays 问学. Package, preset id, tool prefix and storage keep `dsh-inquiry` / `inquiry` / `inquiry_*`, and the English name stays Inquiry: learning starts from the learner's question. No compatibility shim, so a session created under an earlier preset id cannot be resumed after upgrading.
 
 - [docs/INTENT.md](docs/INTENT.md): the blueprint, what it is for, what it claims, where there is no single criterion (canonical, Chinese)
-- [docs/DESIGN.md](docs/DESIGN.md): the implementation choices behind the four tables
+- [docs/DESIGN.md](docs/DESIGN.md): the implementation choices behind the content tables and understanding lines
 - [docs/DETAIL.md](docs/DETAIL.md): data model, tools, scheduling, limits
+- [docs/PLAN-0.6.0.md](docs/PLAN-0.6.0.md): the 0.6.0 data-layer construction plan and migration record
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is next
 - [docs/DEMO.md](docs/DEMO.md): a desensitized two-session transcript — what the injection carried into the second session and how the answer's opening moved
 - [CHANGELOG.md](CHANGELOG.md)

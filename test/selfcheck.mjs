@@ -1,9 +1,9 @@
 /**
- * 脱离 DSH 的记忆层自检（v3）。
+ * 脱离 DSH 的记忆层自检（v4）。
  * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\selfcheck.mjs
  *
- * 覆盖：迁移、四表增删改查、画像视图、形式案例、未答疑问、trace、首轮注入、
- * 同消息去重、话题切换、stats。
+ * 覆盖：迁移、内容表增删改查、画像视图、形式案例、理解线/根据/链接、
+ * 未答分组、trace、首轮注入、同消息去重、话题切换、stats。
  */
 
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -55,10 +55,10 @@ function tableNames(home) {
   const mem = openMemory({ homeDir: home })
   const tables = mem.stats().rows.map((r) => r.table)
   const all = tableNames(home)
-  check('migration: five tables present', tables.length === 5 && tables.every((t) => all.has(t)), tables.join(','))
+  check('migration: eleven tables present', tables.length === 11 && tables.every((t) => all.has(t)), tables.join(','))
   check('migration: old entries kept as entries_v1', all.has('entries_v1'))
   check('migration: old sessions kept as sessions_v1', all.has('sessions_v1'))
-  check('migration: version is 3', mem.stats().version === 3)
+  check('migration: version is 4', mem.stats().version === 4)
   mem.close()
 }
 {
@@ -162,13 +162,6 @@ try {
   })
   check('event answer', answer.answer_to === question.id && answer.links.includes(question.id))
   check('answered question leaves the open list', !mem.openQuestions().ids.includes(question.id))
-  let answerWithoutTo = false
-  try {
-    mem.recordEvent({ kind: 'answer', object: 'x', result: 'y' })
-  } catch {
-    answerWithoutTo = true
-  }
-  check('answer event requires answerTo', answerWithoutTo)
   let answerWithMissingTo = false
   try {
     mem.recordEvent({ kind: 'answer', object: 'x', result: 'y', answerTo: 'evt-nope' })
@@ -308,12 +301,164 @@ try {
 
   const stats = mem.stats()
   const counts = Object.fromEntries(stats.rows.map((r) => [r.table, r.count]))
-  check('stats events', counts.events === 3, JSON.stringify(counts))
+  check('stats events', counts.events === 4, JSON.stringify(counts))
   check('stats portrait', counts.portrait === 7, JSON.stringify(counts))
   check('stats methods', counts.methods === 3, JSON.stringify(counts))
   check('stats materials', counts.materials === 1, JSON.stringify(counts))
   check('stats sessions', counts.sessions === 2, JSON.stringify(counts))
+  check('stats grounds empty', counts.grounds === 0, JSON.stringify(counts))
+  check('stats lines empty', counts.understandings === 0, JSON.stringify(counts))
   console.log('stats:', JSON.stringify(stats.rows))
+
+  // v4 的内容：自由对象类型、utterance/span、根据、线、链接、修订、分组、删除。
+  {
+    const v4Home = join(root, 'v4')
+    const v4 = openMemory({ homeDir: v4Home })
+    const q1 = v4.recordEvent({
+      kind: 'question',
+      object: '数学能力',
+      objectType: '数学能力',
+      intent: '想知道这种能力怎么练',
+      domains: ['数学分析'],
+      question: '为什么 δ 不能依赖 x？',
+      quote: '为什么 δ 不能依赖 x？',
+    })
+    check('free objectType accepted', q1.object_type === '数学能力')
+    check('intent recorded', q1.intent === '想知道这种能力怎么练')
+    check('question auto-creates utterance', q1.source_event.startsWith('evt-'))
+    const utterance = v4.read('event', q1.source_event)
+    check('utterance carries the full quote', utterance?.kind === 'utterance' && utterance.quote === '为什么 δ 不能依赖 x？')
+    check('question quote equals source quote', q1.quote === '为什么 δ 不能依赖 x？')
+
+    const q2 = v4.recordEvent({
+      kind: 'question',
+      object: 'span',
+      question: '为什么？',
+      quote: 'A🙂BCDE',
+      quoteStart: 1,
+      quoteEnd: 3,
+    })
+    check('span uses code points', q2.quote === '🙂B', JSON.stringify(q2.quote))
+    check('span offsets stored', q2.quote_start === 1 && q2.quote_end === 3)
+
+    const a1 = v4.recordEvent({
+      kind: 'answer',
+      object: '数学能力',
+      result: '答案',
+      answerTo: q1.id,
+      messageId: 'msg-1',
+    })
+    check('answer accepts messageId', a1.message_id === 'msg-1')
+    const a2 = v4.recordEvent({ kind: 'answer', object: '无目标', result: '独立回答' })
+    check('answer without answerTo is allowed', a2.answer_to === '')
+
+    const g1 = v4.recordGround({ content: '根据一', kind: 'premise', source: '笔记:1' })
+    const g2 = v4.recordGround({ content: '根据二', source: '笔记:2' })
+    check('ground ids', g1.id.startsWith('gnd-') && g2.id.startsWith('gnd-'))
+
+    const line1 = v4.recordLine({
+      questionId: q1.id,
+      answerEventId: a1.id,
+      connection: '连接一',
+      result: '结果一',
+      grounds: [{ id: g1.id, role: 'premise' }, { id: g2.id }],
+      note: '第一条线',
+    })
+    check('line recorded', line1.id.startsWith('und-') && line1.status === 'proposed')
+    check('line grounds attached', v4.lineGrounds(line1.id).length === 2)
+    check('describe line', v4.describe('line', v4.read('line', line1.id)).includes('根据一'))
+    check('describe ground names its lines', v4.describe('ground', v4.read('ground', g1.id)).includes(line1.id))
+
+    const line2 = v4.recordLine({
+      questionId: q2.id,
+      answerEventId: a2.id,
+      connection: '连接二',
+      result: '结果二',
+    })
+    const linked = v4.linkLines({ fromLine: line1.id, toLine: line2.id, kind: 'depends_on' })
+    check('link recorded', linked.id.startsWith('lnk-') && linked.kind === 'depends_on')
+    let duplicateLink = false
+    try {
+      v4.linkLines({ fromLine: line1.id, toLine: line2.id, kind: 'depends_on' })
+    } catch {
+      duplicateLink = true
+    }
+    check('duplicate link rejected', duplicateLink)
+    v4.linkLines({ fromLine: line1.id, toLine: line2.id, kind: 'contrasts_with' })
+    let reverseContrast = false
+    try {
+      v4.linkLines({ fromLine: line2.id, toLine: line1.id, kind: 'contrasts_with' })
+    } catch {
+      reverseContrast = true
+    }
+    check('reverse contrasts_with rejected', reverseContrast)
+
+    check('trace by ground finds the line', v4.trace({ link: g1.id }).ids.includes(line1.id))
+    check('trace by question finds the line', v4.trace({ link: q1.id }).ids.includes(line1.id))
+    check('trace by answer finds the line', v4.trace({ link: a1.id }).ids.includes(line1.id))
+
+    const revised = v4.reviseLine({ lineId: line1.id, connection: '新连接', result: '新结果' })
+    check('revise creates a new line', revised.supersedes === line1.id)
+    check('old line is superseded', v4.read('line', line1.id)?.status === 'superseded')
+    check('revise copies grounds', v4.lineGrounds(revised.id).length === 2)
+    check('revise copies links', v4.lineLinks(revised.id).some((link) => link.to_line === line2.id && link.kind === 'depends_on'))
+    check('old links remain as history', v4.lineLinks(line1.id).some((link) => link.to_line === line2.id))
+
+    const open = v4.openQuestions({ k: 20 })
+    check('open shows new lines', open.text.includes('【新线 · 未确认】2'), open.text)
+    check('open shows no unanswered', open.text.includes('【未答】0'), open.text)
+    check('open shows no legacy answers', open.text.includes('【旧回答 · 未确认】0'), open.text)
+
+    let refuseRevisionLine = false
+    try {
+      v4.forget('line', revised.id)
+    } catch {
+      refuseRevisionLine = true
+    }
+    check('forget refuses a revision line', refuseRevisionLine)
+    let refuseOldLine = false
+    try {
+      v4.forget('line', line1.id)
+    } catch {
+      refuseOldLine = true
+    }
+    check('forget refuses a superseded line', refuseOldLine)
+
+    const deletedGround = v4.forget('ground', g1.id)
+    check('forget ground clears joins', deletedGround.deleted === 1 && deletedGround.referencesCleared >= 1)
+    check('forget ground is gone', v4.read('ground', g1.id) === null)
+
+    const gOld = v4.recordGround({ content: '旧根据' })
+    const gNew = v4.recordGround({ content: '新根据', supersedes: gOld.id })
+    check('ground supersede marks old', v4.read('ground', gOld.id)?.status === 'superseded')
+    let refuseGroundRevision = false
+    try {
+      v4.forget('ground', gNew.id)
+    } catch {
+      refuseGroundRevision = true
+    }
+    check('forget refuses a revision ground', refuseGroundRevision)
+    let refuseOldGround = false
+    try {
+      v4.forget('ground', gOld.id)
+    } catch {
+      refuseOldGround = true
+    }
+    check('forget refuses a superseded ground', refuseOldGround)
+
+    let refuseEventWithLine = false
+    try {
+      v4.forget('event', q1.id)
+    } catch {
+      refuseEventWithLine = true
+    }
+    check('forget refuses an event with a line', refuseEventWithLine)
+
+    const wiped = v4.forgetAll('DELETE-ALL')
+    check('forgetAll reports every table', Object.keys(wiped.tables).length === 11, JSON.stringify(wiped.tables))
+    check('forgetAll leaves v4 empty', v4.stats().rows.every((row) => row.count === 0))
+    v4.close()
+  }
 
   // 删除与未决项的独立库：避免改动上面的计数
   {
@@ -345,8 +490,8 @@ try {
   // 重新打开同一个库：数据还在，版本不重复迁移
   mem.close()
   const reopened = openMemory({ homeDir: home })
-  check('reopen keeps events', reopened.stats().rows.find((r) => r.table === 'events').count === 3)
-  check('reopen keeps version', reopened.stats().version === 3)
+  check('reopen keeps events', reopened.stats().rows.find((r) => r.table === 'events').count === 4)
+  check('reopen keeps version', reopened.stats().version === 4)
   reopened.close()
 
   // 清空：另开一个库，免得毁掉上面的断言

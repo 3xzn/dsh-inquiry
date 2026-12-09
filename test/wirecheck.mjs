@@ -101,10 +101,14 @@ try {
   check('protocol drops the old blanket prohibitions', !sections[0].text.includes('不排封闭课程') && !sections[0].text.includes('不评理解等级'))
   check('protocol points at the delete path', sections[0].text.includes('inquiry_forget'))
   check('protocol carries artifact dir', sections[0].text.includes(join(home, 'artifacts')))
-  check('two preset tools registered', tools.length === 2, tools.map((tool) => tool.name).join(','))
+  check('four preset tools registered', tools.length === 4, tools.map((tool) => tool.name).join(','))
   const recorder = tools.find((tool) => tool.name === 'inquiry_record')
+  const grounder = tools.find((tool) => tool.name === 'inquiry_ground')
+  const liner = tools.find((tool) => tool.name === 'inquiry_line')
   const forgetter = tools.find((tool) => tool.name === 'inquiry_forget')
   check('recorder registered', recorder !== undefined)
+  check('ground tool registered', grounder !== undefined)
+  check('line tool registered', liner !== undefined)
   check('forgetter registered', forgetter !== undefined)
   check('pre-step listener registered', listeners.some((entry) => entry.event === 'agent/pre-step'))
 
@@ -114,6 +118,11 @@ try {
   // schema 形态：必须是 JSON Schema 对象
   check('record schema is object', recorder.parameters.type === 'object' && recorder.parameters.required.includes('kind'))
   check('record schema lists four kinds', recorder.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material')
+  check('record schema has free objectType', recorder.parameters.properties.objectType && !('enum' in recorder.parameters.properties.objectType))
+  check('record schema has intent', recorder.parameters.properties.intent !== undefined)
+  check('record schema has sourceEvent', recorder.parameters.properties.sourceEvent !== undefined)
+  check('record schema has quote span', recorder.parameters.properties.quoteStart !== undefined && recorder.parameters.properties.quoteEnd !== undefined)
+  check('record schema has messageId', recorder.parameters.properties.messageId !== undefined)
 
   // —— 写入 ——
   const portrait = await recorder.execute({ kind: 'portrait', portraitKind: 'boundary', content: '课程、等级、进度、考试都可以是他选的形式；路线只是其中一条。' }, exec)
@@ -138,6 +147,26 @@ try {
   }, exec)
   check('record event', question.ok === true && question.id.startsWith('evt-'))
   check('record event line names kind', question.line.startsWith('question'))
+  check('record question auto-creates utterance', typeof question.sourceEvent === 'string' && question.sourceEvent.startsWith('evt-'))
+
+  const ground = await grounder.execute({ content: '把 δ 写成 δ(x) 后，同一个 ε 在不同点给出不同邻域半径', kind: 'premise' }, exec)
+  check('record ground', ground.ok === true && ground.id.startsWith('gnd-'), JSON.stringify(ground))
+  const line = await liner.execute({
+    action: 'add',
+    questionId: question.id,
+    answerEventId: question.sourceEvent,
+    connection: 'δ 依赖 x ⇒ 两个邻域半径可以差任意大',
+    result: '能举出 δ(x)=1/x 的反例',
+    grounds: [{ id: ground.id, role: 'premise' }],
+  }, exec)
+  check('record line', line.ok === true && line.id.startsWith('und-'), JSON.stringify(line))
+  check('line render names the status', liner.output.render({}, line)[0].text.includes('proposed'))
+  const revised = await liner.execute({
+    action: 'revise',
+    lineId: line.id,
+    connection: '新连接：δ 依赖 x 时，同一个 ε 的邻域半径随点变',
+  }, exec)
+  check('revise line', revised.ok === true && revised.id !== line.id, JSON.stringify(revised))
 
   let threw = false
   try {
@@ -155,7 +184,7 @@ try {
   check('record portrait without portraitKind throws', threw)
 
   // —— 删除路径 ——
-  check('forget schema lists all kinds', forgetter.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,all')
+  check('forget schema lists all kinds', forgetter.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,line,ground,all')
   const doomed = await recorder.execute({ kind: 'portrait', portraitKind: 'state', content: '这条马上要删。' }, exec)
   const forgotten = await forgetter.execute({ kind: 'portrait', id: doomed.id }, exec)
   check('forget deletes the row', forgotten.ok === true && forgotten.deleted === 1, JSON.stringify(forgotten))
@@ -359,8 +388,15 @@ try {
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))
   const readTool = hostTools.find((tool) => tool.name === 'inquiry_read')
+  check('host read schema includes line and ground', readTool.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,line,ground')
   const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })
   check('host read tool reads a preset-written record', readBack.text.includes('先给 δ 依赖 x 的反例'))
+  const oldLine = await readTool.execute({ kind: 'line', id: line.id }, { agent })
+  check('host read line shows superseded', oldLine.text.includes('superseded'), oldLine.text)
+  const newLine = await readTool.execute({ kind: 'line', id: revised.id }, { agent })
+  check('host read new line', newLine.text.includes('新连接'), newLine.text)
+  const groundRead = await readTool.execute({ kind: 'ground', id: ground.id }, { agent })
+  check('host read ground', groundRead.text.includes('同一个 ε') && groundRead.text.includes('被这些线用过'), groundRead.text)
 
   for (const dispose of dreamDisposers) dispose()
   for (const dispose of hostDisposers) dispose()

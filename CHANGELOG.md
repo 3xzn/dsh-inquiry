@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.6.0] — 2026-12-09
+
+- **Data layer.** Schema v4 adds `understandings` (question → grounds → connection → result), `grounds`, `understanding_grounds` and `line_links`. `events` gains `intent`, `source_event`, `quote_start/end`, `needs_split`, `needs_review`, `supersedes` and `message_id`; `sessions` gains `last_assistant_message_id`; `portrait` gains `status`. `contract_checks` and `message_feedback` are created but not wired yet, so 0.6.1 and 0.6.2 add no tables.
+- **Migration v3 → v4.** A `VACUUM INTO` backup is verified before any change. `sessions` is not renamed; v1's rename is limited to `userVersion < 3`. The migration writes 27 legacy lines for old answers and marks multi-question / same-as-quote questions. Old `grounds` text stays on the event: no legacy ground rows are created, so the first ground set is not filled with opaque paragraphs.
+- **Tools.** New `inquiry_ground` (one reusable ground; `supersedes` for reflection) and `inquiry_line` (`add` / `link` / `revise`). `inquiry_record` no longer requires `answerTo`, accepts free-text `objectType` + `intent`, and stores a question's quote/span through an utterance. `inquiry_open` returns four groups; `inquiry_trace` covers lines and grounds; `inquiry_read` accepts `line` and `ground`; `inquiry_forget` accepts both, refuses rows with live replacement relations, and `all` clears every table.
+- **Not in this release.** No client change, no language check / `contract_checks` writes, no action bar / `message_id` derivation, no `inquiry_view` or viewer. Those remain 0.6.1, 0.6.2 and 0.7.0.
+- Tests: `migration-v4` (31 checks) plus the existing `client-entry` (8) / `selfcheck` (125) / `wirecheck` (78) / `standard-drift` (6) suites; the migration was dry-run on a copy of the live v3 library (83 events, 7 sessions, 27 legacy lines, 0 legacy grounds).
+
 ## [0.5.9] — 2026-12-05
 
 - **The client half is actually served now.** The host turns a Loader row into a client bundle only when the row's name is exactly the package name; subpath rows such as `dsh-inquiry/host` and `dsh-inquiry/preset` are skipped, so `dsh.client` is never read and `client.js` never reaches the browser. The fold has shipped since 0.5.0 and had never run. The bundle patch now mounts the bare package name, resolved to the host half (`exports["."]` and `main` are `host.js`); `./preset` stays a separate export. New `test/client-entry.mjs` pins the wiring.

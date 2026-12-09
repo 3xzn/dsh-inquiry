@@ -1,10 +1,10 @@
-# How the four tables carry the blueprint
+# How the content tables and understanding lines carry the blueprint
 
-The full argument is in [INTENT.md](INTENT.md); the one-page summary below is enough to follow this note. This file only covers the implementation choices that follow from it: why four tables, why the injection is asymmetric, why the client half works at the DOM level. If a choice here contradicts the blueprint, this file is the one that changes.
+The full argument is in [INTENT.md](INTENT.md); the one-page summary below is enough to follow this note. This file only covers the implementation choices that follow from it: why these tables and the line unit, why the injection is asymmetric, why the client half works at the DOM level. If a choice here contradicts the blueprint, this file is the one that changes.
 
 ## 0 The design in one page
 
-Three claims generate the schema. Learning is a relation between a learner, content and a form; understanding happens when a question is answered by connecting grounds to a result. A knowledge point and an idea are not two levels of one object: they answer different questions and require different activity. An idea's questions — how it arises, where it applies, why it is necessary, whether it generalises — cannot be answered by receiving a conclusion; they require having generated it, retrieved it, been blocked by it, and asked further. A curriculum is that relation projected onto a timeline, and it fixes the form before the person speaks. The mode therefore refuses the curriculum as a default but accepts it when the learner brings it. What must survive a session is the process by which questions are answered, plus the conditions that changed how the next form was chosen. Hence four tables — events, portrait, methods, materials — and no path, level or progress column. The rest of this file explains each choice; the blueprint gives the full argument, but this file should be readable on its own for the implementation.
+Three claims generate the schema. Learning is a relation between a learner, content and a form; understanding happens when a question is answered by connecting grounds to a result. A knowledge point and an idea are not two levels of one object: they answer different questions and require different activity. An idea's questions — how it arises, where it applies, why it is necessary, whether it generalises — cannot be answered by receiving a conclusion; they require having generated it, retrieved it, been blocked by it, and asked further. A curriculum is that relation projected onto a timeline, and it fixes the form before the person speaks. The mode therefore refuses the curriculum as a default but accepts it when the learner brings it. What must survive a session is the process by which questions are answered, plus the conditions that changed how the next form was chosen. Hence the content tables (events, portrait, methods, materials) plus the line unit (understandings, grounds, understanding_grounds, line_links), and no path, level or progress column. The rest of this file explains each choice; the blueprint gives the full argument, but this file should be readable on its own for the implementation.
 
 ## 1 Learning is an activity between three things
 
@@ -18,13 +18,13 @@ Understanding happens in the relation: he meets the content through a form, a qu
 
 That is why the schema refuses to make that projection the default: no path, level, progress or mastery column exists. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
 
-## 2 `events` — the unit is a question answered, not a lesson delivered
+## 2 `events` and `understandings` — the unit is a question, the line is the understanding
 
-An event records object, form, question, grounds, connection, result, what stayed open, his reaction, and his exact words.
+An event records an utterance, a question, an answer, an observation, a totalization or a source. A line records the connection: question → grounds → connection → result. A question is one self-contained row; an answer is the source it came from, not the understanding itself. Several questions in one utterance get several questions and several lines.
 
 Two rules keep it honest:
 
-- **An answer is a new row that points at the question** (`answerTo`). The question row is never edited. What was open stays visible as history; no status column pretends the movement did not happen.
+- **An answer is a source row.** It may point at a question (`answerTo`, legacy) or stand alone; the line is what records understanding, and the old line is never edited. `supersedes` replaces a line; `subsumes` keeps the old one as a moment of a higher result. What was open stays visible as history; no status column pretends the movement did not happen.
 - **A diary line is not an event.** "Taught X today" is rejected: it contains neither what he asked nor what changed.
 
 ## 3 `portrait` — a judgment about the relation, not a profile of the person

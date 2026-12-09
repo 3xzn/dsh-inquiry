@@ -21,7 +21,7 @@ Keep a pull request focused on one change. If it changes a claim in the blueprin
 - Copying a course plugin's state into this library. Two sources of truth are worse than one.
 - Bundling a knowledge base. `materials` points at where a text lives; it does not copy it.
 - A compatibility shim across preset ids. A session created under an older preset id is not resumed after upgrading.
-- A viewer or Markdown export. This was declined on 2026-12-05; do not reopen it without a new decision.
+- A viewer or Markdown export. Deferred to 0.7.0 as a replaceable viewer; a second presentation surface still needs a new decision before it is built.
 
 ## Development
 

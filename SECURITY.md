@@ -8,7 +8,7 @@
 
 ## Data and privacy
 
-- The library is `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL mode, `user_version = 3`). It records learning events, a learner portrait, method cases, materials and session bookkeeping, including the learner's exact words and the agent's replies.
+- The library is `$DSH_HOME/storages/dsh-inquiry/learn.db` (SQLite, WAL mode, `user_version = 4`). It records learning events, understanding lines, addressable grounds, a learner portrait, method cases, materials and session bookkeeping, including the learner's exact words and the agent's replies.
 - It is **not encrypted**. Anyone with file-system access to the library directory, its backups, or the machine account can read it. OS file permissions are the boundary; do not treat the library as a secret store.
 - The plugin makes no network calls. The conversation still goes to the model provider configured in DSH, under that provider's retention policy. DSH credentials are managed by DSH, not by this plugin.
 - Deleting the directory erases the learning memory irreversibly; the plugin recreates an empty one on next use. `inquiry_forget` deletes one record and reports the id and any references it cleared. A correction is refused, because deleting it would revive the statement it superseded.

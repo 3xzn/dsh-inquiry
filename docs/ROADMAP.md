@@ -24,16 +24,34 @@ The project name is 问学. The Agent preset's display name is 求索模式; the
 
 The 0.5.4 openness pass stands: courses, levels, progress tracking and exams are forms the learner can choose, and the mode is meant to sit beside plugins that provide them. The 0.5.0 substance is still the base: the blueprint, the client half, the delete path and the drift guard.
 
-## 0.6.0 — candidates
+## 0.6.0 — current (2026-12-09)
 
-Not promised, in rough order of value:
+The data layer. One schema migration, no client change, no language check, no action bar, no viewer.
 
-1. **Trial data first.** The repository stays private until the folding and the memory features have been used a handful of times. The 2026-12-05 run produced 14 events, 5 method cases, 7 reflections and a second-session continuation; the fold item still needs a restart retest. G2 still needs one portrait correction that actually changed a later form.
-2. **One shared run with a course or exam plugin.** The docs now say the two can sit together; no one has yet run a session with both open. Before 0.6, do one real run and record what each side wrote.
-3. **A concrete wording for "no single criterion".** The reflection prompt states the principle (judge by object and intent), but there is no checkable form for it yet. Candidate: make the reflection turn answer three questions before writing — what was the object, what did he want from it, what would count as answered for *that* object — and store the answers on the event.
-4. **Object types beyond knowledge/idea (decided: C).** `object_type` becomes free text plus an `intent` field; do not add a four-value taxonomy. Decided 2026-12-05; this is the first schema change for 0.6.
-5. **Reflection cost (decided: B, N=2 or 3) plus a manual command.** Reflect every N turns instead of every turn, and add a user-invoked command (like meow-memory's `/dream`) so a reflection or consolidation can be requested without waiting. Decided 2026-12-05; implement after the trial's token data.
-6. **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation between events in different domains is the smallest step, but it needs a design that does not reintroduce a taxonomy.
+- `understandings` (question → grounds → connection → result), `grounds`, `understanding_grounds`, `line_links`.
+- `events` gains `intent`, `source_event`, `quote_start/end`, `needs_split`, `needs_review`, `supersedes`, `message_id`; `sessions` gains `last_assistant_message_id`; `portrait` gains `status`.
+- `grounds` and `message_feedback` are created but not wired: 0.6.1 uses the first, 0.6.2 the second. 0.6.1 / 0.6.2 do not add tables.
+- v3 → v4 migrates in place: backup first, leave `sessions` alone, add columns, write 27 legacy lines for old answers. Old `grounds` text stays on the event; no legacy ground rows (quality gate).
+- New tools: `inquiry_ground`, `inquiry_line`; `inquiry_record` no longer requires `answerTo`; `inquiry_open` groups unanswered / legacy / new lines / old open text.
+- Tests: `migration-v4` plus the existing selfcheck / wirecheck / client-entry / standard-drift.
+
+## 0.6.1 — next
+
+The contract layer. A soft language check (fact only, no pass/fail gate), `contract_checks`, and the reflection schedule from `PD-0152=B` (every N turns plus a user-invoked reflection command). Preset and prompts only; no schema change.
+
+## 0.6.2 — after that
+
+The action bar. `message_id`, a static HTTP route (the static client bundle has no `host.call`), the `conversation.chat.assistant-actions` slot, and two independent pairs: understanding (line-level) and approval (message-level), neutral by default. No schema change.
+
+## 0.7.0 — use layer
+
+`PA-0066` is re-reviewed here, not before. Start from the real question domain, then a view-model, then a replaceable viewer; `PD-0153`–`PD-0159` are the inputs. The viewer remains optional and replaceable.
+
+## Still open
+
+- **Trial data first.** The repository stays private until the folding and the memory features have been used a handful of times; the 0.6.0 migration is a step, not a public release.
+- **One shared run with a course or exam plugin.** The docs say the two can sit together; no one has yet run a session with both open. Do one real run and record what each side wrote.
+- **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation is the smallest step, but it needs a design that does not reintroduce a taxonomy.
 
 ## Not planned
 
@@ -41,4 +59,4 @@ Not promised, in rough order of value:
 - Scores, levels or progress bars **in this library's schema**. They can come from another plugin or be recorded as an event result; they are not the unit here.
 - Bundling a knowledge base. `materials` points at where a text lives; it does not copy it.
 - A compatibility shim across preset ids.
-- A viewer or Markdown export. Declined on 2026-12-05: the library stays inspectable through the read-only tools and SQL, and the project does not take on a second presentation surface now. Reopen only with a new decision.
+- A viewer or Markdown export. Deferred to 0.7.0 as a replaceable viewer; a second presentation surface still needs a new decision before it is built.
