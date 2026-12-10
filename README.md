@@ -40,7 +40,7 @@ The full blueprint, with its argument and the author's quoted words, is [docs/IN
 
 ## What it remembers
 
-One local SQLite library, four tables. They are the minimum structure that makes the thesis hold, not the point of the project.
+One local SQLite library, a small set of tables. They are the minimum structure that makes the thesis hold, not the point of the project.
 
 | Table | What it holds |
 |---|---|

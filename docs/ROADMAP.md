@@ -65,4 +65,4 @@ The action bar. `message_id`, a static HTTP route (the static client bundle has 
 - Scores, levels or progress bars **in this library's schema**. They can come from another plugin or be recorded as an event result; they are not the unit here.
 - Bundling a knowledge base. `materials` points at where a text lives; it does not copy it.
 - A compatibility shim across preset ids.
-- A viewer or Markdown export. Deferred to 0.7.0 as a replaceable viewer; a second presentation surface still needs a new decision before it is built.
+- A viewer or Markdown export **owned by the core**. The 0.7.0 viewer is a replaceable surface; the core does not require or own a presentation.
