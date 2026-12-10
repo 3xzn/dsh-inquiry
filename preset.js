@@ -655,6 +655,7 @@ export async function apply(ctx, config = {}) {
       state = {
         agent: null,
         turnSeen: false,
+        turnOrigin: '',
         turnSubstantive: false,
         turnsSinceReflect: 0,
         lastUserText: '',
@@ -742,15 +743,30 @@ export async function apply(ctx, config = {}) {
       if (!agent || isSubagent(agent) || payload?.signal?.aborted) return decision
       const messages = Array.isArray(decision.messages) ? decision.messages : []
       const userMessages = messages.filter((message) => message?.source?.kind === 'user')
-      if (userMessages.length === 0) return decision
-      const last = userMessages[userMessages.length - 1]
-      const text = textOf(last)
-      if (text.trim() === '') return decision
 
       const sid = sessionOf(agent)
       if (sid === '') return decision
       const state = stateOf(sid)
       state.agent = agent
+
+      // 这一轮是谁起的：只有真实用户轮才写语言检查。插件任务轮（本插件的反思/整理、
+      // meow-memory 的反思等）的助手回复是他看得见的会话消息，但不是他对问学的回复。
+      // turnOrigin 在 idle 时清空；真实用户轮出现时覆盖插件轮的判断。
+      const pluginMessages = messages.filter((message) => typeof message?.source?.kind === 'string' && message.source.kind.startsWith('plugin:'))
+      if (userMessages.length > 0) {
+        state.turnOrigin = 'user'
+      } else if (state.turnOrigin === '' && pluginMessages.length > 0) {
+        state.turnOrigin = 'plugin'
+        if (pluginMessages.some((message) => isTaskText(textOf(message)))) {
+          state.reflecting = true
+          state.reflectSince = Date.now()
+        }
+      }
+      if (userMessages.length === 0) return decision
+
+      const last = userMessages[userMessages.length - 1]
+      const text = textOf(last)
+      if (text.trim() === '') return decision
 
       // 插件自己排的任务轮：不注入，也不当作他的新输入。
       if (isTaskText(text)) {
@@ -811,7 +827,8 @@ export async function apply(ctx, config = {}) {
 
   // 语言检查：pre-step 拿不到上一轮回复（decision.messages 只有本步 claim 的 user 消息），
   // 所以改在 session/event 的 assistant/message 上检查。只检查有文本、没有 tool-call 的最终回复；
-  // 任务轮（反思/整理）由 reflecting 标记排除。检查结果只写事实，下一轮 pre-step 只注入一次失败行。
+  // 只认真实用户轮（turnOrigin==='user'），插件任务轮（本插件反思/整理、meow-memory 反思等）
+  // 不检查，避免把任务摘要当成他的回复。检查结果只写事实，下一轮 pre-step 只注入一次失败行。
   ctx.on('session/event', (session, event) => {
     try {
       if (event?.type !== 'assistant/message') return
@@ -824,7 +841,7 @@ export async function apply(ctx, config = {}) {
       // 这样即使监听器落在全局作用域，也不会把别的模式的回复写进学习库。
       if (!states.has(sid) && presetId !== 'inquiry') return
       const state = stateOf(sid)
-      if (state.reflecting) return
+      if (state.turnOrigin !== 'user' || state.reflecting) return
       const message = event?.data?.message
       const text = assistantText(message)
       if (text.trim() === '') return
@@ -860,6 +877,7 @@ export async function apply(ctx, config = {}) {
       if (sid === '') return
       const state = stateOf(sid)
       state.agent = agent
+      state.turnOrigin = ''
       if (state.reflecting) {
         state.reflecting = false
         state.reflectSince = 0

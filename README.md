@@ -19,7 +19,7 @@
   <img alt="Version 0.6.1" src="https://img.shields.io/badge/version-0.6.1-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="Tests: 313" src="https://img.shields.io/badge/tests-313-2f855a">
+  <img alt="Tests: 316" src="https://img.shields.io/badge/tests-316-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -140,7 +140,7 @@ A command enqueues only while the session is idle. If a task is already running 
 npm test
 ```
 
-No dependencies, plain Node: `test/client-entry.mjs` (the wiring that makes the host serve the client bundle at all: bare package-name row, `./client` export, host half at the package root), `test/contract.mjs` (the three language-check rules as pure functions), `test/selfcheck.mjs` (memory layer, including contract reading and `contract_checks`), `test/wirecheck.mjs` (preset half against a stubbed host, including the language check, reflection interval, manual commands and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant's fixed reply, and a meow no-op negative case. 313 checks in total.
+No dependencies, plain Node: `test/client-entry.mjs` (the wiring that makes the host serve the client bundle at all: bare package-name row, `./client` export, host half at the package root), `test/contract.mjs` (the three language-check rules as pure functions), `test/selfcheck.mjs` (memory layer, including contract reading and `contract_checks`), `test/wirecheck.mjs` (preset half against a stubbed host, including the language check, the plugin-task skip, reflection interval, manual commands and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant's fixed reply, and a meow no-op negative case. 316 checks in total.
 
 ## Status
 

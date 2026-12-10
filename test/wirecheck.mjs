@@ -270,6 +270,29 @@ try {
   }, () => enter([first, assistantReply, toolReply, afterTool]))
   check('tool-call message is not checked', outTool.messages.length === 4, `got ${outTool.messages.length}`)
 
+  // —— 插件任务轮不是他的回复：不检查、不注入 ——
+  const foreign = makeAgent({ id: 'sess-foreign' })
+  const foreignTask = {
+    role: 'user',
+    id: 'task-meow-1',
+    content: [{ type: 'text', text: '[meow-memory-reflect] 记忆反思任务' }],
+    source: { kind: 'plugin:meow-memory' },
+  }
+  const outForeign = await handler({ agent: foreign, messages: [foreignTask], signal: { aborted: false } }, () => enter([foreignTask]))
+  check('plugin task turn receives no injection', outForeign.messages.length === 1)
+  const foreignSession = { id: 'sess-foreign', header: { id: 'sess-foreign', agentPreset: 'inquiry' } }
+  const foreignReply = { id: 'msg-f1', role: 'assistant', content: [{ type: 'text', text: '## 记忆反思完成\n\n写入了 3 条。' }] }
+  eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: foreignReply } })
+  const realAfter = userMessage('回到数学分析：一致连续')
+  const outReal = await handler({ agent: foreign, messages: [realAfter], signal: { aborted: false } }, () => enter([realAfter]))
+  check('plugin task reply is not checked', !outReal.messages.some((message) => message?.source?.summary?.includes('语言检查')), JSON.stringify(outReal.messages.map((message) => message?.source?.summary)))
+
+  const foreignRealReply = { id: 'msg-f2', role: 'assistant', content: [{ type: 'text', text: '# 中文标题\n\n正文。' }] }
+  eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 3, message: foreignRealReply } })
+  const afterForeignReal = userMessage('再问一句')
+  const outAfterForeignReal = await handler({ agent: foreign, messages: [afterForeignReal], signal: { aborted: false } }, () => enter([afterForeignReal]))
+  check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('语言检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
+
   const shift = userMessage('换一个：操作系统里的虚拟内存')
   const shiftMethod = await recorder.execute({
     kind: 'method',

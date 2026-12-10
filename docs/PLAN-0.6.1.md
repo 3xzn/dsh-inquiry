@@ -50,7 +50,7 @@
 ### 4.2 检查对象
 
 - 只检查助手自己的输出（`assistant/message`），不检查用户输入。
-- 只检查**有文本、且没有 tool-call 块**的助手消息。工具调用中间的文本不检查；任务轮（反思/整理）不检查。
+- 只检查**有文本、且没有 tool-call 块**的助手消息。工具调用中间的文本不检查；只认用户起的轮，插件任务轮（本插件反思/整理、meow-memory 反思）不检查。
 - 只检查当前会话；`session.header.origin === 'subagent'` 跳过；`agentPreset` 明确不是 `inquiry` 的跳过。
 - 检查结果写 `contract_checks`：`session_id`、`message_id`、`turn`、`contract_kind='language'`、`rule`、`pass`、`detail`。
 
@@ -125,6 +125,6 @@
 ## 9 施工结果（2026-12-10）
 
 - 已落地：`contract.js`（三条纯检查规则）；`memory.js` 的 `languageContract` / `recordContractChecks` / `latestContractFailures`；`preset.js` 的动态契约 section、`session/event` 检查、每 N 轮反思、两个手动命令；`package.json` 版本 0.6.1。
-- 脱机测试：`client-entry` 8 + `contract` 26 + `selfcheck` 137 + `wirecheck` 105 + `migration-v4` 31 + `standard-drift` 6 = **313**，全过。
-- 真机重启后还要核：命令菜单里有 `/inquiry-reflect` 与 `/inquiry-dream`；语言契约 section 在每步装配时存在；一次真实回复的偏差能写进 `contract_checks` 并在下一轮出现一行检查。重启前运行中的进程仍用 0.6.0 代码。
+- 脱机测试：`client-entry` 8 + `contract` 26 + `selfcheck` 137 + `wirecheck` 108 + `migration-v4` 31 + `standard-drift` 6 = **316**，全过。真机复测发现 meow-memory 反思轮的「## 记忆反思完成」被误判为中文标题；已加 `turnOrigin`（真实用户轮 / 插件任务轮），检查只覆盖前者，并补 3 项回归。
+- 真机重启后已核：日志有 `/inquiry-reflect` 与 `/inquiry-dream` 注册成功；`contract_checks` 写入 6 行（turn 1/2/3/6），`sessions.last_assistant_message_id` 有值；失败行确实在下一轮 `pre-step` 注入。发现并修正一处：meow-memory 反思轮的「## 记忆反思完成」被误判为中文标题并注入检查行；现在按 `turnOrigin` 只查用户起的轮，修正后待再重启复测。
 

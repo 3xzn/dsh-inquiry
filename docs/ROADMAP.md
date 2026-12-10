@@ -40,10 +40,10 @@ The data layer. One schema migration, no client change, no language check, no ac
 The contract layer. No new table, no schema change.
 
 - The active `language` portraits assemble into a dynamic `【语言契约】` prompt section; it disappears on the next step after the portrait is archived or deleted.
-- The check runs on `session/event` `assistant/message` rather than `agent/pre-step`: pre-step only receives the user messages claimed by that step, so it cannot see the previous reply. Text-only final replies are checked; tool-call steps and task turns are skipped.
+- The check runs on `session/event` `assistant/message` rather than `agent/pre-step`: pre-step only receives the user messages claimed by that step, so it cannot see the previous reply. Text-only final replies on user-started turns are checked; tool-call steps and plugin task turns are skipped.
 - Three soft rules (`heading_latin`, `terms_ascii`, `english_repeat`) write facts to `contract_checks`; the next turn injects at most one `[语言检查]` line, once per assistant message. No gate, no `3/5`, no compliance rate; the body CJK ratio is deliberately not checked.
 - Automatic reflection defaults to every 2 substantive turns; `reflectEveryTurns` changes it. `/inquiry-reflect` and `/inquiry-dream` let the user enqueue a task turn immediately.
-- Tests: `contract` plus the existing suites; 313 checks in total.
+- Tests: `contract` plus the existing suites; 316 checks in total.
 
 ## 0.6.2 — next
 
