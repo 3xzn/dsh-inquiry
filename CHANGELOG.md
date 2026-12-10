@@ -2,6 +2,18 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.7.0] — 2026-12-10
+
+The first slice of the use layer: a view model and one read-only view. No schema change, no client change.
+
+- **`view.js` separates shape from rendering.** `memory.viewRows()` reads sessions, lines (with the question text), line grounds and line links once; `buildView(rows, options)` filters, groups and truncates; `renderView(view)` is the reference Markdown rendering. Another viewer replaces `renderView` and keeps the model.
+- **Four axes (`PD-0157=C`).** `time` groups by day, newest first; `qa` groups by reply (several questions on one message stay together); `followup` groups by object in time order; `topic` groups by the first domain.
+- **Four depths (`PD-0154=A`).** `map` is the domain/session map with counts; `index` adds question + one-line result; `argument` adds grounds, connection and open items; `genesis` adds quote, intent, object type, domains, line relations and ids (line / answer / message).
+- **Counts and scope.** Sessions, lines, grounds, unconfirmed / confirmed / rejected lines, open items. `domain` and `sessionId` only filter; they are not a hierarchy. Superseded lines are left out of the view and stay readable through `inquiry_read`.
+- **New host tool `inquiry_view`.** Read-only and global like the other five; `axis`, `depth`, `domain`, `sessionId`, `k`.
+- **Not in this slice.** The interactive reference viewer (`PD-0153=C`), question sets (`PD-0155=D`), and note export to `artifacts/` (`PD-0159=A`). They need new UI and a schema v5, and are the 0.7.1 scope.
+- Tests: `views` (26) + `wirecheck` (122, now six host tools); total 400.
+
 ## [0.6.4] — 2026-12-10
 
 Defects found on the second real session, fixed.

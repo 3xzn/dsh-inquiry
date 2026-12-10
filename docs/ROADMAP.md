@@ -76,9 +76,18 @@ Fixes for the second real session. No new table, no schema change.
 - 理解了 is renamed 理解与否.
 - Tests: `client-entry` gains the three-way gate and label; `actions` gains handler-route writes; 373 checks in total.
 
-## 0.7.0 — next
+## 0.7.0 — shipped (2026-12-10, first slice)
 
-`PA-0066` is re-reviewed here, not before. Start from the real question domain, then a view-model, then a replaceable viewer; `PD-0153`–`PD-0159` are the inputs. The viewer remains optional and replaceable.
+The use layer's view model and one read-only view. No schema change, no client change.
+
+- `memory.viewRows()` gathers the lines, their question text, their grounds and their links once; `view.js` builds a model from four axes (`PD-0157=C`) and four depths (`PD-0154=A`), and renders it as Markdown.
+- `inquiry_view` is the sixth global read-only tool. `domain` and `sessionId` filter only; superseded lines stay out of the view.
+- Deferred to 0.7.1: the interactive reference viewer (`PD-0153=C`), question sets (`PD-0155=D`, needs schema v5), and artifacts note export (`PD-0159=A`).
+- Tests: `views` (26) plus the existing suites; 400 checks in total.
+
+## 0.7.1 — next
+
+The use layer's interface: a replaceable reference viewer over the 0.7.0 model, question sets as saved selections (not a hierarchy), and note export to `artifacts/` as derived Markdown. `PA-0066` is re-reviewed here, against the real question domain the model has now been run over.
 
 ## Still open
 

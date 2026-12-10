@@ -28,6 +28,7 @@
 - `inquiry_portrait`：画像视图（边界、目标、最近状态、语言、自我描述、最近观察），可按主题过滤。
 - `inquiry_methods`：形式案例，按内容关键词或领域。
 - `inquiry_open`：分成四组：未答、旧回答未确认、新线未确认、旧未决文本；旧回答不进入「未答」。
+- `inquiry_view`：使用层的视图模型。`axis` 取 time / qa / followup / topic（时间踪迹、问答对、追问链、主题），`depth` 取 map / index / argument / genesis（地图、索引、论证、发生），可再按领域或会话过滤，`k` 截断。输出的 Markdown 只是参考渲染：换查看器只换 `renderView`，`buildView` 的形状不变（`PD-0153=C`、`PD-0154=A`、`PD-0157=C`）。
 - `inquiry_trace`：按对象、领域、链接或关键词取事件与理解线；`link` 也认 `ground_id` / `question_id` / `answer_event_id` / `from_line` / `to_line`。
 - `inquiry_read`：按 id 读一条完整记录，`kind` 包含 event / portrait / method / material / line / ground。
 
@@ -74,6 +75,16 @@
 - **权限**：resource 路由只接受 `peer.principal.kind === 'owner'`（`readResource` 带 peer；桌面 HTTP 不带 peer，由同源检查兜住）；会话不在学习库里时返回 404。路由等 `webServer` 服务出现后再注册：桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get('webServer')` 拿不到，路由就永远不会注册。
 - **刷新**：折叠逻辑在任务轮出现时派发 `dsh-inquiry:refresh`，动作栏重新取一次，这样反思补写的线能出现在上一轮回答的动作栏里。
 - **不加表**：只用 0.6.0 已建的 `message_feedback` 与 `understandings` 的 `status` 列；schema 仍 v4。
+
+## 使用层视图（0.7.0）
+
+视图模型是纯函数：`memory.viewRows()` 一次取齐会话、线（带疑问原文）、线的根据与线间关系；`view.js` 的 `buildView(rows, { axis, depth, domain, sessionId, k })` 只做过滤、分轴、分档与截断，`renderView(view)` 是参考渲染。
+
+- **四轴**（`PD-0157=C`）：`time` 按天分组、组内按时间倒序；`qa` 按回复分组（同一 message 的多条疑问在一起）；`followup` 按对象分组、组内按时间正序（追问链）；`topic` 按第一个领域分组。
+- **四档**（`PD-0154=A`）：`map` 只给领域与会话计数；`index` 每条线给疑问＋一句结果；`argument` 再加根据、连接与未决；`genesis` 再加原话、意向、对象类型、领域、线间关系与 id（line / answer / message）。
+- **计数**：会话、线、根据、待确认、已理解、不理解、未决项。被取代（`superseded`）的线不进入视图，历史仍可用 `inquiry_read` 读。
+- **不预设域**：`domain` 只是过滤标签，不是层级；「把这次要看的选成一组」留到问题集（0.7.1，`PD-0155=D`）。
+- **不做界面**：0.7.0 只出模型与参考渲染；交互式查看器（`PD-0153=C` 的参考体验）与笔记化导出（`PD-0159=A`）在 0.7.1。
 
 ## 学习协议（常驻系统提示）
 

@@ -44,6 +44,7 @@ cpSync(join(packageRoot, 'preset.js'), join(root, 'preset.js'))
 cpSync(join(packageRoot, 'memory.js'), join(root, 'memory.js'))
 cpSync(join(packageRoot, 'contract.js'), join(root, 'contract.js'))
 cpSync(join(packageRoot, 'actions.js'), join(root, 'actions.js'))
+cpSync(join(packageRoot, 'view.js'), join(root, 'view.js'))
 cpSync(join(packageRoot, 'host.js'), join(root, 'host.js'))
 
 const home = join(root, 'data')
@@ -668,7 +669,7 @@ try {
   }
   await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
   check('host waits for webServer instead of probing once', hostInject !== null && hostInject.deps.join(',') === 'webServer')
-  check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
+  check('host registers six read-only tools', hostTools.length === 6 && hostTools.every((tool) => tool.name.startsWith('inquiry_')), hostTools.map((tool) => tool.name).join(','))
   hostInject.callback({ webServer: webServerStub, effect: hostCtx.effect, logger })
   const readRoute = hostRoutes.find((route) => route.path === '/api/dsh-inquiry')
   const writeRoutes = hostRoutes.filter((route) => route.kind === 'exact')
@@ -683,6 +684,9 @@ try {
   const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))
+  const viewTool = hostTools.find((tool) => tool.name === 'inquiry_view')
+  const mapText = (await viewTool.execute({ depth: 'map' }, { agent })).text
+  check('host view tool renders the domain map', mapText.includes('问学 ·') && mapText.includes('## 领域'), mapText.slice(0, 120))
   const readTool = hostTools.find((tool) => tool.name === 'inquiry_read')
   check('host read schema includes line and ground', readTool.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,line,ground')
   const readBack = await readTool.execute({ kind: 'method', id: method.id }, { agent })

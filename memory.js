@@ -1644,6 +1644,39 @@ export function openMemory(options = {}) {
   }
 
   /**
+   * 使用层（0.7.0）的只读取数：会话、线（带疑问原文）、线的根据、线间关系。
+   * 过滤、分轴与分档都在 view.js 里做，这里只把 SQL 集中一处、一次取全。
+   */
+  function viewRows() {
+    const sessions = db.prepare(`
+      SELECT session_id AS id, workspace, topic,
+             first_injected_at AS firstAt, updated_at AS updatedAt
+      FROM sessions ORDER BY updated_at DESC
+    `).all()
+    const lines = db.prepare(`
+      SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText,
+             u.question_id AS questionId, u.answer_event_id AS answerId,
+             q.question, q.quote, q.object, q.object_type AS objectType, q.intent, q.domains,
+             a.session_id AS sessionId, a.message_id AS messageId
+      FROM understandings u
+      JOIN events a ON a.id = u.answer_event_id
+      LEFT JOIN events q ON q.id = u.question_id
+      ORDER BY u.at DESC
+    `).all()
+    const grounds = db.prepare(`
+      SELECT ug.line_id AS lineId, ug.role, g.id, g.kind, g.content, g.source, g.status
+      FROM understanding_grounds ug
+      JOIN grounds g ON g.id = ug.ground_id
+      ORDER BY g.at
+    `).all()
+    const links = db.prepare(`
+      SELECT from_line AS fromLine, to_line AS toLine, kind, note
+      FROM line_links ORDER BY at
+    `).all()
+    return { sessions, lines, grounds, links }
+  }
+
+  /**
    * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
    * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift', topic: string} | null}
@@ -1744,6 +1777,7 @@ export function openMemory(options = {}) {
     setMessageFeedback,
     setLineStatusForMessage,
     actionView,
+    viewRows,
     buildInjection,
     stats,
     close,
