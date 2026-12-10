@@ -9,6 +9,7 @@
  */
 
 import { openMemory } from './memory.js'
+import { createActionRoute } from './actions.js'
 
 export const name = 'dsh-inquiry-host'
 export const inject = ['tools']
@@ -32,6 +33,25 @@ export async function apply(ctx, config = {}) {
   }
   /** 工具注册挂在插件自己的上下文上：插件卸载时工具一起注销。 */
   const register = (definition) => ctx.effect(() => ctx.tools.register(definition))
+
+  // 动作栏的同源 HTTP 路由：宿主行是全局装配的，路由只注册一次；客户端只读工具不受影响。
+  // 没有 webServer（脱机测试）时静默跳过。路由里用惰性 open()，不在启动时碰库。
+  ctx.effect(() => {
+    if (typeof ctx.get !== 'function') return
+    let server
+    try {
+      server = ctx.get('webServer')
+    } catch {
+      return
+    }
+    if (!server || typeof server.register !== 'function') return
+    try {
+      return server.register(createActionRoute(() => open()))
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-inquiry: 动作栏路由注册失败：${error instanceof Error ? error.message : String(error)}`)
+      return
+    }
+  })
   ctx.effect(() => () => {
     try {
       mem?.close()

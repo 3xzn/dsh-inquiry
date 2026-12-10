@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="Version 0.6.1" src="https://img.shields.io/badge/version-0.6.1-2f6fb0">
+  <img alt="Version 0.6.2" src="https://img.shields.io/badge/version-0.6.2-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="Tests: 316" src="https://img.shields.io/badge/tests-316-2f855a">
+  <img alt="Tests: 350" src="https://img.shields.io/badge/tests-350-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -59,6 +59,8 @@ One local SQLite library, a small set of tables. They are the minimum structure 
 **Injection.** On the first turn of a session the portrait is injected directly, as the background of the relation, together with up to five form cases that match the current topic (fewer when the library is small; a note when none match). They are given as past attempts, with the instruction to check whether their conditions still hold. Later turns are silent; switching domain adds one case block. Other modes never receive this injection; they can call the read-only tools if they want it.
 
 **Language contract.** Active `language` portraits are assembled into a 【语言契约】 prompt section on every step; archiving or deleting the portrait removes it on the next step. If a reply has a Chinese-only heading, an identifier-like code span containing CJK, or a long English sentence copied verbatim from the previous reply, the check records the fact in `contract_checks` and the next turn shows one 【语言检查】 line. It reports facts only: no gate, no running total, no score. The body's English ratio is not checked, because technical answers would produce false positives.
+
+**Action bar.** When a reply has understanding lines, its action row adds 理解了: it opens the lines and confirms each one separately (理解 / 不理解), never all at once. The same row offers a message-level 认可 / 不认可 pair; clicking the selected verdict returns it to neutral. Confirmation is user-only: the client calls a same-origin route in the host half, and no agent tool can write `confirmed` / `rejected`. A message with no lines and no feedback gets no extra buttons.
 
 **Reflection.** By default, every two substantive turns end with one task turn that reviews them in the same session and writes the questions, grounds and understanding lines the teaching turns missed (`reflectEveryTurns` changes the interval). It is skipped for subagents, exact one-word replies ("好", "继续", …) and within 60 seconds of the previous reflection. A seven-character real question is not trivial. It never rewrites events. Type `/inquiry-reflect` to ask for one immediately; it uses the same task turn and accepts an optional focus line.
 
@@ -140,11 +142,11 @@ A command enqueues only while the session is idle. If a task is already running 
 npm test
 ```
 
-No dependencies, plain Node: `test/client-entry.mjs` (the wiring that makes the host serve the client bundle at all: bare package-name row, `./client` export, host half at the package root), `test/contract.mjs` (the three language-check rules as pure functions), `test/selfcheck.mjs` (memory layer, including contract reading and `contract_checks`), `test/wirecheck.mjs` (preset half against a stubbed host, including the language check, the plugin-task skip, reflection interval, manual commands and consolidation scheduling), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant's fixed reply, and a meow no-op negative case. 316 checks in total.
+No dependencies, plain Node: `test/client-entry.mjs` (the wiring that makes the host serve the client bundle at all: bare package-name row, `./client` export, host half at the package root), `test/contract.mjs` (the three language-check rules as pure functions), `test/selfcheck.mjs` (memory layer, including contract reading and `contract_checks`), `test/wirecheck.mjs` (preset half against a stubbed host, including the language check, the plugin-task skip, message binding and reflection scheduling), `test/actions.mjs` (action route: message → lines, line confirmation, message feedback, owner check), `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). `test/fold-fixture.html` exercises the client-side folding engine in a browser against the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant's fixed reply, and a meow no-op negative case. 350 checks in total.
 
 ## Status
 
-0.6.1 is the contract layer: the language contract is a prompt section; the check runs on `session/event` assistant messages; three soft rules (Chinese-only heading, identifier-like inline code containing CJK, long English sentence copied from the previous reply) write facts to `contract_checks`, and the next turn shows at most one 【语言检查】 line. Reflection now defaults to every 2 substantive turns; `/inquiry-reflect` and `/inquiry-dream` are added. No new table, no schema change.
+0.6.2 is the action bar: message → understanding lines, per-line confirmation, message-level approval, and a host route that only the owner's browser can call. 0.6.1 is the contract layer: the language contract is a prompt section; the check runs on `session/event` assistant messages; three soft rules write facts to `contract_checks`, and the next turn shows at most one 【语言检查】 line. Reflection defaults to every 2 substantive turns; `/inquiry-reflect` and `/inquiry-dream` are added. No new table, no schema change.
 
 0.6.0 is the data layer: schema v4 adds understanding lines, addressable grounds and line links; v3 migrates in place after a `VACUUM INTO` backup, keeps `sessions`, and writes 27 legacy lines for old answers. Old `grounds` text stays on the event; no legacy ground rows are created (quality gate). New tools: `inquiry_ground` and `inquiry_line`; `answerTo` is no longer required. No client change, language check, action bar or viewer yet. Tests: `migration-v4` plus the existing suites.
 
@@ -157,6 +159,7 @@ The project has been named three times: `dsh-teach` → `dsh-learning-memory` �
 - [docs/DETAIL.md](docs/DETAIL.md): data model, tools, scheduling, limits
 - [docs/PLAN-0.6.0.md](docs/PLAN-0.6.0.md): the 0.6.0 data-layer construction plan and migration record
 - [docs/PLAN-0.6.1.md](docs/PLAN-0.6.1.md): the 0.6.1 contract-layer construction plan
+- [docs/PLAN-0.6.2.md](docs/PLAN-0.6.2.md): the 0.6.2 action-bar construction plan
 - [docs/ROADMAP.md](docs/ROADMAP.md): what is next
 - [docs/DEMO.md](docs/DEMO.md): a desensitized two-session transcript — what the injection carried into the second session and how the answer's opening moved
 - [CHANGELOG.md](CHANGELOG.md)

@@ -230,8 +230,9 @@ function contractCheckMessage(text) {
   })
 }
 
-/** @param {ReturnType<typeof openMemory>} mem */
-function buildRecorder(mem) {
+/** @param {ReturnType<typeof openMemory>} mem
+ *  @param {(agent: unknown) => string} [defaultMessageId] 插件任务轮里给 answer 补上一条消息 id */
+function buildRecorder(mem, defaultMessageId = () => '') {
   return {
     name: 'inquiry_record',
     description:
@@ -273,7 +274,7 @@ function buildRecorder(mem) {
         quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
         quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
         answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
-        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：durable assistant message id；可省略，0.6.1 仍只写显式传入的值。' },
+        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：可省略。教学轮结束时由宿主按本轮新写的 answer 自动绑到最终 assistant message id；反思/整理轮默认绑到上一条真实回答。' },
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
@@ -315,6 +316,10 @@ function buildRecorder(mem) {
       if (kind === 'event') {
         const eventKind = String(args.eventKind ?? '').trim()
         if (!EVENT_KINDS.includes(eventKind)) throw new Error(`event 需要 eventKind：${EVENT_KINDS.join(' / ')}`)
+        const explicitMessageId = String(args.messageId ?? '').trim()
+        const inheritedMessageId = eventKind === 'answer' && explicitMessageId === ''
+          ? String(defaultMessageId(exec?.agent) ?? '').trim()
+          : ''
         row = mem.recordEvent({
           ...context,
           kind: eventKind,
@@ -335,7 +340,7 @@ function buildRecorder(mem) {
           quoteStart: args.quoteStart,
           quoteEnd: args.quoteEnd,
           answerTo: args.answerTo,
-          messageId: args.messageId,
+          messageId: explicitMessageId || inheritedMessageId,
           methodRef: args.methodRef,
           portraitRefs: args.portraitRefs,
           links: args.links,
@@ -634,7 +639,13 @@ export async function apply(ctx, config = {}) {
       return contract === '' ? '' : `【语言契约】\n${contract}\n（只约束你的输出；没有这条就不启用。）`
     },
   }))
-  ctx.effect(() => ctx.tools.register(buildRecorder(mem)))
+  ctx.effect(() => ctx.tools.register(buildRecorder(mem, (agent) => {
+    const sid = sessionOf(agent)
+    if (sid === '') return ''
+    const state = stateOf(sid)
+    if (state.turnOrigin !== 'plugin') return ''
+    return state.lastAssistantMessageId || mem.sessionState(sid)?.lastAssistantMessageId || ''
+  })))
   ctx.effect(() => ctx.tools.register(buildGround(mem)))
   ctx.effect(() => ctx.tools.register(buildLine(mem)))
   ctx.effect(() => ctx.tools.register(buildForget(mem, ctx.logger)))
@@ -656,11 +667,13 @@ export async function apply(ctx, config = {}) {
         agent: null,
         turnSeen: false,
         turnOrigin: '',
+        turnEventFloor: 0,
         turnSubstantive: false,
         turnsSinceReflect: 0,
         lastUserText: '',
         lastUserMessageId: '',
         lastAssistantText: '',
+        lastAssistantMessageId: '',
         lastCheckShownFor: '',
         substantive: false,
         dreamDirty: false,
@@ -754,6 +767,8 @@ export async function apply(ctx, config = {}) {
       // turnOrigin 在 idle 时清空；真实用户轮出现时覆盖插件轮的判断。
       const pluginMessages = messages.filter((message) => typeof message?.source?.kind === 'string' && message.source.kind.startsWith('plugin:'))
       if (userMessages.length > 0) {
+        // 新的一轮：记下事件水位；最终 assistant message 提交时，把这一轮写的 answer 绑到它。
+        if (state.turnOrigin !== 'user') state.turnEventFloor = mem.maxEventRowId(sid)
         state.turnOrigin = 'user'
       } else if (state.turnOrigin === '' && pluginMessages.length > 0) {
         state.turnOrigin = 'plugin'
@@ -849,6 +864,12 @@ export async function apply(ctx, config = {}) {
       const messageId = typeof message?.id === 'string' ? message.id : ''
       if (messageId === '') return
 
+      // 把这一轮写的 answer 事件绑到这条最终回复；动作栏靠它从 messageId 找到理解线。
+      const bound = mem.bindAnswerEventsToMessage(sid, messageId, state.turnEventFloor)
+      state.turnEventFloor = 0
+      state.lastAssistantMessageId = messageId
+      if (bound > 0) ctx.logger?.info?.(`dsh-inquiry: 绑定 ${bound} 条 answer 到 message=${messageId}`)
+
       const previousText = state.lastAssistantText
       state.lastAssistantText = text
       state.lastCheckShownFor = ''
@@ -878,6 +899,7 @@ export async function apply(ctx, config = {}) {
       const state = stateOf(sid)
       state.agent = agent
       state.turnOrigin = ''
+      state.turnEventFloor = 0
       if (state.reflecting) {
         state.reflecting = false
         state.reflectSince = 0

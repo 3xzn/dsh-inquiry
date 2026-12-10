@@ -58,6 +58,17 @@
 
 不做正文 CJK 比例：技术回答里英文术语、代码、书名很多，比例阈值误报率高。检查结果写 `contract_checks`（`session_id` / `message_id` / `turn` / `rule` / `pass` / `detail`），下一轮 `pre-step` 只把 `pass=0` 的失败注入一行【语言检查】，每条助手消息只注入一次。不阻断、不累计、不做 `3/5`、不给遵守率；检查行只报事实，不是训话。
 
+## 动作栏
+
+`client.js` 在 `conversation.chat.assistant-actions` 注册一个条目，拿到宿主的 `{ messageId }` 与 `sessionId`。它通过同源 `fetch` 调用宿主半边的资源路由 `/api/dsh-inquiry`（GET `action`；POST `line` / `message`），不注册成 agent 工具：确认是用户动作，agent 不能替他确认。
+
+- **消息 → 线**：宿主在真实用户轮结束时把这一轮新写的 `answer` 事件绑到最终 assistant message id（`events.message_id`）；反思/整理轮创建的 answer 继承上一条真实回答的 id。动作栏用 `answer_event_id` 找到 `understandings` 行。
+- **理解是线级**：每条线单独「理解 / 不理解」，写 `understandings.status = confirmed/rejected`；不做一键全部，也不默认已理解。没有线就不显示「理解了」。
+- **认可是消息级**：`message_feedback` 一行一条，`accepted/rejected`；没有行＝中性。再点已选的那项回到中性。
+- **权限**：路由只接受 `peer.principal.kind === 'owner'`；会话不在学习库里时返回 404，客户端据此不渲染。没有线也没有认可的消息不显示按钮。
+- **刷新**：折叠逻辑在任务轮出现时派发 `dsh-inquiry:refresh`，动作栏重新取一次，这样反思补写的线能出现在上一轮回答的动作栏里。
+- **不加表**：只用 0.6.0 已建的 `message_feedback` 与 `understandings` 的 `status` 列；schema 仍 v4。
+
 ## 学习协议（常驻系统提示）
 
 只做三件事：
@@ -92,9 +103,9 @@
 - 学习产物默认放 `$DSH_HOME/storages/dsh-inquiry/artifacts`（协议里会把绝对路径写给 agent）。
 - 配置 `homeDir` 可改库与产物的根目录；宿主半边与预设半边要一起改。
 - v3→v4 首次打开会自动迁移：先 `VACUUM INTO` 备份成 `learn.v3-backup-<UTC>.db` 并校验，再在事务里加表/加列/回填 legacy 线；`sessions` 不改名。迁移失败回滚，库仍是 v3。v4 库不能回 0.5.9；回滚只能靠备份。
-- 语言检查写 `contract_checks`（0.6.0 建表，0.6.1 开始写）；`sessions.last_assistant_message_id` 在每次有文本的最终助手消息上更新，供检查行定位。0.6.1 仍不加表。
+- 语言检查写 `contract_checks`（0.6.0 建表，0.6.1 开始写）；`sessions.last_assistant_message_id` 在每次有文本的最终助手消息上更新，供检查行与动作栏定位。0.6.2 的动作栏写 `message_feedback` 与线状态，不加表。
 - 单条删除走 `inquiry_forget`，会报出 id 与被清理的引用数；整个目录删掉等于清空（下次使用重建空库）。库是 WAL 模式，备份要连 `-wal`/`-shm` 一起拷。
-- `answer` 不再强制 `answerTo`；给了 `answerTo` 必须指向存在的 `question`，只有 `answer` 可以带它。`message_id` 只由 answer 带，0.6.1 仍不自动推导（0.6.2 动作栏再接）。
+- `answer` 不再强制 `answerTo`；给了 `answerTo` 必须指向存在的 `question`，只有 `answer` 可以带它。`message_id` 由宿主在提交时自动绑定，也可以显式传入；0.6.2 起动作栏按它找线。
 - 删一条“纠正”会被拒绝：删掉它会让被它取代的旧条重新生效。删被取代的旧条时，指向它的 `supersedes` 会被清掉；删疑问时，回答的 `answer_to` 会被清掉。有线的疑问/回答、被线引用的发言不能直接删；不做级联删除。
 
 ## 边界

@@ -1518,6 +1518,111 @@ export function openMemory(options = {}) {
     `).all(sid, mid).map((row) => ({ rule: String(row.rule ?? ''), detail: String(row.detail ?? '') }))
   }
 
+  /** 当前会话事件表的最大 rowid；一轮开始时取水位，提交时把这一轮写的 answer 绑到消息 id。 */
+  function maxEventRowId(sessionId) {
+    const sid = String(sessionId ?? '').trim()
+    if (sid === '') return 0
+    const row = db.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM events WHERE session_id = ?').get(sid)
+    return Number(row?.n ?? 0)
+  }
+
+  /**
+   * 把本轮新写的 answer 事件绑到最终 assistant message id。
+   * 只绑 message_id 仍为空的 answer；legacy 线与显式绑过的行不动。
+   */
+  function bindAnswerEventsToMessage(sessionId, messageId, afterRowId = 0) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '') return 0
+    const floor = Number.isFinite(Number(afterRowId)) ? Math.max(0, Math.floor(Number(afterRowId))) : 0
+    const result = db.prepare(`
+      UPDATE events
+      SET message_id = ?
+      WHERE session_id = ? AND rowid > ? AND kind = 'answer' AND message_id = ''
+    `).run(mid, sid, floor)
+    return Number(result.changes ?? 0)
+  }
+
+  /** 一条助手消息对应的理解线：线的 answer 事件带着这条 message id。 */
+  function linesForMessage(sessionId, messageId) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '') return []
+    return db.prepare(`
+      SELECT u.id, u.at, u.status, u.connection, u.result, u.open,
+             u.question_id, u.answer_event_id,
+             q.question AS question, q.quote AS quote, q.object AS object
+      FROM understandings u
+      JOIN events a ON a.id = u.answer_event_id
+      LEFT JOIN events q ON q.id = u.question_id
+      WHERE a.session_id = ? AND a.message_id = ?
+      ORDER BY u.at ASC, u.rowid ASC
+    `).all(sid, mid).map((row) => ({
+      id: row.id,
+      at: row.at,
+      status: row.status,
+      connection: row.connection,
+      result: row.result,
+      open: row.open,
+      questionId: row.question_id,
+      answerEventId: row.answer_event_id,
+      question: String(row.question ?? '').trim() || String(row.object ?? '').trim() || String(row.quote ?? '').trim(),
+    }))
+  }
+
+  function messageFeedbackFor(sessionId, messageId) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '') return null
+    const row = db.prepare('SELECT verdict, note FROM message_feedback WHERE message_id = ? AND session_id = ?').get(mid, sid)
+    return row ? { verdict: String(row.verdict ?? ''), note: String(row.note ?? '') } : null
+  }
+
+  /** 消息级认可：没有行＝中性；空 verdict 删除回中性。 */
+  function setMessageFeedback(sessionId, messageId, verdictInput) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    if (sid === '' || mid === '') throw new Error('sessionId/messageId 不能为空')
+    const verdict = String(verdictInput ?? '').trim()
+    if (!['', 'accepted', 'rejected'].includes(verdict)) throw new Error('verdict 必须是 accepted、rejected 或空')
+    if (verdict === '') {
+      db.prepare('DELETE FROM message_feedback WHERE message_id = ? AND session_id = ?').run(mid, sid)
+      return null
+    }
+    const existing = db.prepare('SELECT session_id FROM message_feedback WHERE message_id = ?').get(mid)
+    if (existing && existing.session_id !== sid) throw new Error('这条消息属于另一个会话')
+    db.prepare(`
+      INSERT INTO message_feedback (message_id, at, session_id, verdict, note)
+      VALUES (?, ?, ?, ?, '')
+      ON CONFLICT(message_id) DO UPDATE SET
+        at = excluded.at, session_id = excluded.session_id, verdict = excluded.verdict
+    `).run(mid, now(), sid, verdict)
+    return messageFeedbackFor(sid, mid)
+  }
+
+  /** 线级确认：只改属于这条消息、且未被取代的线。 */
+  function setLineStatusForMessage(sessionId, messageId, lineId, statusInput) {
+    const sid = String(sessionId ?? '').trim()
+    const mid = String(messageId ?? '').trim()
+    const id = String(lineId ?? '').trim()
+    if (sid === '' || mid === '' || id === '') throw new Error('sessionId/messageId/lineId 不能为空')
+    const status = String(statusInput ?? '').trim()
+    if (!['confirmed', 'rejected'].includes(status)) throw new Error('status 必须是 confirmed 或 rejected')
+    const row = db.prepare(`
+      SELECT u.id, u.status FROM understandings u
+      JOIN events a ON a.id = u.answer_event_id
+      WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
+    `).get(id, sid, mid)
+    if (!row) throw new Error('这条理解线不属于这条消息')
+    if (row.status === 'superseded') throw new Error('这条线已被取代，不能再确认')
+    db.prepare('UPDATE understandings SET status = ? WHERE id = ?').run(status, id)
+    return { line: byId('understandings', id) }
+  }
+
+  function actionView(sessionId, messageId) {
+    return { lines: linesForMessage(sessionId, messageId), feedback: messageFeedbackFor(sessionId, messageId) }
+  }
+
   /**
    * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
@@ -1611,6 +1716,13 @@ export function openMemory(options = {}) {
     languageContract,
     recordContractChecks,
     latestContractFailures,
+    maxEventRowId,
+    bindAnswerEventsToMessage,
+    linesForMessage,
+    messageFeedbackFor,
+    setMessageFeedback,
+    setLineStatusForMessage,
+    actionView,
     buildInjection,
     stats,
     close,

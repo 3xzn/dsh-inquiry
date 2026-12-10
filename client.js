@@ -152,6 +152,7 @@
     var view = root.defaultView || {}
     var expanded = {}
     var disposed = false
+    var lastTaskSig = null
     var frame = 0
     var cancelFrame = null
     var observer = null
@@ -176,6 +177,18 @@
       var flow = flowOf()
       if (flow === null) return
       var turns = taskTurns(flow)
+      // 任务轮结束往往意味着反思刚写完理解线：通知动作栏重新取一次。
+      // 只在任务轮集合变化时发，不跟着每次 DOM 变动发。
+      var sig = Object.keys(turns).sort().join(',')
+      if (sig !== lastTaskSig) {
+        lastTaskSig = sig
+        if (sig !== '') {
+          try {
+            var EventCtor = view.Event || Event
+            view.dispatchEvent(new EventCtor('dsh-inquiry:refresh'))
+          } catch (error) { /* ignore */ }
+        }
+      }
       var bars = barsOf(flow)
       for (var i = 0; i < bars.length; i++) {
         var turnAttr = bars[i].getAttribute(BAR_ATTR)
@@ -254,6 +267,273 @@
 
   if (typeof window !== 'undefined') window.__dshInquiry = { createFold: createFold }
 
+  var ACTIONS_CSS = [
+    '.dsh-inquiry-actions { display: inline-flex; align-items: center; gap: 4px; position: relative; }',
+    '.dsh-inquiry-pill {',
+    '  appearance: none; display: inline-flex; align-items: center; gap: 4px;',
+    '  padding: 2px 8px; font: inherit; font-size: 12px; line-height: 1.7; white-space: nowrap;',
+    '  color: var(--dsw-alias-label-secondary, rgba(127,127,127,.95));',
+    '  background: transparent; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22));',
+    '  border-radius: 999px; cursor: pointer;',
+    '}',
+    '.dsh-inquiry-pill:hover { color: var(--dsw-alias-label-primary, inherit); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)); }',
+    '.dsh-inquiry-pill.is-on { color: var(--dsw-alias-brand-primary, #2f6fed); border-color: currentColor; }',
+    '.dsh-inquiry-pill:disabled { opacity: .5; cursor: default; }',
+    '.dsh-inquiry-pill:focus-visible { outline: 2px solid var(--dsw-alias-border-active, #2f6fed); outline-offset: 2px; }',
+    '.dsh-inquiry-panel {',
+    '  position: fixed; z-index: 80; box-sizing: border-box; width: 320px; max-width: calc(100vw - 16px); max-height: 56vh; overflow: auto;',
+    '  padding: 10px; border-radius: 10px;',
+    '  color: var(--dsw-alias-label-primary, inherit);',
+    '  background: var(--dsw-alias-bg-layer-1, #fff);',
+    '  border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22));',
+    '  box-shadow: 0 8px 28px rgba(0,0,0,.18);',
+    '}',
+    '.dsh-inquiry-panel-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary, inherit); margin: 0 0 8px; }',
+    '.dsh-inquiry-line { padding: 7px 0; border-top: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.14)); }',
+    '.dsh-inquiry-line:first-of-type { border-top: 0; padding-top: 0; }',
+    '.dsh-inquiry-q { font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }',
+    '.dsh-inquiry-note { margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary, inherit); overflow-wrap: anywhere; }',
+    '.dsh-inquiry-line-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }',
+    '.dsh-inquiry-status { margin-left: auto; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, inherit)); }',
+  ].join('\n')
+
+  var actionStyleRefs = 0
+  function installActionsStyle(doc) {
+    var id = 'dsh-inquiry-actions-css'
+    var style = doc.getElementById(id)
+    if (style === null) {
+      style = doc.createElement('style')
+      style.id = id
+      style.textContent = ACTIONS_CSS
+      ;(doc.head || doc.documentElement).appendChild(style)
+    }
+    actionStyleRefs++
+    return function () {
+      actionStyleRefs = Math.max(0, actionStyleRefs - 1)
+      if (actionStyleRefs > 0) return
+      try { style.remove() } catch (error) { /* ignore */ }
+    }
+  }
+
+  function InquiryActions(props) {
+    var sessionId = props && props.sessionId !== undefined && props.sessionId !== null ? String(props.sessionId) : ''
+    var messageId = props && props.messageId !== undefined && props.messageId !== null ? String(props.messageId) : ''
+    var state = React.useState(null)
+    var view = state[0]
+    var setView = state[1]
+    var openState = React.useState(false)
+    var open = openState[0]
+    var setOpen = openState[1]
+    var busyState = React.useState('')
+    var busy = busyState[0]
+    var setBusy = busyState[1]
+    var posState = React.useState(null)
+    var pos = posState[0]
+    var setPos = posState[1]
+    var tickState = React.useState(0)
+    var tick = tickState[0]
+    var setTick = tickState[1]
+    var wrapRef = React.useRef(null)
+    var panelRef = React.useRef(null)
+
+    React.useEffect(function () {
+      function onRefresh() { setTick(function (value) { return value + 1 }) }
+      window.addEventListener('dsh-inquiry:refresh', onRefresh)
+      return function () { window.removeEventListener('dsh-inquiry:refresh', onRefresh) }
+    }, [])
+
+    React.useEffect(function () {
+      if (sessionId === '' || messageId === '') {
+        setView(null)
+        return undefined
+      }
+      var alive = true
+      var url = '/api/dsh-inquiry/action?sessionId=' + encodeURIComponent(sessionId) + '&messageId=' + encodeURIComponent(messageId)
+      fetch(url, { credentials: 'same-origin' })
+        .then(function (response) {
+          return response.json().then(function (data) { return { ok: response.ok, data: data } })
+        })
+        .then(function (result) {
+          if (!alive) return
+          if (result.ok && result.data && result.data.ok) setView(result.data)
+          else setView(null)
+        })
+        .catch(function () {
+          if (alive) setView(null)
+        })
+      return function () { alive = false }
+    }, [sessionId, messageId, tick])
+
+    React.useEffect(function () {
+      if (!open) {
+        setPos(null)
+        return undefined
+      }
+      function place() {
+        var el = wrapRef.current
+        if (!el) return
+        var rect = el.getBoundingClientRect()
+        var width = Math.min(320, window.innerWidth - 16)
+        var left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left))
+        var above = rect.top > 300
+        setPos({
+          left: left + 'px',
+          top: (above ? rect.top - 8 : rect.bottom + 8) + 'px',
+          width: width + 'px',
+          transform: above ? 'translateY(-100%)' : 'none',
+        })
+      }
+      place()
+      function onKey(event) {
+        if (event.key === 'Escape') setOpen(false)
+      }
+      function onDown(event) {
+        var panel = panelRef.current
+        var wrap = wrapRef.current
+        if (panel && panel.contains(event.target)) return
+        if (wrap && wrap.contains(event.target)) return
+        setOpen(false)
+      }
+      window.addEventListener('resize', place)
+      window.addEventListener('scroll', place, true)
+      window.addEventListener('keydown', onKey)
+      window.addEventListener('pointerdown', onDown)
+      return function () {
+        window.removeEventListener('resize', place)
+        window.removeEventListener('scroll', place, true)
+        window.removeEventListener('keydown', onKey)
+        window.removeEventListener('pointerdown', onDown)
+      }
+    }, [open])
+
+    if (messageId === '') return null
+    if (view === null) return null
+
+    var lines = Array.isArray(view.lines) ? view.lines : []
+    var feedback = view.feedback && view.feedback.verdict ? String(view.feedback.verdict) : ''
+    var total = 0
+    var understood = 0
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].status === 'superseded') continue
+      total++
+      if (lines[i].status === 'confirmed') understood++
+    }
+    // 没有可确认的线、也没有已记的认可：这条消息不放按钮，避免每轮都多一对。
+    if (total === 0 && feedback === '') return null
+    var label = total > 0 && understood === total ? '已理解' : understood > 0 ? '理解 ' + understood + '/' + total : '理解了'
+
+    function post(path, payload) {
+      if (busy !== '') return
+      setBusy(path)
+      fetch('/api/dsh-inquiry/' + path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then(function (response) {
+          return response.json().then(function (data) { return { ok: response.ok, data: data } })
+        })
+        .then(function (result) {
+          if (result.ok && result.data && result.data.ok) {
+            setView({ lines: Array.isArray(result.data.lines) ? result.data.lines : [], feedback: result.data.feedback || null })
+          }
+        })
+        .catch(function () { /* 保留原状态；不假装成功 */ })
+        .then(function () { setBusy('') })
+    }
+
+    function setLine(lineId, status) {
+      post('line', { sessionId: sessionId, messageId: messageId, lineId: lineId, status: status })
+    }
+
+    function setVerdict(verdict) {
+      var next = feedback === verdict ? '' : verdict
+      post('message', { sessionId: sessionId, messageId: messageId, verdict: next })
+    }
+
+    function statusLabel(status) {
+      if (status === 'confirmed') return '已理解'
+      if (status === 'rejected') return '不理解'
+      if (status === 'superseded') return '已取代'
+      if (status === 'open') return '未决'
+      return '未确认'
+    }
+
+    var children = []
+    if (total > 0) {
+      children.push(React.createElement('button', {
+        key: 'understood',
+        type: 'button',
+        className: 'dsh-inquiry-pill' + (understood === total && total > 0 ? ' is-on' : ''),
+        'aria-expanded': open ? 'true' : 'false',
+        title: '逐条确认这条回答里的理解线',
+        onClick: function () { setOpen(!open) },
+      }, label))
+    }
+    children.push(React.createElement('button', {
+      key: 'accepted',
+      type: 'button',
+      className: 'dsh-inquiry-pill' + (feedback === 'accepted' ? ' is-on' : ''),
+      'aria-pressed': feedback === 'accepted' ? 'true' : 'false',
+      title: '问学：这条回答值得记；再点一次回到中性',
+      disabled: busy !== '',
+      onClick: function () { setVerdict('accepted') },
+    }, '认可'))
+    children.push(React.createElement('button', {
+      key: 'rejected',
+      type: 'button',
+      className: 'dsh-inquiry-pill' + (feedback === 'rejected' ? ' is-on' : ''),
+      'aria-pressed': feedback === 'rejected' ? 'true' : 'false',
+      title: '问学：这条回答不认可；再点一次回到中性',
+      disabled: busy !== '',
+      onClick: function () { setVerdict('rejected') },
+    }, '不认可'))
+
+    if (open && total > 0) {
+      children.push(React.createElement('div', {
+        key: 'panel',
+        ref: panelRef,
+        className: 'dsh-inquiry-panel',
+        role: 'dialog',
+        'aria-label': '这条回答里的理解线',
+        style: pos || undefined,
+      }, [
+        React.createElement('div', { key: 'title', className: 'dsh-inquiry-panel-title' }, '这条回答里的理解线'),
+        React.createElement('div', { key: 'lines' }, lines.map(function (line) {
+          var disabled = busy !== '' || line.status === 'superseded'
+          return React.createElement('div', { key: line.id, className: 'dsh-inquiry-line' }, [
+            React.createElement('div', { key: 'q', className: 'dsh-inquiry-q' }, String(line.question || '（这条线还没写疑问）')),
+            line.connection ? React.createElement('div', { key: 'note', className: 'dsh-inquiry-note' }, String(line.connection).slice(0, 140)) : null,
+            React.createElement('div', { key: 'row', className: 'dsh-inquiry-line-row' }, [
+              React.createElement('button', {
+                key: 'ok',
+                type: 'button',
+                className: 'dsh-inquiry-pill' + (line.status === 'confirmed' ? ' is-on' : ''),
+                disabled: disabled,
+                onClick: function () { setLine(line.id, 'confirmed') },
+              }, '理解'),
+              React.createElement('button', {
+                key: 'no',
+                type: 'button',
+                className: 'dsh-inquiry-pill' + (line.status === 'rejected' ? ' is-on' : ''),
+                disabled: disabled,
+                onClick: function () { setLine(line.id, 'rejected') },
+              }, '不理解'),
+              React.createElement('span', { key: 'status', className: 'dsh-inquiry-status' }, statusLabel(line.status)),
+            ]),
+          ])
+        })),
+      ]))
+    }
+
+    return React.createElement('div', {
+      className: 'dsh-inquiry-actions',
+      ref: wrapRef,
+      'data-dsh-inquiry-actions': messageId,
+    }, children)
+  }
+
   if (typeof window !== 'undefined' && window.__ModuleLoader__ && typeof window.__ModuleLoader__.load === 'function') {
     window.__ModuleLoader__.load({
       id: 'dsh-inquiry',
@@ -291,8 +571,17 @@
                 InquiryFoldDock,
               )
             })
+            var disposeStyle = typeof document === 'undefined' ? function () {} : installActionsStyle(document)
+            var disposeActions = slots.inject('conversation.chat.assistant-actions', function () {
+              return slots.register(
+                { name: 'conversation.chat.assistant-actions', id: 'dsh-inquiry-actions', order: 30 },
+                InquiryActions,
+              )
+            })
             return function () {
+              try { disposeActions() } catch (error) { /* ignore */ }
               try { dispose() } catch (error) { /* ignore */ }
+              try { disposeStyle() } catch (error) { /* ignore */ }
             }
           },
         }

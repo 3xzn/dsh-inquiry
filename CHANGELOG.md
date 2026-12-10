@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.6.2] — 2026-12-10
+
+- **Action bar.** One `conversation.chat.assistant-actions` entry per finalized assistant message. It shows "理解了" only when the message has understanding lines (a click opens the line list for per-line 理解 / 不理解), and a message-level 认可 / 不认可 pair. Clicking the selected verdict again returns it to neutral. There is no "confirm all" and no default confirmation.
+- **User-only wiring.** The client calls a same-origin resource route registered by the host half (`/api/dsh-inquiry`), not an agent tool. The route accepts only `peer.principal.kind === 'owner'`; line confirmation writes `understandings.status`, approval writes `message_feedback`. The agent can record lines but cannot confirm them.
+- **Message binding.** When a real user turn commits its final assistant message, the host binds the answer events written during that turn to that message id (`events.message_id`). A reflection/consolidation task turn inherits the last real reply's message id for answers it creates. The action bar maps message → answer event → lines; no new table and no schema change.
+- **Client refresh.** The client fold dispatches `dsh-inquiry:refresh` when a task turn appears, so an action bar for the lesson reply refetches after reflection has written its lines.
+- **Neutral by default.** No feedback row means neutral; a line stays `proposed`/`open` until the learner confirms it. A fresh message with no lines and no feedback renders no action, so task summaries and ordinary replies do not grow an extra pair of buttons.
+- Tests: `client-entry` (14) + `contract` (26) + `selfcheck` (137) + `wirecheck` (112) + `actions` (24) + `migration-v4` (31) + `standard-drift` (6) = 350 checks.
+
 ## [0.6.1] — 2026-12-10
 
 - **Soft language contract.** Active `language` portraits are assembled into a dynamic `【语言契约】` prompt section, so the contract is present on every step and disappears on the next step after the portrait is archived or deleted. It is not a per-turn chat notice: the contract section is prompt-side, so it does not add a visible row every turn. This follows `PD-0160=B` (fact only, no gate).

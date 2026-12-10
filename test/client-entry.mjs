@@ -19,6 +19,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 let failures = 0
@@ -64,6 +65,60 @@ check('host half still exports ./preset separately',
 const client = readFileSync(join(root, clientRel ?? 'client.js'), 'utf8')
 check('client factory id equals the package name', client.includes(`id: '${pkg.name}'`),
   'looking for id: ' + pkg.name)
+check('client registers the assistant action slot', client.includes('conversation.chat.assistant-actions'),
+  'missing assistant-actions slot')
+check('client calls the inquiry action route', client.includes('/api/dsh-inquiry/action'))
+check('action host file is shipped', Array.isArray(pkg.files) && pkg.files.includes('actions.js'),
+  'files=' + JSON.stringify(pkg.files))
+
+// 客户端工厂的 slot 接线：不渲染 React，只验 apply 注册了哪两个 slot。
+let captured = null
+const styleStub = () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {} })
+const documentStub = {
+  getElementById: () => null,
+  createElement: styleStub,
+  head: { appendChild() {} },
+  documentElement: { appendChild() {} },
+}
+const sandbox = {
+  console,
+  setTimeout,
+  clearTimeout,
+  document: documentStub,
+  window: {
+    document: documentStub,
+    setTimeout,
+    clearTimeout,
+    __ModuleLoader__: { load: (definition) => { captured = definition } },
+  },
+}
+vm.runInNewContext(client, sandbox)
+const factory = captured
+const reactStub = {
+  createElement: () => null,
+  useState: (value) => [value, () => {}],
+  useEffect: () => {},
+  useRef: () => ({ current: null }),
+}
+const defined = factory.factory((name) => (name === 'react' ? reactStub : {}))
+const registrations = []
+const slotDefs = []
+const slots = {
+  inject: (name, callback) => {
+    registrations.push(name)
+    const dispose = callback()
+    return typeof dispose === 'function' ? dispose : () => {}
+  },
+  register: (definition) => {
+    slotDefs.push(definition)
+    return () => {}
+  },
+}
+defined.apply({ slots })
+check('client apply registers the composer dock', registrations.includes('conversation.composer.dock'))
+check('client apply registers the action slot', registrations.includes('conversation.chat.assistant-actions'))
+check('action slot id is stable', slotDefs.some((definition) => definition.id === 'dsh-inquiry-actions'),
+  JSON.stringify(slotDefs.map((definition) => definition.id)))
 
 try { pkg.version } catch { /* version 只用于显示 */ }
 

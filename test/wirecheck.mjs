@@ -11,6 +11,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { openMemory } from '../memory.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
@@ -42,6 +43,7 @@ export function boundContextSummary(text) {
 cpSync(join(packageRoot, 'preset.js'), join(root, 'preset.js'))
 cpSync(join(packageRoot, 'memory.js'), join(root, 'memory.js'))
 cpSync(join(packageRoot, 'contract.js'), join(root, 'contract.js'))
+cpSync(join(packageRoot, 'actions.js'), join(root, 'actions.js'))
 cpSync(join(packageRoot, 'host.js'), join(root, 'host.js'))
 
 const home = join(root, 'data')
@@ -293,6 +295,49 @@ try {
   const outAfterForeignReal = await handler({ agent: foreign, messages: [afterForeignReal], signal: { aborted: false } }, () => enter([afterForeignReal]))
   check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('语言检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
 
+  // —— 0.6.2 动作栏：提交时把本轮 answer 绑到消息，反思轮继承上一条回答 ——
+  const bindAgent = makeAgent({ id: 'sess-bind' })
+  const bindUser = userMessage('为什么一致连续里 δ 不依赖 x？')
+  await handler({ agent: bindAgent, messages: [bindUser], signal: { aborted: false } }, () => enter([bindUser]))
+  const bindQuestion = await recorder.execute({
+    kind: 'event',
+    eventKind: 'question',
+    object: '一致连续',
+    question: '为什么 δ 不依赖 x？',
+    quote: '为什么一致连续里 δ 不依赖 x？',
+  }, { agent: bindAgent })
+  const bindAnswer = await recorder.execute({
+    kind: 'event',
+    eventKind: 'answer',
+    result: '因为 x₀ 被收进了 ∀。',
+  }, { agent: bindAgent })
+  const bindLine = await liner.execute({
+    action: 'add',
+    questionId: bindQuestion.id,
+    answerEventId: bindAnswer.id,
+    connection: 'δ 只依赖 ε，不依赖 x₀',
+    result: '一致连续',
+  }, { agent: bindAgent })
+  check('answer has no message id during the teaching turn', bindAnswer.messageId === '', bindAnswer.messageId)
+  const bindSession = { id: 'sess-bind', header: { id: 'sess-bind', agentPreset: 'inquiry' } }
+  const bindReply = { id: 'msg-bind', role: 'assistant', content: [{ type: 'text', text: '一致连续把 x₀ 收进 ∀。' }] }
+  eventHandler(bindSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: bindReply } })
+  const probe = openMemory({ homeDir: home })
+  const boundLines = probe.linesForMessage('sess-bind', 'msg-bind')
+  probe.close()
+  check('commit binds the turn answer to the message', boundLines.length === 1 && boundLines[0].id === bindLine.id, JSON.stringify(boundLines))
+  const bindStatus = listeners.find((entry) => entry.event === 'agent/status').handler
+  bindStatus({ agent: bindAgent, status: 'idle' })
+  const bindTask = {
+    role: 'user',
+    id: 'task-bind',
+    content: [{ type: 'text', text: '[dsh-inquiry-reflect] 学习反思任务' }],
+    source: { kind: 'plugin:dsh-inquiry' },
+  }
+  await handler({ agent: bindAgent, messages: [bindTask], signal: { aborted: false } }, () => enter([bindTask]))
+  const inherited = await recorder.execute({ kind: 'event', eventKind: 'answer', result: '反思补记。' }, { agent: bindAgent })
+  check('reflection answer inherits the previous message id', inherited.messageId === 'msg-bind', inherited.messageId)
+
   const shift = userMessage('换一个：操作系统里的虚拟内存')
   const shiftMethod = await recorder.execute({
     kind: 'method',
@@ -534,7 +579,19 @@ try {
 
   // host 半边也能装配（只测注册面与懒打开）
   const hostTools = []
+  const hostRoutes = []
   const hostCtx = {
+    get: (name) => (name === 'webServer'
+      ? {
+          register: (route) => {
+            hostRoutes.push(route)
+            return () => {
+              const index = hostRoutes.indexOf(route)
+              if (index >= 0) hostRoutes.splice(index, 1)
+            }
+          },
+        }
+      : undefined),
     effect: (callback) => {
       const dispose = callback()
       if (typeof dispose === 'function') hostDisposers.push(dispose)
@@ -551,6 +608,7 @@ try {
   }
   await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
   check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
+  check('host registers the action route', hostRoutes.length === 1 && hostRoutes[0].kind === 'prefix' && hostRoutes[0].path === '/api/dsh-inquiry' && typeof hostRoutes[0].resource === 'function', JSON.stringify(hostRoutes.map((route) => route.path)))
   const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))

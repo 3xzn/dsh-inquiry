@@ -35,7 +35,7 @@ The data layer. One schema migration, no client change, no language check, no ac
 - New tools: `inquiry_ground`, `inquiry_line`; `inquiry_record` no longer requires `answerTo`; `inquiry_open` groups unanswered / legacy / new lines / old open text.
 - Tests: `migration-v4` plus the existing selfcheck / wirecheck / client-entry / standard-drift.
 
-## 0.6.1 — current (2026-12-10)
+## 0.6.1 — shipped (2026-12-10)
 
 The contract layer. No new table, no schema change.
 
@@ -45,11 +45,17 @@ The contract layer. No new table, no schema change.
 - Automatic reflection defaults to every 2 substantive turns; `reflectEveryTurns` changes it. `/inquiry-reflect` and `/inquiry-dream` let the user enqueue a task turn immediately.
 - Tests: `contract` plus the existing suites; 316 checks in total.
 
-## 0.6.2 — next
+## 0.6.2 — current (2026-12-10)
 
-The action bar. `message_id`, a static HTTP route (the static client bundle has no `host.call`), the `conversation.chat.assistant-actions` slot, and two independent pairs: understanding (line-level) and approval (message-level), neutral by default. No schema change.
+The action bar. No new table, no schema change.
 
-## 0.7.0 — use layer
+- One `conversation.chat.assistant-actions` entry per finalized message. Understanding is line-level: the reply's bound lines each get 理解 / 不理解; no confirm-all. Approval is message-level: 认可 / 不认可, neutral by default, clicking the selected verdict again clears it.
+- Message binding happens after commit: the host binds the answer events written during a user turn to the final assistant message id. Plugin task turns (reflection / consolidation) inherit the last real reply's id for answers they create.
+- The client calls a same-origin resource route registered by the **host half**, so the route exists once per profile rather than once per preset mount. Only `peer.principal.kind === 'owner'` may call it; the agent cannot confirm a line. A message with no lines and no feedback renders no action.
+- The fold dispatches `dsh-inquiry:refresh` when a task turn appears, so the lesson reply's action bar refetches after reflection writes lines.
+- Tests: `actions` plus the existing suites; 350 checks in total.
+
+## 0.7.0 — next
 
 `PA-0066` is re-reviewed here, not before. Start from the real question domain, then a view-model, then a replaceable viewer; `PD-0153`–`PD-0159` are the inputs. The viewer remains optional and replaceable.
 

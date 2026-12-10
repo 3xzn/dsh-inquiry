@@ -5,7 +5,7 @@
 > 这份文件是自足的：它先给实证问题，再给模型、schema、工具、协议、迁移、测试与验收。
 > 读它不需要任何会话记录、台账编号或本机路径。
 >
-> **实施修正（2026-12-09，评估后）**：① `agent/pre-step` 的 `messages` 只有 user 消息，没有 assistant 消息；`message_id` 只能在反思轮或显式传入时绑定。② 安装包的静态 client bundle 没有 `host.call`；动作栏要走 `ctx.webServer` 注册的静态 HTTP 路由。③ v3→v4 不能复用 v1 的 `sessions` rename；只 `ALTER`，不改名。以上以 `docs/PLAN-0.6.0.md` 为准。
+> **实施修正（2026-12-09，评估后；0.6.2 再核）**：① `agent/pre-step` 的 `messages` 只有 user 消息，没有 assistant 消息；`message_id` 改在 `session/event` 的 `assistant/message` 提交时按本轮 `answer` 绑定，插件任务轮继承上一条真实回答。② 现版客户端 bundle 有 `host.call` builtin，但动作栏仍用宿主半边的同源 resource 路由：宿主半边全局装配一次，预设可能按会话装配，`webServer` 的重复 `(kind, path)` 会抛错。③ v3→v4 不能复用 v1 的 `sessions` rename；只 `ALTER`，不改名。以上以 `docs/PLAN-0.6.0.md`、`PLAN-0.6.1.md`、`PLAN-0.6.2.md` 为准。
 
 ## 0 范围
 
