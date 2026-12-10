@@ -25,6 +25,9 @@
 
   var FOLD_ATTR = 'data-dsh-inquiry-folded'
   var BAR_ATTR = 'data-dsh-inquiry-bar'
+  // 客户端 bundle 的 React 只在 factory 里 require 得到；动作栏组件定义在工厂外，
+  // 直接写 React.createElement 会 ReferenceError（0.6.2 真机上动作栏整个崩掉的原因）。
+  var ReactRef = null
   var STYLE_ID = 'dsh-inquiry-fold-css'
   var TASK_REPLY_RE = /(?:^|\n)\s*问学(反思|整理)[：:]/
   // 0.5.6 及以前的问学回复没有前缀；`已补记`/`整理：` 只有问学用，保留兼容。
@@ -317,6 +320,8 @@
   }
 
   function InquiryActions(props) {
+    var React = ReactRef
+    if (React === null) return null
     var sessionId = props && props.sessionId !== undefined && props.sessionId !== null ? String(props.sessionId) : ''
     var messageId = props && props.messageId !== undefined && props.messageId !== null ? String(props.messageId) : ''
     var state = React.useState(null)
@@ -553,6 +558,7 @@
       id: 'dsh-inquiry',
       factory: function (require) {
         var React = require('react')
+        ReactRef = React
 
         function InquiryFoldDock() {
           React.useEffect(function () {

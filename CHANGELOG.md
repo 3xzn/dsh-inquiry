@@ -10,7 +10,9 @@ Defects found on the first real session, fixed.
 - **The message-level pair always renders.** The bar no longer waits for the line query: 认可 / 不认可 appear as soon as the message is finalized, and 「理解了」 is added when the lines arrive. A failed write shows "没有保存" instead of silently keeping the old state.
 - **Chinese session names.** The host's first-prompt title provider returned an English title for a Chinese session ("Android system architecture overview"). The preset now renames such a session from its first question's object — only when the title came from the provider and contains no CJK, and never when the user renamed it.
 - **Soft `search_first` check.** A reply that names a URL, a version number (`API 34`, `Android 15`) or a year ≥ 2025 while the turn made no search tool call records one fact with `contract_kind = 'norm'`; the next turn shows it in the same 【契约检查】 line. The learning protocol now states the norm explicitly instead of assuming it.
-- Tests: `wirecheck` grows to 117 (route-inject path, search check, title hint); total 355.
+- **The action bar no longer crashes its slot.** The component was defined outside the module factory and referenced a global `React`, which does not exist in a client bundle; the host logged `slot.crashed` and the bar never appeared even after the route fix. The factory now hands its React to the component, and the client-entry test renders it with a stub React.
+- **Plugin task turns are classified by source, not by text.** meow-memory's reflection task arrives as a user message with `source.kind = "plugin:meow-memory"`; the old code counted it as a real user turn, checked its reply and overwrote `lastAssistantMessageId`, so the real reply's failures were never injected. A real user turn now requires at least one non-plugin user message.
+- Tests: `client-entry` 16 + `wirecheck` 119 (route-inject path, search check, title hint, plugin-turn classification); total 359.
 
 ## [0.6.2] — 2026-12-10
 

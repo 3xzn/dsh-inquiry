@@ -131,7 +131,7 @@ function protocolText(artifactDir) {
 题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
 画像随新情况改；用他的词，不用我造的词。
 
-语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【契约检查】时，那是上一轮的事实，不是训话。
+语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【契约检查】时，先按它改本轮，它是上一轮的事实，不是训话。
 
 外部事实：凡涉及库、接口、版本、价格、新闻、论文这类会过期的东西，先检索（web_search / advance_fetch）再断言；查不到就明说查不到，不拿记忆里的旧版本当现状。回答里出现链接、版本号或近年份时，这一轮必须至少有一次检索调用——否则下一轮会被记一条「检索」未过。
 
@@ -224,7 +224,7 @@ function contractCheckLine(failures) {
     const label = RULE_LABEL[failure.rule] ?? failure.rule
     return failure.detail ? `${label} ${failure.detail}` : label
   })
-  return `[契约检查] 上一轮 ${failures.length} 处（只报事实，本轮先改）：${parts.join('；')}`
+  return `[契约检查] 上一轮 ${failures.length} 处没按约定写（本轮先改）：${parts.join('；')}`
 }
 
 function isSubagent(agent) {
@@ -277,7 +277,7 @@ function injectionMessage(block) {
 function contractCheckMessage(text) {
   return createUserMessage({
     content: [{ type: 'text', text }],
-    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约检查（只报事实）' },
+    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约检查（本轮先改）' },
   })
 }
 
@@ -819,22 +819,30 @@ export async function apply(ctx, config = {}) {
       // meow-memory 的反思等）的助手回复是他看得见的会话消息，但不是他对问学的回复。
       // turnOrigin 在 idle 时清空；真实用户轮出现时覆盖插件轮的判断。
       const pluginMessages = messages.filter((message) => typeof message?.source?.kind === 'string' && message.source.kind.startsWith('plugin:'))
-      if (userMessages.length > 0) {
+      // 真实用户轮＝至少有一条不是插件/系统注入的 user 消息。meow-memory 的反思任务也是一条
+      // user 消息（source=plugin:meow-memory），但它不是他的回复——按来源判，不按文本猜。
+      // 0.6.3 之前的写法把这种任务轮当成真实用户轮：它的助手回复被检查、覆盖了
+      // lastAssistantMessageId，真正那一轮的失败检查就再也没被注入过。
+      const humanMessages = userMessages.filter((message) => {
+        const kind = message?.source?.kind
+        return typeof kind !== 'string' || kind === '' || kind === 'user'
+      })
+      if (humanMessages.length > 0) {
         // 新的一轮：记下事件水位；最终 assistant message 提交时，把这一轮写的 answer 绑到它。
         if (state.turnOrigin !== 'user') state.turnEventFloor = mem.maxEventRowId(sid)
         state.turnOrigin = 'user'
         // 每一轮重新算「这一轮检索过没有」，供 commit 时的软检查用。
         state.turnSearched = false
-      } else if (state.turnOrigin === '' && pluginMessages.length > 0) {
+      } else if (pluginMessages.length > 0) {
         state.turnOrigin = 'plugin'
         if (pluginMessages.some((message) => isTaskText(textOf(message)))) {
           state.reflecting = true
           state.reflectSince = Date.now()
         }
       }
-      if (userMessages.length === 0) return decision
+      if (humanMessages.length === 0) return decision
 
-      const last = userMessages[userMessages.length - 1]
+      const last = humanMessages[humanMessages.length - 1]
       const text = textOf(last)
       if (text.trim() === '') return decision
 

@@ -95,7 +95,7 @@ const sandbox = {
 vm.runInNewContext(client, sandbox)
 const factory = captured
 const reactStub = {
-  createElement: () => null,
+  createElement: (type, props, children) => ({ type, props, children }),
   useState: (value) => [value, () => {}],
   useEffect: () => {},
   useRef: () => ({ current: null }),
@@ -103,14 +103,16 @@ const reactStub = {
 const defined = factory.factory((name) => (name === 'react' ? reactStub : {}))
 const registrations = []
 const slotDefs = []
+const slotComponents = []
 const slots = {
   inject: (name, callback) => {
     registrations.push(name)
     const dispose = callback()
     return typeof dispose === 'function' ? dispose : () => {}
   },
-  register: (definition) => {
+  register: (definition, component) => {
     slotDefs.push(definition)
+    slotComponents.push(component)
     return () => {}
   },
 }
@@ -119,6 +121,21 @@ check('client apply registers the composer dock', registrations.includes('conver
 check('client apply registers the action slot', registrations.includes('conversation.chat.assistant-actions'))
 check('action slot id is stable', slotDefs.some((definition) => definition.id === 'dsh-inquiry-actions'),
   JSON.stringify(slotDefs.map((definition) => definition.id)))
+
+// 动作栏组件定义在 factory 外面，必须拿到 factory 里 require 的 React——
+// 0.6.2 真机上它引用了一个不存在的全局 React，整个槽直接崩掉（slot.crashed）。
+const actionIndex = slotDefs.findIndex((definition) => definition.id === 'dsh-inquiry-actions')
+const actionComponent = actionIndex >= 0 ? slotComponents[actionIndex] : null
+let rendered = null
+let renderError = null
+try {
+  rendered = actionComponent === null ? null : actionComponent({ sessionId: 'sess-1', messageId: 'msg-1' })
+} catch (error) {
+  renderError = error
+}
+check('action bar renders without a global React', renderError === null && rendered !== null, String(renderError))
+const flat = JSON.stringify(rendered)
+check('action bar renders the message-level pair', flat.includes('认可') && flat.includes('不认可'), flat.slice(0, 120))
 
 try { pkg.version } catch { /* version 只用于显示 */ }
 

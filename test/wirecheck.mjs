@@ -296,6 +296,30 @@ try {
   const outAfterForeignReal = await handler({ agent: foreign, messages: [afterForeignReal], signal: { aborted: false } }, () => enter([afterForeignReal]))
   check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
 
+  // —— meow 任务轮是 user 消息，但不是他的轮：不得覆盖真实回复的 message id ——
+  const meowAgent = makeAgent({ id: 'sess-meow' })
+  const meowFirst = userMessage('讲一下虚拟内存')
+  await handler({ agent: meowAgent, messages: [meowFirst], signal: { aborted: false } }, () => enter([meowFirst]))
+  const meowSession = { id: 'sess-meow', header: { id: 'sess-meow', agentPreset: 'inquiry' } }
+  const meowRealReply = { id: 'msg-real', role: 'assistant', content: [{ type: 'text', text: '# 中文标题\n\n正文。' }] }
+  eventHandler(meowSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: meowRealReply } })
+  const meowTask = {
+    role: 'user',
+    id: 'task-meow-2',
+    content: [{ type: 'text', text: '[meow-memory-reflect] 记忆反思任务' }],
+    source: { kind: 'plugin:meow-memory' },
+  }
+  await handler({ agent: meowAgent, messages: [meowTask], signal: { aborted: false } }, () => enter([meowTask]))
+  const meowTaskReply = { id: 'msg-meow', role: 'assistant', content: [{ type: 'text', text: '# 记忆反思完成\n\n写入了 2 条。' }] }
+  eventHandler(meowSession, { type: 'assistant/message', data: { turn: 2, step: 2, message: meowTaskReply } })
+  const nextReal = userMessage('继续讲')
+  const outMeow = await handler({ agent: meowAgent, messages: [nextReal], signal: { aborted: false } }, () => enter([nextReal]))
+  check('a meow task turn does not swallow the real reply check', outMeow.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outMeow.messages.map((message) => message?.source?.summary)))
+  const meowProbe = openMemory({ homeDir: home })
+  const meowState = meowProbe.sessionState('sess-meow')
+  meowProbe.close()
+  check('the meow task reply does not become the session message id', meowState?.lastAssistantMessageId === 'msg-real', JSON.stringify(meowState))
+
   // —— 0.6.2 动作栏：提交时把本轮 answer 绑到消息，反思轮继承上一条回答 ——
   const bindAgent = makeAgent({ id: 'sess-bind' })
   const bindUser = userMessage('为什么一致连续里 δ 不依赖 x？')

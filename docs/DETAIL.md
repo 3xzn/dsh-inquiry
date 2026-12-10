@@ -48,7 +48,7 @@
 
 ## 语言检查
 
-只检查助手自己的输出，不检查用户的输入。检查挂在 `session/event` 的 `assistant/message` 上，因为 `agent/pre-step` 的 `decision.messages` 只有本步 claim 的用户消息，拿不到上一轮回复。只检查有文本、没有 tool-call 的最终回复；只认用户起的轮，子代理与插件任务轮（本插件反思/整理、meow-memory 反思）不查。
+只检查助手自己的输出，不检查用户的输入。检查挂在 `session/event` 的 `assistant/message` 上，因为 `agent/pre-step` 的 `decision.messages` 只有本步 claim 的用户消息，拿不到上一轮回复。只检查有文本、没有 tool-call 的最终回复；只认用户起的轮，子代理与插件任务轮（本插件反思/整理、meow-memory 反思）不查。**真实用户轮的判据是来源**：至少一条 user 消息的 `source.kind` 不是 `plugin:*`——meow 的反思任务同样是一条 user 消息，按文本猜会把它当成他的轮，它的回复会覆盖 `lastAssistantMessageId`，真实回复的失败行就再也注入不了。
 
 三条软规则：
 
