@@ -1,14 +1,19 @@
 /**
  * dsh-inquiry / actions.js — 动作栏的宿主路由。
  *
- * 客户端是静态 bundle，不通过 agent 工具做确认；这里用 webServer 的 resource 路由
- * 接住同源的 GET/POST。路由只由当前用户（peer.principal.kind === 'owner'）调用，
- * 不注册成 agent 工具：确认是用户动作，agent 不能替他确认。
+ * 客户端是静态 bundle，不通过 agent 工具做确认；这里用 webServer 的路由接住同源请求。
+ * 确认是用户动作，不注册成 agent 工具。
+ *
+ * 两条路必须分开，因为宿主的两种路由能力不同（0.6.3 真机上三个按钮全报「没有保存」的原因）：
+ *   · resource 路由：fetch 风格，(Request) → Response，但宿主只放行 GET/HEAD（serveResource 里
+ *     先判 method，POST 直接 405，请求根本到不了 handler）。读取走这里。
+ *   · handler 路由：node 风格，(IncomingMessage, ServerResponse)，任意方法。写入只能走这里。
+ * 0.6.2/0.6.3 把写入也放在 resource 路由上，宿主对 POST 一律 405，客户端就把 405 显示成「没有保存」。
  *
  * 路径：
- *   GET  /api/dsh-inquiry/action?sessionId=..&messageId=..  → { ok, lines, feedback }
- *   POST /api/dsh-inquiry/line     { sessionId, messageId, lineId, status }
- *   POST /api/dsh-inquiry/message  { sessionId, messageId, verdict }
+ *   GET  /api/dsh-inquiry/action?sessionId=..&messageId=..  → { ok, lines, feedback }（resource）
+ *   POST /api/dsh-inquiry/line     { sessionId, messageId, lineId, status }（handler）
+ *   POST /api/dsh-inquiry/message  { sessionId, messageId, verdict }（handler）
  *
  * 没有 session 行＝不是问学会话：返回 404，客户端据此不渲染。
  */
@@ -32,7 +37,8 @@ function fail(status, error) {
 }
 
 function ownerOnly(peer) {
-  // 直接调用（测试/readResource）没有 peer；HTTP 请求一定有。
+  // 直接调用（测试/readResource）没有 peer；HTTP 请求一定有。resource 路由在桌面上不带 peer，
+  // 所以 owner 检查只对 readResource 之类的带 peer 调用有效；handler 路由另做同源检查。
   return peer === undefined || peer?.principal?.kind === 'owner'
 }
 
@@ -73,27 +79,6 @@ export function createActionRoute(source) {
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
       }
 
-      if (path === `${ACTION_PATH}/line`) {
-        if (request.method !== 'POST') return fail(405, '只支持 POST')
-        const body = await readJson(request)
-        const sessionId = idOf(body.sessionId)
-        const messageId = idOf(body.messageId)
-        const lineId = idOf(body.lineId)
-        if (mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
-        const result = mem().setLineStatusForMessage(sessionId, messageId, lineId, body.status)
-        return json({ ok: true, line: result.line, ...mem().actionView(sessionId, messageId) })
-      }
-
-      if (path === `${ACTION_PATH}/message`) {
-        if (request.method !== 'POST') return fail(405, '只支持 POST')
-        const body = await readJson(request)
-        const sessionId = idOf(body.sessionId)
-        const messageId = idOf(body.messageId)
-        if (mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
-        const feedback = mem().setMessageFeedback(sessionId, messageId, body.verdict)
-        return json({ ok: true, feedback, ...mem().actionView(sessionId, messageId) })
-      }
-
       return fail(404, '未知动作')
     } catch (error) {
       return fail(400, error instanceof Error ? error.message : String(error))
@@ -101,4 +86,95 @@ export function createActionRoute(source) {
   }
 
   return { kind: 'prefix', path: ACTION_PATH, resource: handler }
+}
+
+// ---------------------------------------------------------------------------
+// 写入半边：node handler 路由（支持 POST）
+// ---------------------------------------------------------------------------
+
+function send(res, status, value) {
+  const body = JSON.stringify(value)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(body),
+  })
+  res.end(body)
+}
+
+/** 只接受同源请求：带 Origin 时必须与 Host 一致（桌面端转发后 Origin 会被改写成宿主 origin）。 */
+function sameOrigin(req) {
+  const origin = req.headers?.origin
+  if (typeof origin !== 'string' || origin === '') return true
+  if (origin === 'dsh-app://app') return true
+  try {
+    const parsed = new URL(origin)
+    const host = req.headers?.host
+    if (typeof host !== 'string' || host === '') return false
+    return parsed.host === host && (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+  } catch {
+    return false
+  }
+}
+
+function readNodeBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > MAX_BODY) {
+        reject(new Error('请求过大'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+async function readNodeJson(req) {
+  const text = await readNodeBody(req)
+  if (text.trim() === '') return {}
+  const value = JSON.parse(text)
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('请求体必须是对象')
+  return value
+}
+
+/**
+ * 写入路由：返回两条 exact handler 路由，由宿主行注册。
+ * 与 resource 路由的路径不冲突：exact 先于 prefix 匹配。
+ * @param {ReturnType<import('./memory.js').openMemory> | (() => ReturnType<import('./memory.js').openMemory>)} source
+ */
+export function createActionWrites(source) {
+  const mem = () => (typeof source === 'function' ? source() : source)
+
+  const write = async (kind, req, res) => {
+    try {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: '只支持 POST' })
+      if (!sameOrigin(req)) return send(res, 403, { ok: false, error: '只接受同源请求' })
+      const body = await readNodeJson(req)
+      const sessionId = idOf(body.sessionId)
+      const messageId = idOf(body.messageId)
+      if (mem().sessionState(sessionId) === null) return send(res, 404, { ok: false, error: '不是问学会话' })
+
+      if (kind === 'line') {
+        const lineId = idOf(body.lineId)
+        const result = mem().setLineStatusForMessage(sessionId, messageId, lineId, body.status)
+        return send(res, 200, { ok: true, line: result.line, ...mem().actionView(sessionId, messageId) })
+      }
+
+      const feedback = mem().setMessageFeedback(sessionId, messageId, body.verdict)
+      return send(res, 200, { ok: true, feedback, ...mem().actionView(sessionId, messageId) })
+    } catch (error) {
+      send(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+
+  return [
+    { kind: 'exact', path: `${ACTION_PATH}/line`, handler: (req, res) => write('line', req, res) },
+    { kind: 'exact', path: `${ACTION_PATH}/message`, handler: (req, res) => write('message', req, res) },
+  ]
 }

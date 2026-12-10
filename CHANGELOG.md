@@ -2,6 +2,16 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.6.4] — 2026-12-10
+
+Defects found on the second real session, fixed.
+
+- **The bar only appears in inquiry sessions.** 0.6.3 removed the "is this an inquiry session?" gate so the message-level pair could render before the line query; the client bundle is loaded for the whole profile, so standard sessions grew the same 认可 / 不认可 pair. The component now stays empty until the host route answers 200 (session confirmed), hides on 404 (another preset), and stays unknown — retrying on `dsh-inquiry:refresh` — when the route is temporarily unavailable.
+- **Writes stopped failing with 没有保存.** The host's resource routes admit GET/HEAD only: `serveResource` answers every other method with 405 before the handler is called, so the three POSTs never ran and the client showed its failure label. Reads keep the resource route (`GET /api/dsh-inquiry/action`); writes now use exact node handler routes (`POST /api/dsh-inquiry/line`, `POST /api/dsh-inquiry/message`). The write handler checks POST, same-origin `Origin`/`Host`, JSON body size, and returns 404 for a session the library does not know.
+- **理解了 renamed 理解与否.** The line-list button now reads 理解与否; 已理解 / 理解 n/m still summarize partial confirmation.
+- Tests: `client-entry` 22 (three-way gate, label) + `actions` 30 (handler-route writes, cross-origin refusal) + the existing suites; total 373.
+- Confirmed on the live build: the 【本轮契约】 digest is injected before every real user turn.
+
 ## [0.6.3] — 2026-12-10
 
 Defects found on the first real session, fixed.

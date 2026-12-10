@@ -64,12 +64,14 @@
 
 ## 动作栏
 
-`client.js` 在 `conversation.chat.assistant-actions` 注册一个条目，拿到宿主的 `{ messageId }` 与 `sessionId`。它通过同源 `fetch` 调用宿主半边的资源路由 `/api/dsh-inquiry`（GET `action`；POST `line` / `message`），不注册成 agent 工具：确认是用户动作，agent 不能替他确认。
+`client.js` 在 `conversation.chat.assistant-actions` 注册一个条目，拿到宿主的 `{ messageId }` 与 `sessionId`。它通过同源 `fetch` 调用宿主半边的路由，不注册成 agent 工具：确认是用户动作，agent 不能替他确认。
 
+- **读写成两种路由**（0.6.4）：宿主 web server 的 resource 路由只放行 GET/HEAD（`serveResource` 先判 method，POST 直接 405，请求到不了处理器），所以读取走 resource（`GET /api/dsh-inquiry/action`），写入走 node handler 路由（`POST /api/dsh-inquiry/line`、`/message`）。0.6.2/0.6.3 把写也挂在 resource 上，真机上三个按钮全部显示「没有保存」——实际是 405 被客户端显示成了失败。写入路由另做同源检查：带 `Origin` 时必须与 `Host` 一致（桌面端转发后 `Origin` 被改写成宿主 origin）。
+- **渲染闸门**（0.6.4）：组件先保持空，GET 成功（宿主确认这是问学会话）才渲染；404 表示别的模式，保持空；路由暂时不可用时保持未知，等 `dsh-inquiry:refresh` 再试。0.6.3 为了让按钮先出来去掉了闸门，标准模式也长出了按钮。
 - **消息 → 线**：宿主在真实用户轮结束时把这一轮新写的 `answer` 事件绑到最终 assistant message id（`events.message_id`）；反思/整理轮创建的 answer 继承上一条真实回答的 id。动作栏用 `answer_event_id` 找到 `understandings` 行。
-- **理解是线级**：每条线单独「理解 / 不理解」，写 `understandings.status = confirmed/rejected`；不做一键全部，也不默认已理解。没有线就不显示「理解了」。
-- **认可是消息级**：`message_feedback` 一行一条，`accepted/rejected`；没有行＝中性。再点已选的那项回到中性。这一对**总是**渲染：线数据是异步取的，不能因为还没回来就整条不渲染（0.6.2 真机就是因此在消息下看不到任何按钮）。
-- **权限**：路由只接受 `peer.principal.kind === 'owner'`；会话不在学习库里时返回 404。路由等 `webServer` 服务出现后再注册：桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get('webServer')` 拿不到，路由就永远不会注册。
+- **理解是线级**：每条线单独「理解 / 不理解」，写 `understandings.status = confirmed/rejected`；不做一键全部，也不默认已理解。没有线就不显示「理解与否」。
+- **认可是消息级**：`message_feedback` 一行一条，`accepted/rejected`；没有行＝中性。再点已选的那项回到中性。会话确认后这一对先渲染，线数据异步回来再补「理解与否」。
+- **权限**：resource 路由只接受 `peer.principal.kind === 'owner'`（`readResource` 带 peer；桌面 HTTP 不带 peer，由同源检查兜住）；会话不在学习库里时返回 404。路由等 `webServer` 服务出现后再注册：桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get('webServer')` 拿不到，路由就永远不会注册。
 - **刷新**：折叠逻辑在任务轮出现时派发 `dsh-inquiry:refresh`，动作栏重新取一次，这样反思补写的线能出现在上一轮回答的动作栏里。
 - **不加表**：只用 0.6.0 已建的 `message_feedback` 与 `understandings` 的 `status` 列；schema 仍 v4。
 

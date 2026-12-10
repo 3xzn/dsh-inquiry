@@ -19,7 +19,7 @@
   <img alt="版本 0.6.2" src="https://img.shields.io/badge/version-0.6.2-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 360" src="https://img.shields.io/badge/tests-360-2f855a">
+  <img alt="测试 373" src="https://img.shields.io/badge/tests-373-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -64,7 +64,7 @@
 
 **语言契约**：库里 active 的 `language` 画像会拼成【语言契约】放进系统提示，每步都在；删掉或归档画像后，下一轮就不再出现。助手回复里若出现全中文标题、含中文的标识符，或与上一轮逐字重复的长英文句，检查会把事实写进 `contract_checks`，并在下一轮注入一行【契约检查】。它只报事实：不阻断、不累计、不评分；正文的英文比例不检查，避免技术回答误报。
 
-**动作栏**：一条回复有理解线时，动作栏多一个「理解了」——点开是这条回复的线，逐条「理解 / 不理解」，不做一键全确认；同一行还有消息级的「认可 / 不认可」，再点一次已选的那项回到中性。确认只由用户触发：客户端调用宿主半边的同源路由，agent 工具不能写 `confirmed` / `rejected`。没有线也没有认可的消息不显示这组按钮。
+**动作栏**：动作栏只出现在问学会话里（宿主路由对别的会话返回 404，客户端据此不渲染）。一条回复有理解线时多一个「理解与否」——点开是这条回复的线，逐条「理解 / 不理解」，不做一键全确认；同一行还有消息级的「认可 / 不认可」，再点一次已选的那项回到中性。确认只由用户触发：客户端调用宿主半边的同源路由，agent 工具不能写 `confirmed` / `rejected`。读走 resource 路由（宿主只放行 GET/HEAD），写走 handler 路由（POST）——0.6.3 把写也挂在 resource 上，桌面宿主一律回 405，三个按钮就都显示「没有保存」。
 
 **反思**：默认每两个非琐碎真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾这几轮，把教学轮漏记的疑问、根据与理解线补上（`reflectEveryTurns` 可改）。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。想要立刻反思，敲 `/inquiry-reflect`；它和自动反思走同一条任务轮，也可以带一句重点。
 
@@ -146,11 +146,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 360 项。
+不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；以及动作栏的会话闸门）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 373 项。
 
 ## 状态
 
-0.6.3 修第一次真机会话暴露的四处：动作栏路由改为等 `webServer` 服务出现再注册（桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get` 拿不到，路由从未注册、动作栏无数据可拿）；消息级「认可/不认可」在线的数据回来之前就先渲染；宿主给中文会话起了英文名时，用第一条疑问的对象改回中文名；新增软检查 `search_first`（外部事实无检索时记一条事实），并在每个真实用户轮前插入一行【本轮契约】。0.6.2 是动作栏：消息→理解线、逐线确认、消息级认可，以及只有当前用户的浏览器能调的宿主路由。0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则只把事实写进 `contract_checks`，下一轮最多注入一行【契约检查】。反思默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
+0.6.4 修第二次真机会话暴露的三处：① 标准模式也长出「认可 / 不认可」——0.6.3 为了让按钮先出来把「不是问学会话就不渲染」的闸门去掉了，现在按宿主 404 确认会话归属，未确认与别的模式都不渲染；② 三个按钮全报「没有保存」——宿主的 resource 路由只放行 GET/HEAD，写入在到达处理器之前就被 405，改为读走 resource、写走 handler（POST）两条路由，并加同源检查；③「理解了」改名为「理解与否」。契约摘要每轮注入已由真机确认。0.6.3 修第一次真机会话暴露的四处：动作栏路由改为等 `webServer` 服务出现再注册（桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get` 拿不到，路由从未注册、动作栏无数据可拿）；消息级「认可/不认可」在线的数据回来之前就先渲染；宿主给中文会话起了英文名时，用第一条疑问的对象改回中文名；新增软检查 `search_first`（外部事实无检索时记一条事实），并在每个真实用户轮前插入一行【本轮契约】。0.6.2 是动作栏：消息→理解线、逐线确认、消息级认可，以及只有当前用户的浏览器能调的宿主路由。0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则只把事实写进 `contract_checks`，下一轮最多注入一行【契约检查】。反思默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
 
 0.6.0 是数据层：schema v4 加理解线、可寻址根据与线关系；v3 先备份再原地迁移，`sessions` 不改名，27 条旧回答迁成 legacy 线。旧 `grounds` 文本留在事件里，不建 legacy 根据行（质量门禁）。新增 `inquiry_ground` 与 `inquiry_line`；`answerTo` 不再必填。没有客户端、语言检查、动作栏或查看器。测试：新增 `migration-v4`，其余套件照跑。
 

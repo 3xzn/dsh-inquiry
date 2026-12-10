@@ -1,13 +1,14 @@
 /**
  * 动作栏宿主半边自检：message → 理解线、线级确认、消息级认可、同源路由。
- * 不需要 DSH：用临时库 + 标准 Request/Response。
+ * 不需要 DSH：用临时库 + 标准 Request/Response（读）与假 node req/res（写）。
  */
 
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { openMemory } from '../memory.js'
-import { createActionRoute, ACTION_PATH } from '../actions.js'
+import { createActionRoute, createActionWrites, ACTION_PATH } from '../actions.js'
 
 let failures = 0
 function check(name, condition, detail = '') {
@@ -24,6 +25,8 @@ const mem = openMemory({ homeDir: dir })
 const owner = { principal: { kind: 'owner' } }
 const guest = { principal: { kind: 'remote' } }
 const route = createActionRoute(mem)
+const writes = createActionWrites(mem)
+const writeOf = (name) => writes.find((item) => item.path === `${ACTION_PATH}/${name}`)
 
 function req(path, options = {}) {
   return new Request(`http://127.0.0.1:5133${path}`, options)
@@ -31,6 +34,26 @@ function req(path, options = {}) {
 
 async function body(response) {
   return response.json()
+}
+
+/**
+ * 调 handler 路由：node 风格 (IncomingMessage, ServerResponse)。
+ * 宿主的 resource 路由只放行 GET/HEAD，写入必须走 handler——这里就按 handler 收。
+ */
+function callWrite(name, { method = 'POST', headers = {}, body = '' } = {}) {
+  const target = writeOf(name)
+  const stream = Readable.from(body === '' ? [] : [Buffer.from(body, 'utf8')])
+  const req = Object.assign(stream, { method, url: `${ACTION_PATH}/${name}`, headers })
+  let status = 0
+  let text = ''
+  const res = {
+    writeHead(code) { status = code },
+    end(chunk) { text = chunk === undefined || chunk === null ? '' : String(chunk) },
+  }
+  return Promise.resolve(target.handler(req, res)).then(() => ({
+    status,
+    data: text === '' ? null : JSON.parse(text),
+  }))
 }
 
 try {
@@ -116,41 +139,70 @@ try {
   response = await route.resource(req(`${ACTION_PATH}/action?sessionId=s1`), owner)
   check('missing message id is a bad request', response.status === 400)
 
-  response = await route.resource(req(`${ACTION_PATH}/line`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', lineId: line.id, status: 'rejected' }),
-  }), owner)
-  data = await body(response)
-  check('POST line updates the line', response.status === 200 && data.ok === true && data.line.status === 'rejected', JSON.stringify(data))
-
-  response = await route.resource(req(`${ACTION_PATH}/message`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', verdict: '' }),
-  }), owner)
-  data = await body(response)
-  check('POST message clears to neutral', response.status === 200 && data.ok === true && data.feedback === null)
-
-  response = await route.resource(req(`${ACTION_PATH}/message`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', verdict: 'maybe' }),
-  }), owner)
-  check('invalid verdict is a bad request', response.status === 400)
-
-  response = await route.resource(req(`${ACTION_PATH}/message`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: '{oops',
-  }), owner)
-  check('bad json is a bad request', response.status === 400)
-
-  response = await route.resource(req(`${ACTION_PATH}/action?sessionId=s1&messageId=msg-1`, { method: 'POST' }), owner)
-  check('wrong method is refused', response.status === 405)
-
   response = await route.resource(req('/api/dsh-inquiry/unknown'), owner)
   check('unknown action is a 404', response.status === 404)
+
+  // 写入走 handler 路由（resource 在宿主只放行 GET/HEAD，POST 到不了处理器）
+  check('two write routes are exact handler routes',
+    writes.length === 2 && writes.every((item) => item.kind === 'exact' && typeof item.handler === 'function'),
+    JSON.stringify(writes.map((item) => `${item.kind} ${item.path}`)))
+
+  let written = await callWrite('line', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', lineId: line.id, status: 'rejected' }),
+  })
+  check('POST line updates the line', written.status === 200 && written.data.ok === true && written.data.line.status === 'rejected', JSON.stringify(written))
+
+  written = await callWrite('message', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', verdict: '' }),
+  })
+  check('POST message clears to neutral', written.status === 200 && written.data.ok === true && written.data.feedback === null, JSON.stringify(written))
+
+  written = await callWrite('message', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', verdict: 'accepted' }),
+  })
+  check('POST message writes accepted', written.status === 200 && written.data.feedback.verdict === 'accepted')
+
+  written = await callWrite('message', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', verdict: 'maybe' }),
+  })
+  check('invalid verdict is a bad request', written.status === 400)
+
+  written = await callWrite('message', {
+    headers: { 'content-type': 'application/json' },
+    body: '{oops',
+  })
+  check('bad json is a bad request', written.status === 400)
+
+  written = await callWrite('line', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 'nope', messageId: 'msg-1', lineId: line.id, status: 'confirmed' }),
+  })
+  check('write to an unknown session is a 404', written.status === 404)
+
+  written = await callWrite('line', {
+    headers: { 'content-type': 'application/json', origin: 'http://evil.example' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', lineId: line.id, status: 'confirmed' }),
+  })
+  check('cross-origin write is refused', written.status === 403)
+
+  written = await callWrite('line', {
+    headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:5133', host: '127.0.0.1:5133' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', lineId: line.id, status: 'confirmed' }),
+  })
+  check('same-origin write is accepted', written.status === 200 && written.data.line.status === 'confirmed', JSON.stringify(written))
+
+  written = await callWrite('line', { method: 'GET' })
+  check('GET on a write route is refused', written.status === 405)
+
+  written = await callWrite('line', {
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId: 's1', messageId: 'msg-1', lineId: 'line-nope', status: 'confirmed' }),
+  })
+  check('a line from another message is a bad request', written.status === 400)
 } finally {
   mem.close()
   rmSync(dir, { recursive: true, force: true })

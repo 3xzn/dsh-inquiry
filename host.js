@@ -9,7 +9,7 @@
  */
 
 import { openMemory } from './memory.js'
-import { createActionRoute } from './actions.js'
+import { createActionRoute, createActionWrites } from './actions.js'
 
 export const name = 'dsh-inquiry-host'
 export const inject = ['tools']
@@ -41,9 +41,20 @@ export async function apply(ctx, config = {}) {
   const registerRoute = (scope) => {
     scope.effect(() => {
       try {
-        const dispose = scope.webServer.register(createActionRoute(() => open()))
-        scope.logger?.info?.('dsh-inquiry: 动作栏路由已注册 /api/dsh-inquiry')
-        return dispose
+        // 读走 resource（宿主只放行 GET/HEAD），写走 handler（node 风格，支持 POST）。
+        // 0.6.2/0.6.3 把写也放在 resource 上，桌面宿主对 POST 直接 405，三个按钮全报「没有保存」。
+        const disposers = [scope.webServer.register(createActionRoute(() => open()))]
+        for (const route of createActionWrites(() => open())) disposers.push(scope.webServer.register(route))
+        scope.logger?.info?.('dsh-inquiry: 动作栏路由已注册 /api/dsh-inquiry（读 GET + 写 POST）')
+        return () => {
+          for (const dispose of disposers) {
+            try {
+              dispose()
+            } catch {
+              /* ignore */
+            }
+          }
+        }
       } catch (error) {
         scope.logger?.warn?.(`dsh-inquiry: 动作栏路由注册失败：${error instanceof Error ? error.message : String(error)}`)
         return undefined

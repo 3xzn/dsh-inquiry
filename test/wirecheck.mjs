@@ -670,7 +670,16 @@ try {
   check('host waits for webServer instead of probing once', hostInject !== null && hostInject.deps.join(',') === 'webServer')
   check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
   hostInject.callback({ webServer: webServerStub, effect: hostCtx.effect, logger })
-  check('host registers the action route once webServer appears', hostRoutes.length === 1 && hostRoutes[0].kind === 'prefix' && hostRoutes[0].path === '/api/dsh-inquiry' && typeof hostRoutes[0].resource === 'function', JSON.stringify(hostRoutes.map((route) => route.path)))
+  const readRoute = hostRoutes.find((route) => route.path === '/api/dsh-inquiry')
+  const writeRoutes = hostRoutes.filter((route) => route.kind === 'exact')
+  check('host registers the read action route once webServer appears',
+    hostRoutes.length === 3 && readRoute !== undefined && readRoute.kind === 'prefix' && typeof readRoute.resource === 'function',
+    JSON.stringify(hostRoutes.map((route) => `${route.kind} ${route.path}`)))
+  check('host registers POST write routes as node handlers',
+    writeRoutes.length === 2
+      && writeRoutes.every((route) => typeof route.handler === 'function' && route.resource === undefined)
+      && writeRoutes.map((route) => route.path).sort().join(',') === '/api/dsh-inquiry/line,/api/dsh-inquiry/message',
+    JSON.stringify(writeRoutes.map((route) => route.path)))
   const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))

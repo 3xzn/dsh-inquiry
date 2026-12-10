@@ -45,15 +45,36 @@ The contract layer. No new table, no schema change.
 - Automatic reflection defaults to every 2 substantive turns; `reflectEveryTurns` changes it. `/inquiry-reflect` and `/inquiry-dream` let the user enqueue a task turn immediately.
 - Tests: `contract` plus the existing suites; 316 checks in total.
 
-## 0.6.2 — current (2026-12-10)
+## 0.6.2 — shipped (2026-12-10)
 
 The action bar. No new table, no schema change.
 
 - One `conversation.chat.assistant-actions` entry per finalized message. Understanding is line-level: the reply's bound lines each get 理解 / 不理解; no confirm-all. Approval is message-level: 认可 / 不认可, neutral by default, clicking the selected verdict again clears it.
 - Message binding happens after commit: the host binds the answer events written during a user turn to the final assistant message id. Plugin task turns (reflection / consolidation) inherit the last real reply's id for answers they create.
-- The client calls a same-origin resource route registered by the **host half**, so the route exists once per profile rather than once per preset mount. Only `peer.principal.kind === 'owner'` may call it; the agent cannot confirm a line. A message with no lines and no feedback renders no action.
+- The client calls a same-origin resource route registered by the **host half**, so the route exists once per profile rather than once per preset mount. Only `peer.principal.kind === 'owner'` may call it; the agent cannot confirm a line.
 - The fold dispatches `dsh-inquiry:refresh` when a task turn appears, so the lesson reply's action bar refetches after reflection writes lines.
-- Tests: `actions` plus the existing suites; 360 checks in total.
+- Tests: `actions` plus the existing suites; 350 checks in total.
+
+## 0.6.3 — shipped (2026-12-10)
+
+Live fixes for the first real session. No new table, no schema change.
+
+- The action route waits for `webServer` via `ctx.inject` instead of probing once during `apply` (the desktop mounts the web server after startup, so the route was never registered).
+- Message-level 认可 / 不认可 renders before line data arrives; a failed write shows 没有保存.
+- A provider-titled session with no CJK is renamed from its first question (`ctx.sessionTitle.rename`).
+- `search_first` soft check; `contract_kind` splits `language` / `norm`.
+- The client component takes React from the factory (a missing global made the whole slot crash).
+- Real user turns are classified by message source, so meow-memory reflection task turns no longer overwrite the checked reply.
+- One 【本轮契约】 digest line before every real user turn.
+
+## 0.6.4 — current (2026-12-10)
+
+Fixes for the second real session. No new table, no schema change.
+
+- The action bar only renders in inquiry sessions: the client keeps the bar empty until the host route confirms the session with a 200, and hides it on 404. 0.6.3 had dropped that gate so the buttons could render early, which also put them in standard sessions.
+- Reads use the resource route (GET only); writes use exact node handler routes (POST `/line`, `/message`) with a same-origin check. The host's resource dispatch rejects POST with 405 before the handler runs, which is why all three buttons said 没有保存.
+- 理解了 is renamed 理解与否.
+- Tests: `client-entry` gains the three-way gate and label; `actions` gains handler-route writes; 373 checks in total.
 
 ## 0.7.0 — next
 

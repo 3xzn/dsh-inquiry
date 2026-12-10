@@ -125,17 +125,75 @@ check('action slot id is stable', slotDefs.some((definition) => definition.id ==
 // 动作栏组件定义在 factory 外面，必须拿到 factory 里 require 的 React——
 // 0.6.2 真机上它引用了一个不存在的全局 React，整个槽直接崩掉（slot.crashed）。
 const actionIndex = slotDefs.findIndex((definition) => definition.id === 'dsh-inquiry-actions')
-const actionComponent = actionIndex >= 0 ? slotComponents[actionIndex] : null
+check('action component is registered', actionIndex >= 0)
+
+/**
+ * 按 hook 顺序预置 useState：view, known, open, busy, failure, pos, tick。
+ * 组件拿到的 React 是 factory 里那一份，所以重跑一次 client.js、把 ReactRef 指到
+ * 带预置状态的 stub 上，再调组件。
+ */
+function renderWith(states, props = { sessionId: 'sess-1', messageId: 'msg-1' }) {
+  let index = 0
+  const react = {
+    createElement: (type, properties, children) => ({ type, props: properties, children }),
+    useState: (value) => {
+      const preset = index < states.length ? states[index] : value
+      index++
+      return [preset, () => {}]
+    },
+    useEffect: () => {},
+    useRef: () => ({ current: '' }),
+  }
+  let capturedFactory = null
+  const windowStub = {
+    document: documentStub,
+    setTimeout,
+    clearTimeout,
+    __ModuleLoader__: { load: (definition) => { capturedFactory = definition } },
+  }
+  vm.runInNewContext(readFileSync(join(root, 'client.js'), 'utf8'), { ...sandbox, window: windowStub })
+  if (capturedFactory === null) throw new Error('client factory was not registered')
+  const definition = capturedFactory.factory((name) => (name === 'react' ? react : {}))
+  const registry = []
+  const components = []
+  definition.apply({
+    slots: {
+      inject: (name, callback) => { callback(); return () => {} },
+      register: (slotDefinition, component) => {
+        registry.push(slotDefinition)
+        components.push(component)
+        return () => {}
+      },
+    },
+  })
+  const at = registry.findIndex((slotDefinition) => slotDefinition.id === 'dsh-inquiry-actions')
+  return components[at](props)
+}
+
+const lineStates = [
+  { lines: [{ id: 'l1', question: '为什么 δ 不依赖 x？', connection: 'δ 只依赖 ε', status: 'open' }], feedback: { verdict: 'accepted' } },
+  'inquiry', false, '', '', null, 0,
+]
 let rendered = null
 let renderError = null
 try {
-  rendered = actionComponent === null ? null : actionComponent({ sessionId: 'sess-1', messageId: 'msg-1' })
+  rendered = renderWith(lineStates)
 } catch (error) {
   renderError = error
 }
 check('action bar renders without a global React', renderError === null && rendered !== null, String(renderError))
 const flat = JSON.stringify(rendered)
 check('action bar renders the message-level pair', flat.includes('认可') && flat.includes('不认可'), flat.slice(0, 120))
+
+// 0.6.3 为了让按钮先渲染去掉了会话闸门，结果标准模式也长出「认可/不认可」。
+// 现在必须：未知（还没确认）与别的模式都不渲染，只有问学会话渲染。
+check('unknown session renders nothing', renderWith(['unknown', 'unknown', false, '', '', null, 0]) === null)
+check('another preset renders nothing', renderWith([null, 'other', false, '', '', null, 0]) === null)
+const inquiryBar = renderWith(lineStates)
+check('inquiry session renders the bar', inquiryBar !== null)
+const inquiryFlat = JSON.stringify(inquiryBar)
+check('line label is 理解与否', inquiryFlat.includes('理解与否'), inquiryFlat.slice(0, 160))
+check('inquiry bar keeps 认可/不认可', inquiryFlat.includes('认可') && inquiryFlat.includes('不认可'))
 
 try { pkg.version } catch { /* version 只用于显示 */ }
 

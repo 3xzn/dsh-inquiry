@@ -327,6 +327,12 @@
     var state = React.useState(null)
     var view = state[0]
     var setView = state[1]
+    // 'unknown'（还没确认）| 'inquiry'（问学会话）| 'other'（不是问学会话）
+    // 0.6.3 为了让按钮先渲染把闸门整个去掉，结果标准模式也长出「认可/不认可」。
+    // 闸门要按会话判：宿主路由对非问学会话返回 404，只有确认是问学会话才渲染。
+    var knownState = React.useState('unknown')
+    var known = knownState[0]
+    var setKnown = knownState[1]
     var openState = React.useState(false)
     var open = openState[0]
     var setOpen = openState[1]
@@ -344,6 +350,7 @@
     var setTick = tickState[1]
     var wrapRef = React.useRef(null)
     var panelRef = React.useRef(null)
+    var lastKeyRef = React.useRef('')
 
     React.useEffect(function () {
       function onRefresh() { setTick(function (value) { return value + 1 }) }
@@ -354,21 +361,43 @@
     React.useEffect(function () {
       if (sessionId === '' || messageId === '') {
         setView(null)
+        setKnown('unknown')
         return undefined
       }
       var alive = true
+      var key = sessionId + '|' + messageId
+      if (lastKeyRef.current !== key) {
+        lastKeyRef.current = key
+        setView(null)
+        setKnown('unknown')
+      }
       var url = '/api/dsh-inquiry/action?sessionId=' + encodeURIComponent(sessionId) + '&messageId=' + encodeURIComponent(messageId)
       fetch(url, { credentials: 'same-origin' })
         .then(function (response) {
-          return response.json().then(function (data) { return { ok: response.ok, data: data } })
+          return response.json()
+            .catch(function () { return {} })
+            .then(function (data) { return { status: response.status, ok: response.ok, data: data } })
         })
         .then(function (result) {
           if (!alive) return
-          if (result.ok && result.data && result.data.ok) setView(result.data)
-          else setView(null)
+          if (result.ok && result.data && result.data.ok) {
+            setView(result.data)
+            setKnown('inquiry')
+          } else if (result.status === 404) {
+            // 宿主明确说「这个会话不是问学会话」：不渲染。
+            setView(null)
+            setKnown('other')
+          } else {
+            // 路由暂时不可用/服务未就绪：保持未知，等下一次刷新事件再试。
+            setView(null)
+            setKnown('unknown')
+          }
         })
         .catch(function () {
-          if (alive) setView(null)
+          if (alive) {
+            setView(null)
+            setKnown('unknown')
+          }
         })
       return function () { alive = false }
     }, [sessionId, messageId, tick])
@@ -416,9 +445,10 @@
     }, [open])
 
     if (messageId === '') return null
+    // 只有确认过「这是问学会话」才渲染；标准模式没有这个会话行，宿主返回 404，这里保持空。
+    if (known !== 'inquiry') return null
 
-    // 线数据是异步来的：先按空数组渲染，拿到数据后「理解了」自己出现。
-    // 不能因为 view 还没回来就整条不渲染——那样宿主路由一慢/一失败，用户就完全看不到动作栏。
+    // 线数据是异步来的：先按空数组渲染，拿到数据后「理解与否」自己出现。
     var lines = view && Array.isArray(view.lines) ? view.lines : []
     var feedback = view && view.feedback && view.feedback.verdict ? String(view.feedback.verdict) : ''
     var total = 0
@@ -428,7 +458,7 @@
       total++
       if (lines[i].status === 'confirmed') understood++
     }
-    var label = total > 0 && understood === total ? '已理解' : understood > 0 ? '理解 ' + understood + '/' + total : '理解了'
+    var label = total > 0 && understood === total ? '已理解' : understood > 0 ? '理解 ' + understood + '/' + total : '理解与否'
 
     function post(path, payload) {
       if (busy !== '') return
@@ -440,17 +470,26 @@
         body: JSON.stringify(payload),
       })
         .then(function (response) {
-          return response.json().then(function (data) { return { ok: response.ok, data: data } })
+          return response.json()
+            .catch(function () { return {} })
+            .then(function (data) { return { status: response.status, ok: response.ok, data: data } })
         })
         .then(function (result) {
           if (result.ok && result.data && result.data.ok) {
             setFailure('')
+            setKnown('inquiry')
             setView({ lines: Array.isArray(result.data.lines) ? result.data.lines : [], feedback: result.data.feedback || null })
           } else {
+            if (typeof console !== 'undefined' && console.warn) {
+              console.warn('[dsh-inquiry] 写入没有保存：', result.status, result.data && result.data.error)
+            }
             setFailure('没有保存')
           }
         })
-        .catch(function () { setFailure('没有保存') })
+        .catch(function (error) {
+          if (typeof console !== 'undefined' && console.warn) console.warn('[dsh-inquiry] 写入失败：', error)
+          setFailure('没有保存')
+        })
         .then(function () { setBusy('') })
     }
 
