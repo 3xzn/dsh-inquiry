@@ -131,7 +131,9 @@ function protocolText(artifactDir) {
 题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
 画像随新情况改；用他的词，不用我造的词。
 
-语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【语言检查】时，那是上一轮的事实，不是训话。
+语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【契约检查】时，那是上一轮的事实，不是训话。
+
+外部事实：凡涉及库、接口、版本、价格、新闻、论文这类会过期的东西，先检索（web_search / advance_fetch）再断言；查不到就明说查不到，不拿记忆里的旧版本当现状。回答里出现链接、版本号或近年份时，这一轮必须至少有一次检索调用——否则下一轮会被记一条「检索」未过。
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
 发言、疑问、理解线三件事分开：原话是源，疑问是读出来的对象，线是「根据 → 连接 → 结果」的单元。一条发言有多个疑问，拆成多条 question；一段回答回答多个疑问，就建多条线；每条线有自己的根据、连接、结果。不要用一段散文代替三条线。
@@ -166,14 +168,63 @@ function hasToolCall(message) {
   return content.some((block) => block?.type === 'tool-call')
 }
 
-const RULE_LABEL = { heading_latin: '标题', terms_ascii: '行内代码', english_repeat: '英文句' }
+const RULE_LABEL = { heading_latin: '标题', terms_ascii: '行内代码', english_repeat: '英文句', search_first: '检索' }
+
+const CJK_RE = /[\u3400-\u9fff]/
+/** 检索类工具：外部搜索/抓取。本地记忆检索（inquiry_/memory_）不算。 */
+function isExternalSearchTool(name) {
+  const n = String(name ?? '')
+  if (n === '' || n.startsWith('inquiry_') || n.startsWith('memory_')) return false
+  return /search|fetch|browse|lookup|retriev/i.test(n)
+}
+/** 回答里像外部事实的锚点：链接、版本号、近年份。只用来触发软检查，不做真值判断。 */
+const EXTERNAL_CLAIM_RE = /(https?:\/\/|\b(?:API|Android|iOS|SDK|Python|Node|Chrome|Windows|Linux)\s?\d{1,3}(?:\.\d+)?\b|\b20(?:2[5-9]|[3-9]\d)\b)/
+
+function externalClaim(text) {
+  const hit = String(text ?? '').match(EXTERNAL_CLAIM_RE)
+  return hit ? hit[0].slice(0, 60) : ''
+}
+
+/**
+ * 会话名：宿主给中文会话起了纯英文标题时，用第一条疑问的对象改回中文名。
+ * 只改 provider 生成的标题（用户手动改过的不动），一次会话只改一次。
+ */
+function fixSessionTitle(ctx, session, state, mem, sid) {
+  if (state.titleFixed === true) return
+  let service
+  try {
+    service = typeof ctx.get === 'function' ? ctx.get('sessionTitle') : undefined
+  } catch {
+    return
+  }
+  if (!service || typeof service.rename !== 'function' || typeof service.get !== 'function') return
+  let snapshot
+  try {
+    snapshot = service.get(session)
+  } catch {
+    return
+  }
+  const title = typeof snapshot?.title === 'string' ? snapshot.title : ''
+  if (title === '' || snapshot?.source?.kind !== 'provider') return
+  if (CJK_RE.test(title)) return
+  if (!CJK_RE.test(state.lastUserText || '')) return
+  const hint = mem.titleHint(sid)
+  if (hint === '') return
+  try {
+    service.rename(session, hint)
+    state.titleFixed = true
+    ctx.logger?.info?.(`dsh-inquiry: 会话名改为「${hint}」（原标题「${title}」是英文）session=${sid}`)
+  } catch (error) {
+    ctx.logger?.warn?.(`dsh-inquiry: 会话名改写失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+  }
+}
 
 function contractCheckLine(failures) {
   const parts = failures.map((failure) => {
     const label = RULE_LABEL[failure.rule] ?? failure.rule
     return failure.detail ? `${label} ${failure.detail}` : label
   })
-  return `[语言检查] 上一轮 ${failures.length} 处（只报事实）：${parts.join('；')}`
+  return `[契约检查] 上一轮 ${failures.length} 处（只报事实，本轮先改）：${parts.join('；')}`
 }
 
 function isSubagent(agent) {
@@ -222,11 +273,11 @@ function injectionMessage(block) {
   })
 }
 
-/** 语言检查行：只在有失败时出现，一条助手消息只出现一次。 */
+/** 契约检查行：只在有失败时出现，一条助手消息只出现一次。 */
 function contractCheckMessage(text) {
   return createUserMessage({
     content: [{ type: 'text', text }],
-    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 语言检查（只报事实）' },
+    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约检查（只报事实）' },
   })
 }
 
@@ -669,6 +720,8 @@ export async function apply(ctx, config = {}) {
         turnOrigin: '',
         turnEventFloor: 0,
         turnSubstantive: false,
+        turnSearched: false,
+        titleFixed: false,
         turnsSinceReflect: 0,
         lastUserText: '',
         lastUserMessageId: '',
@@ -770,6 +823,8 @@ export async function apply(ctx, config = {}) {
         // 新的一轮：记下事件水位；最终 assistant message 提交时，把这一轮写的 answer 绑到它。
         if (state.turnOrigin !== 'user') state.turnEventFloor = mem.maxEventRowId(sid)
         state.turnOrigin = 'user'
+        // 每一轮重新算「这一轮检索过没有」，供 commit 时的软检查用。
+        state.turnSearched = false
       } else if (state.turnOrigin === '' && pluginMessages.length > 0) {
         state.turnOrigin = 'plugin'
         if (pluginMessages.some((message) => isTaskText(textOf(message)))) {
@@ -846,6 +901,14 @@ export async function apply(ctx, config = {}) {
   // 不检查，避免把任务摘要当成他的回复。检查结果只写事实，下一轮 pre-step 只注入一次失败行。
   ctx.on('session/event', (session, event) => {
     try {
+      // 检索调用只记「这一轮检索过」这个事实，供外部事实的软检查用；不评价检索质量。
+      if (event?.type === 'tool/call') {
+        const callSid = typeof session?.id === 'string' ? session.id : ''
+        if (callSid !== '' && states.has(callSid) && isExternalSearchTool(event?.data?.name)) {
+          stateOf(callSid).turnSearched = true
+        }
+        return
+      }
       if (event?.type !== 'assistant/message') return
       if (session?.header?.origin === 'subagent') return
       const presetId = session?.header?.agentPreset
@@ -875,15 +938,30 @@ export async function apply(ctx, config = {}) {
       state.lastCheckShownFor = ''
       mem.saveSession(sid, { lastAssistantMessageId: messageId })
 
-      if (mem.languageContract() === '') return
-      const checks = checkReply(text, { previousText })
-      if (checks.length === 0) return
       const turn = Number.isInteger(event?.data?.turn) ? event.data.turn : 0
-      mem.recordContractChecks(sid, messageId, turn, checks)
-      const failed = checks.filter((check) => check.pass === 0).length
-      if (failed > 0) {
-        ctx.logger?.info?.(`dsh-inquiry: 语言检查 ${failed} 处失败 session=${sid} message=${messageId}`)
+
+      if (mem.languageContract() !== '') {
+        const checks = checkReply(text, { previousText })
+        if (checks.length > 0) {
+          mem.recordContractChecks(sid, messageId, turn, checks)
+          const failed = checks.filter((check) => check.pass === 0).length
+          if (failed > 0) {
+            ctx.logger?.info?.(`dsh-inquiry: 语言检查 ${failed} 处失败 session=${sid} message=${messageId}`)
+          }
+        }
       }
+
+      // 外部事实的软检查：回答里出现链接/版本号/近年份，但这一轮一次检索都没调。
+      // 只记事实并在下一轮提示，不阻断、不判定内容对错。
+      if (!state.turnSearched) {
+        const claim = externalClaim(text)
+        if (claim !== '') {
+          mem.recordContractChecks(sid, messageId, turn, [{ rule: 'search_first', pass: 0, detail: claim }], 'norm')
+          ctx.logger?.info?.(`dsh-inquiry: 检索检查未过（${claim}）session=${sid} message=${messageId}`)
+        }
+      }
+
+      fixSessionTitle(ctx, session, state, mem, sid)
     } catch (error) {
       ctx.logger?.warn?.(`dsh-inquiry: 语言检查失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
     }

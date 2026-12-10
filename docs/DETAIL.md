@@ -56,7 +56,11 @@
 - `terms_ascii`：行内代码里看起来像标识符、又含中文的片段（如 `foo_中文`）；纯中文术语（如 `根据`）不查。
 - `english_repeat`：正文里连续 ≥8 个拉丁词、且没有中文的句子，若与上一轮助手文本里的同一句逐字相同，记一条事实。
 
-不做正文 CJK 比例：技术回答里英文术语、代码、书名很多，比例阈值误报率高。检查结果写 `contract_checks`（`session_id` / `message_id` / `turn` / `rule` / `pass` / `detail`），下一轮 `pre-step` 只把 `pass=0` 的失败注入一行【语言检查】，每条助手消息只注入一次。不阻断、不累计、不做 `3/5`、不给遵守率；检查行只报事实，不是训话。
+不做正文 CJK 比例：技术回答里英文术语、代码、书名很多，比例阈值误报率高。检查结果写 `contract_checks`（`session_id` / `message_id` / `turn` / `rule` / `pass` / `detail`），下一轮 `pre-step` 只把 `pass=0` 的失败注入一行【契约检查】，每条助手消息只注入一次。不阻断、不累计、不做 `3/5`、不给遵守率；检查行只报事实，不是训话。
+
+同一张表还记一条外部事实的软检查（`contract_kind = 'norm'`）：
+
+- `search_first`：回答里出现链接、版本号（`API 34`、`Android 15`）或 2025 以后的年份，而这一轮一次检索工具都没调，记一条事实。检索工具按名字认（`web_search` / `advance_fetch` / `*search*` / `*fetch*`），`inquiry_*` 与 `memory_*` 不算外部检索。触发条件窄，只覆盖「看起来在讲会过期的外部事实」的回答。
 
 ## 动作栏
 
@@ -64,8 +68,8 @@
 
 - **消息 → 线**：宿主在真实用户轮结束时把这一轮新写的 `answer` 事件绑到最终 assistant message id（`events.message_id`）；反思/整理轮创建的 answer 继承上一条真实回答的 id。动作栏用 `answer_event_id` 找到 `understandings` 行。
 - **理解是线级**：每条线单独「理解 / 不理解」，写 `understandings.status = confirmed/rejected`；不做一键全部，也不默认已理解。没有线就不显示「理解了」。
-- **认可是消息级**：`message_feedback` 一行一条，`accepted/rejected`；没有行＝中性。再点已选的那项回到中性。
-- **权限**：路由只接受 `peer.principal.kind === 'owner'`；会话不在学习库里时返回 404，客户端据此不渲染。没有线也没有认可的消息不显示按钮。
+- **认可是消息级**：`message_feedback` 一行一条，`accepted/rejected`；没有行＝中性。再点已选的那项回到中性。这一对**总是**渲染：线数据是异步取的，不能因为还没回来就整条不渲染（0.6.2 真机就是因此在消息下看不到任何按钮）。
+- **权限**：路由只接受 `peer.principal.kind === 'owner'`；会话不在学习库里时返回 404。路由等 `webServer` 服务出现后再注册：桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get('webServer')` 拿不到，路由就永远不会注册。
 - **刷新**：折叠逻辑在任务轮出现时派发 `dsh-inquiry:refresh`，动作栏重新取一次，这样反思补写的线能出现在上一轮回答的动作栏里。
 - **不加表**：只用 0.6.0 已建的 `message_feedback` 与 `understandings` 的 `status` 列；schema 仍 v4。
 

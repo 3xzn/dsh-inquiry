@@ -279,6 +279,7 @@
     '.dsh-inquiry-pill:hover { color: var(--dsw-alias-label-primary, inherit); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)); }',
     '.dsh-inquiry-pill.is-on { color: var(--dsw-alias-brand-primary, #2f6fed); border-color: currentColor; }',
     '.dsh-inquiry-pill:disabled { opacity: .5; cursor: default; }',
+    '.dsh-inquiry-failure { margin-left: 6px; font-size: 11px; color: var(--dsw-alias-label-danger, #b42318); }',
     '.dsh-inquiry-pill:focus-visible { outline: 2px solid var(--dsw-alias-border-active, #2f6fed); outline-offset: 2px; }',
     '.dsh-inquiry-panel {',
     '  position: fixed; z-index: 80; box-sizing: border-box; width: 320px; max-width: calc(100vw - 16px); max-height: 56vh; overflow: auto;',
@@ -327,6 +328,9 @@
     var busyState = React.useState('')
     var busy = busyState[0]
     var setBusy = busyState[1]
+    var failureState = React.useState('')
+    var failure = failureState[0]
+    var setFailure = failureState[1]
     var posState = React.useState(null)
     var pos = posState[0]
     var setPos = posState[1]
@@ -407,10 +411,11 @@
     }, [open])
 
     if (messageId === '') return null
-    if (view === null) return null
 
-    var lines = Array.isArray(view.lines) ? view.lines : []
-    var feedback = view.feedback && view.feedback.verdict ? String(view.feedback.verdict) : ''
+    // 线数据是异步来的：先按空数组渲染，拿到数据后「理解了」自己出现。
+    // 不能因为 view 还没回来就整条不渲染——那样宿主路由一慢/一失败，用户就完全看不到动作栏。
+    var lines = view && Array.isArray(view.lines) ? view.lines : []
+    var feedback = view && view.feedback && view.feedback.verdict ? String(view.feedback.verdict) : ''
     var total = 0
     var understood = 0
     for (var i = 0; i < lines.length; i++) {
@@ -418,8 +423,6 @@
       total++
       if (lines[i].status === 'confirmed') understood++
     }
-    // 没有可确认的线、也没有已记的认可：这条消息不放按钮，避免每轮都多一对。
-    if (total === 0 && feedback === '') return null
     var label = total > 0 && understood === total ? '已理解' : understood > 0 ? '理解 ' + understood + '/' + total : '理解了'
 
     function post(path, payload) {
@@ -436,10 +439,13 @@
         })
         .then(function (result) {
           if (result.ok && result.data && result.data.ok) {
+            setFailure('')
             setView({ lines: Array.isArray(result.data.lines) ? result.data.lines : [], feedback: result.data.feedback || null })
+          } else {
+            setFailure('没有保存')
           }
         })
-        .catch(function () { /* 保留原状态；不假装成功 */ })
+        .catch(function () { setFailure('没有保存') })
         .then(function () { setBusy('') })
     }
 
@@ -489,6 +495,14 @@
       disabled: busy !== '',
       onClick: function () { setVerdict('rejected') },
     }, '不认可'))
+
+    if (failure !== '') {
+      children.push(React.createElement('span', {
+        key: 'failure',
+        className: 'dsh-inquiry-failure',
+        title: '宿主没有确认这次操作；这条消息的状态没有改变',
+      }, failure))
+    }
 
     if (open && total > 0) {
       children.push(React.createElement('div', {

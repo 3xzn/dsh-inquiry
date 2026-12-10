@@ -35,23 +35,35 @@ export async function apply(ctx, config = {}) {
   const register = (definition) => ctx.effect(() => ctx.tools.register(definition))
 
   // 动作栏的同源 HTTP 路由：宿主行是全局装配的，路由只注册一次；客户端只读工具不受影响。
-  // 没有 webServer（脱机测试）时静默跳过。路由里用惰性 open()，不在启动时碰库。
-  ctx.effect(() => {
-    if (typeof ctx.get !== 'function') return
+  // webServer 可能晚于本插件就绪（桌面版把它挂在 webStartup 之后），所以用 ctx.inject 等它出现；
+  // 只在 apply 时 ctx.get 一次会拿不到服务，路由就永远不注册、动作栏也就永远拿不到数据。
+  // 路由里用惰性 open()，不在启动时碰库。
+  const registerRoute = (scope) => {
+    scope.effect(() => {
+      try {
+        const dispose = scope.webServer.register(createActionRoute(() => open()))
+        scope.logger?.info?.('dsh-inquiry: 动作栏路由已注册 /api/dsh-inquiry')
+        return dispose
+      } catch (error) {
+        scope.logger?.warn?.(`dsh-inquiry: 动作栏路由注册失败：${error instanceof Error ? error.message : String(error)}`)
+        return undefined
+      }
+    })
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], registerRoute)
+  } else {
+    // 脱机测试或旧宿主：服务已经在场时直接注册。
     let server
     try {
-      server = ctx.get('webServer')
+      server = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined
     } catch {
-      return
+      server = undefined
     }
-    if (!server || typeof server.register !== 'function') return
-    try {
-      return server.register(createActionRoute(() => open()))
-    } catch (error) {
-      ctx.logger?.warn?.(`dsh-inquiry: 动作栏路由注册失败：${error instanceof Error ? error.message : String(error)}`)
-      return
+    if (server && typeof server.register === 'function') {
+      registerRoute({ webServer: server, effect: ctx.effect.bind(ctx), logger: ctx.logger })
     }
-  })
+  }
   ctx.effect(() => () => {
     try {
       mem?.close()

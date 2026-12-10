@@ -53,7 +53,7 @@ The action bar. No new table, no schema change.
 - Message binding happens after commit: the host binds the answer events written during a user turn to the final assistant message id. Plugin task turns (reflection / consolidation) inherit the last real reply's id for answers they create.
 - The client calls a same-origin resource route registered by the **host half**, so the route exists once per profile rather than once per preset mount. Only `peer.principal.kind === 'owner'` may call it; the agent cannot confirm a line. A message with no lines and no feedback renders no action.
 - The fold dispatches `dsh-inquiry:refresh` when a task turn appears, so the lesson reply's action bar refetches after reflection writes lines.
-- Tests: `actions` plus the existing suites; 350 checks in total.
+- Tests: `actions` plus the existing suites; 355 checks in total.
 
 ## 0.7.0 — next
 

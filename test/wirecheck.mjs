@@ -108,7 +108,8 @@ try {
   check('protocol drops the old blanket prohibitions', !protocolSection.text.includes('不排封闭课程') && !protocolSection.text.includes('不评理解等级'))
   check('protocol points at the delete path', protocolSection.text.includes('inquiry_forget'))
   check('protocol carries artifact dir', protocolSection.text.includes(join(home, 'artifacts')))
-  check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('语言检查'))
+  check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('契约检查'))
+  check('protocol requires a search before external claims', protocolSection.text.includes('先检索') && protocolSection.text.includes('web_search'))
   check('contract section is empty without a language portrait', contractSection.text() === '')
   check('four preset tools registered', tools.length === 4, tools.map((tool) => tool.name).join(','))
   const recorder = tools.find((tool) => tool.name === 'inquiry_record')
@@ -251,9 +252,9 @@ try {
   }, () => enter([first, assistantReply, afterCheck]))
   check('language check is injected once', outCheck.messages.length === 4, `got ${outCheck.messages.length}`)
   const injectedCheck = outCheck.messages[2]
-  check('language check names the fact', injectedCheck?.content[0]?.text.includes('[语言检查]') === true, injectedCheck?.content[0]?.text)
+  check('language check names the fact', injectedCheck?.content[0]?.text.includes('[契约检查]') === true, injectedCheck?.content[0]?.text)
   check('language check keeps the heading', injectedCheck?.content[0]?.text.includes('中文标题') === true)
-  check('language check is a notice', injectedCheck?.source.form === 'notice' && injectedCheck?.source.summary.includes('语言检查'))
+  check('language check is a notice', injectedCheck?.source.form === 'notice' && injectedCheck?.source.summary.includes('契约检查'))
   const afterCheckAgain = userMessage('同一事实不重复打扰')
   const outNoRepeat = await handler({
     agent,
@@ -287,13 +288,13 @@ try {
   eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: foreignReply } })
   const realAfter = userMessage('回到数学分析：一致连续')
   const outReal = await handler({ agent: foreign, messages: [realAfter], signal: { aborted: false } }, () => enter([realAfter]))
-  check('plugin task reply is not checked', !outReal.messages.some((message) => message?.source?.summary?.includes('语言检查')), JSON.stringify(outReal.messages.map((message) => message?.source?.summary)))
+  check('plugin task reply is not checked', !outReal.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outReal.messages.map((message) => message?.source?.summary)))
 
   const foreignRealReply = { id: 'msg-f2', role: 'assistant', content: [{ type: 'text', text: '# 中文标题\n\n正文。' }] }
   eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 3, message: foreignRealReply } })
   const afterForeignReal = userMessage('再问一句')
   const outAfterForeignReal = await handler({ agent: foreign, messages: [afterForeignReal], signal: { aborted: false } }, () => enter([afterForeignReal]))
-  check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('语言检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
+  check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
 
   // —— 0.6.2 动作栏：提交时把本轮 answer 绑到消息，反思轮继承上一条回答 ——
   const bindAgent = makeAgent({ id: 'sess-bind' })
@@ -337,6 +338,39 @@ try {
   await handler({ agent: bindAgent, messages: [bindTask], signal: { aborted: false } }, () => enter([bindTask]))
   const inherited = await recorder.execute({ kind: 'event', eventKind: 'answer', result: '反思补记。' }, { agent: bindAgent })
   check('reflection answer inherits the previous message id', inherited.messageId === 'msg-bind', inherited.messageId)
+
+  // —— 检索检查：外部事实的锚点 + 这一轮没有检索调用 → 记一条 norm ——
+  const searchAgent = makeAgent({ id: 'sess-search' })
+  const searchUser = userMessage('Android 15 的定位权限现在怎么写？')
+  await handler({ agent: searchAgent, messages: [searchUser], signal: { aborted: false } }, () => enter([searchUser]))
+  const searchSession = { id: 'sess-search', header: { id: 'sess-search', agentPreset: 'inquiry' } }
+  await recorder.execute({
+    kind: 'event',
+    eventKind: 'question',
+    object: 'Android 定位权限',
+    question: 'Android 15 的定位权限现在怎么写？',
+    quote: 'Android 15 的定位权限现在怎么写？',
+  }, { agent: searchAgent })
+  const searchReply = { id: 'msg-s1', role: 'assistant', content: [{ type: 'text', text: '用 Android 15 的 API 34；参考 https://developer.android.com 。' }] }
+  eventHandler(searchSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: searchReply } })
+  const searchProbe = openMemory({ homeDir: home })
+  const searchFailures = searchProbe.latestContractFailures('sess-search', 'msg-s1')
+  searchProbe.close()
+  check('external claim without a search call is recorded', searchFailures.some((failure) => failure.rule === 'search_first'), JSON.stringify(searchFailures))
+
+  const searchAgent2 = makeAgent({ id: 'sess-search2' })
+  const searchUser2 = userMessage('Android 15 的定位权限现在怎么写？')
+  await handler({ agent: searchAgent2, messages: [searchUser2], signal: { aborted: false } }, () => enter([searchUser2]))
+  const searchSession2 = { id: 'sess-search2', header: { id: 'sess-search2', agentPreset: 'inquiry' } }
+  eventHandler(searchSession2, { type: 'tool/call', data: { turn: 1, step: 1, name: 'web_search' } })
+  const searchReply2 = { id: 'msg-s2', role: 'assistant', content: [{ type: 'text', text: '用 Android 15 的 API 34；参考 https://developer.android.com 。' }] }
+  eventHandler(searchSession2, { type: 'assistant/message', data: { turn: 1, step: 2, message: searchReply2 } })
+  const searchProbe2 = openMemory({ homeDir: home })
+  const searchPass = searchProbe2.latestContractFailures('sess-search2', 'msg-s2')
+  const titleHint = searchProbe2.titleHint('sess-search')
+  searchProbe2.close()
+  check('a search call in the turn clears the search check', !searchPass.some((failure) => failure.rule === 'search_first'), JSON.stringify(searchPass))
+  check('title hint comes from the first question object', titleHint === 'Android 定位权限', titleHint)
 
   const shift = userMessage('换一个：操作系统里的虚拟内存')
   const shiftMethod = await recorder.execute({
@@ -580,18 +614,19 @@ try {
   // host 半边也能装配（只测注册面与懒打开）
   const hostTools = []
   const hostRoutes = []
+  const webServerStub = {
+    register: (route) => {
+      hostRoutes.push(route)
+      return () => {
+        const index = hostRoutes.indexOf(route)
+        if (index >= 0) hostRoutes.splice(index, 1)
+      }
+    },
+  }
+  let hostInject = null
   const hostCtx = {
-    get: (name) => (name === 'webServer'
-      ? {
-          register: (route) => {
-            hostRoutes.push(route)
-            return () => {
-              const index = hostRoutes.indexOf(route)
-              if (index >= 0) hostRoutes.splice(index, 1)
-            }
-          },
-        }
-      : undefined),
+    inject: (deps, callback) => { hostInject = { deps, callback } },
+    get: () => undefined,
     effect: (callback) => {
       const dispose = callback()
       if (typeof dispose === 'function') hostDisposers.push(dispose)
@@ -607,8 +642,10 @@ try {
     logger,
   }
   await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
+  check('host waits for webServer instead of probing once', hostInject !== null && hostInject.deps.join(',') === 'webServer')
   check('host registers five read-only tools', hostTools.length === 5 && hostTools.every((tool) => tool.name.startsWith('inquiry_')))
-  check('host registers the action route', hostRoutes.length === 1 && hostRoutes[0].kind === 'prefix' && hostRoutes[0].path === '/api/dsh-inquiry' && typeof hostRoutes[0].resource === 'function', JSON.stringify(hostRoutes.map((route) => route.path)))
+  hostInject.callback({ webServer: webServerStub, effect: hostCtx.effect, logger })
+  check('host registers the action route once webServer appears', hostRoutes.length === 1 && hostRoutes[0].kind === 'prefix' && hostRoutes[0].path === '/api/dsh-inquiry' && typeof hostRoutes[0].resource === 'function', JSON.stringify(hostRoutes.map((route) => route.path)))
   const portraitTool = hostTools.find((tool) => tool.name === 'inquiry_portrait')
   const view = await portraitTool.execute({}, { agent })
   check('host portrait tool reads the shared library', view.text.includes('课程、等级、进度、考试'))

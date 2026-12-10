@@ -494,7 +494,7 @@ export function openMemory(options = {}) {
   `)
   const insertContractCheck = db.prepare(`
     INSERT INTO contract_checks (id, at, session_id, message_id, turn, contract_kind, rule, pass, detail)
-    VALUES (?, ?, ?, ?, ?, 'language', ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const sessionGet = db.prepare('SELECT * FROM sessions WHERE session_id = ?')
   const sessionUpsert = db.prepare(`
@@ -1467,15 +1467,17 @@ export function openMemory(options = {}) {
   }
 
   /**
-   * 写一条助手回复的语言检查结果。checks 是 contract.js 的返回值：
+   * 写一条契约检查结果。checks 是 contract.js 的返回值：
    * [{ rule, pass, detail }]。一条规则一行；只存事实，不算通过率。
+   * kind 区分检查族：language（语言契约）／norm（其他约定，如先检索）。
    */
-  function recordContractChecks(sessionId, messageId, turn, checks) {
+  function recordContractChecks(sessionId, messageId, turn, checks, kind = 'language') {
     const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     if (sid === '' || mid === '' || !Array.isArray(checks) || checks.length === 0) return 0
     const at = now()
     const rowTurn = Number.isInteger(turn) ? turn : 0
+    const rowKind = String(kind ?? '').trim() === '' ? 'language' : String(kind).trim().slice(0, 40)
     let written = 0
     db.exec('BEGIN IMMEDIATE')
     try {
@@ -1488,6 +1490,7 @@ export function openMemory(options = {}) {
           sid,
           mid,
           rowTurn,
+          rowKind,
           rule,
           check?.pass ? 1 : 0,
           String(check?.detail ?? '').slice(0, 1000),
@@ -1507,8 +1510,7 @@ export function openMemory(options = {}) {
   }
 
   /** 某条助手消息上未通过的检查事实；只读，供下一轮注入一行。 */
-  function latestContractFailures(sessionId, messageId) {
-    const sid = String(sessionId ?? '').trim()
+  function latestContractFailures(sessionId, messageId) {    const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     if (sid === '' || mid === '') return []
     return db.prepare(`
@@ -1518,8 +1520,26 @@ export function openMemory(options = {}) {
     `).all(sid, mid).map((row) => ({ rule: String(row.rule ?? ''), detail: String(row.detail ?? '') }))
   }
 
-  /** 当前会话事件表的最大 rowid；一轮开始时取水位，提交时把这一轮写的 answer 绑到消息 id。 */
-  function maxEventRowId(sessionId) {
+  /**
+   * 会话名的中文提示：这个会话第一条疑问的对象（没有就用疑问原文），限 40 字。
+   * 只用来在宿主给中文会话起了英文名时改回来；没有中文内容返回空串。
+   */
+  function titleHint(sessionId) {
+    const sid = String(sessionId ?? '').trim()
+    if (sid === '') return ''
+    const row = db.prepare(`
+      SELECT object, question FROM events
+      WHERE session_id = ? AND kind = 'question'
+      ORDER BY at ASC, rowid ASC
+      LIMIT 1
+    `).get(sid)
+    if (!row) return ''
+    const text = String(row.object ?? '').trim() || String(row.question ?? '').trim()
+    if (text === '' || !/[\u3400-\u9fff]/.test(text)) return ''
+    return text.replace(/\s+/g, ' ').slice(0, 40).trim()
+  }
+
+  /** 当前会话事件表的最大 rowid；一轮开始时取水位，提交时把这一轮写的 answer 绑到消息 id。 */  function maxEventRowId(sessionId) {
     const sid = String(sessionId ?? '').trim()
     if (sid === '') return 0
     const row = db.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM events WHERE session_id = ?').get(sid)
@@ -1716,6 +1736,7 @@ export function openMemory(options = {}) {
     languageContract,
     recordContractChecks,
     latestContractFailures,
+    titleHint,
     maxEventRowId,
     bindAnswerEventsToMessage,
     linesForMessage,
