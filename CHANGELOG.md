@@ -12,7 +12,8 @@ Defects found on the first real session, fixed.
 - **Soft `search_first` check.** A reply that names a URL, a version number (`API 34`, `Android 15`) or a year ≥ 2025 while the turn made no search tool call records one fact with `contract_kind = 'norm'`; the next turn shows it in the same 【契约检查】 line. The learning protocol now states the norm explicitly instead of assuming it.
 - **The action bar no longer crashes its slot.** The component was defined outside the module factory and referenced a global `React`, which does not exist in a client bundle; the host logged `slot.crashed` and the bar never appeared even after the route fix. The factory now hands its React to the component, and the client-entry test renders it with a stub React.
 - **Plugin task turns are classified by source, not by text.** meow-memory's reflection task arrives as a user message with `source.kind = "plugin:meow-memory"`; the old code counted it as a real user turn, checked its reply and overwrote `lastAssistantMessageId`, so the real reply's failures were never injected. A real user turn now requires at least one non-plugin user message.
-- Tests: `client-entry` 16 + `wirecheck` 119 (route-inject path, search check, title hint, plugin-turn classification); total 359.
+- **A contract digest on every real user turn.** The 0.6.1 design injected a failure line only after a failing reply; the failure then depended on the next pre-step finding it. The digest now goes in front of every real user message: the active language contract (if any), the standing "search before external claims" rule, and — only when the last reply failed — the specific failures. This is what the v4 plan described; 0.6.1 had shipped a weaker version.
+- Tests: `client-entry` 16 + `wirecheck` 120 (route-inject path, search check, title hint, plugin-turn classification, per-turn digest); total 360.
 
 ## [0.6.2] — 2026-12-10
 

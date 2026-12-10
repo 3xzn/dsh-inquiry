@@ -108,7 +108,7 @@ try {
   check('protocol drops the old blanket prohibitions', !protocolSection.text.includes('不排封闭课程') && !protocolSection.text.includes('不评理解等级'))
   check('protocol points at the delete path', protocolSection.text.includes('inquiry_forget'))
   check('protocol carries artifact dir', protocolSection.text.includes(join(home, 'artifacts')))
-  check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('契约检查'))
+  check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('【本轮契约】'))
   check('protocol requires a search before external claims', protocolSection.text.includes('先检索') && protocolSection.text.includes('web_search'))
   check('contract section is empty without a language portrait', contractSection.text() === '')
   check('four preset tools registered', tools.length === 4, tools.map((tool) => tool.name).join(','))
@@ -224,9 +224,9 @@ try {
 
   const first = userMessage('我想学数学分析的一致连续')
   const out1 = await handler({ agent, messages: [first], signal: { aborted: false } }, () => enter([first]))
-  check('first turn injects one message', out1.messages.length === 2 && out1.messages[1] === first)
+  check('first turn injects portrait and contract', out1.messages.length === 3 && out1.messages[2] === first)
   const injected = out1.messages[0]
-  check('injected sits before the user message', out1.messages[0] !== first && out1.messages[1].id === first.id)
+  check('injected sits before the user message', out1.messages[0] !== first && out1.messages[2].id === first.id)
   check('injected source kind', injected.source.kind === 'plugin:dsh-inquiry' && injected.source.form === 'snapshot')
   check('injected has two sections', injected.source.sections.length === 2 && injected.source.sections[0].name === '学习者画像')
   check('injected carries portrait', injected.content[0].text.includes('课程、等级、进度、考试'))
@@ -237,7 +237,7 @@ try {
 
   const chat = userMessage('那 δ 怎么挑？')
   const out3 = await handler({ agent, messages: [first, { role: 'assistant', content: [] }, chat], signal: { aborted: false } }, () => enter([first, { role: 'assistant', content: [] }, chat]))
-  check('same topic turn stays silent', out3.messages.length === 3)
+  check('same topic turn still carries the contract', out3.messages.length === 4)
 
   // —— 语言检查：session/event 写事实，下一轮 pre-step 注入一次 ——
   const eventHandler = listeners.find((entry) => entry.event === 'session/event').handler
@@ -252,16 +252,17 @@ try {
   }, () => enter([first, assistantReply, afterCheck]))
   check('language check is injected once', outCheck.messages.length === 4, `got ${outCheck.messages.length}`)
   const injectedCheck = outCheck.messages[2]
-  check('language check names the fact', injectedCheck?.content[0]?.text.includes('[契约检查]') === true, injectedCheck?.content[0]?.text)
+  check('contract digest names the fact', injectedCheck?.content[0]?.text.includes('【本轮契约】') === true && injectedCheck?.content[0]?.text.includes('上一轮未过'), injectedCheck?.content[0]?.text)
   check('language check keeps the heading', injectedCheck?.content[0]?.text.includes('中文标题') === true)
-  check('language check is a notice', injectedCheck?.source.form === 'notice' && injectedCheck?.source.summary.includes('契约检查'))
+  check('contract digest is a notice', injectedCheck?.source.form === 'notice' && injectedCheck?.source.summary.includes('契约'))
   const afterCheckAgain = userMessage('同一事实不重复打扰')
   const outNoRepeat = await handler({
     agent,
     messages: [first, assistantReply, afterCheck, afterCheckAgain],
     signal: { aborted: false },
   }, () => enter([first, assistantReply, afterCheck, afterCheckAgain]))
-  check('language check is not repeated', outNoRepeat.messages.length === 4, `got ${outNoRepeat.messages.length}`)
+  check('a passing turn still gets the digest', outNoRepeat.messages.length === 5, `got ${outNoRepeat.messages.length}`)
+  check('a passing turn does not repeat the old failure', outNoRepeat.messages[3].content[0].text.includes('上一轮未过') === false, outNoRepeat.messages[3].content[0].text)
 
   const toolReply = { id: 'msg-tool', role: 'assistant', content: [{ type: 'text', text: '# 中间步骤' }, { type: 'tool-call', id: 'call-1', name: 'inquiry_read', arguments: '{}' }] }
   eventHandler(session, { type: 'assistant/message', data: { turn: 1, step: 2, message: toolReply } })
@@ -271,7 +272,7 @@ try {
     messages: [first, assistantReply, toolReply, afterTool],
     signal: { aborted: false },
   }, () => enter([first, assistantReply, toolReply, afterTool]))
-  check('tool-call message is not checked', outTool.messages.length === 4, `got ${outTool.messages.length}`)
+  check('tool-call message is not checked', outTool.messages.length === 5 && outTool.messages[3].content[0].text.includes('上一轮未过') === false, `got ${outTool.messages.length}`)
 
   // —— 插件任务轮不是他的回复：不检查、不注入 ——
   const foreign = makeAgent({ id: 'sess-foreign' })
@@ -288,13 +289,13 @@ try {
   eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 2, message: foreignReply } })
   const realAfter = userMessage('回到数学分析：一致连续')
   const outReal = await handler({ agent: foreign, messages: [realAfter], signal: { aborted: false } }, () => enter([realAfter]))
-  check('plugin task reply is not checked', !outReal.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outReal.messages.map((message) => message?.source?.summary)))
+  check('plugin task reply is not checked', outReal.messages.some((message) => typeof message?.source?.summary === 'string' && message.source.summary.includes('契约') && !message.content[0].text.includes('上一轮未过')), JSON.stringify(outReal.messages.map((message) => message?.source?.summary)))
 
   const foreignRealReply = { id: 'msg-f2', role: 'assistant', content: [{ type: 'text', text: '# 中文标题\n\n正文。' }] }
   eventHandler(foreignSession, { type: 'assistant/message', data: { turn: 1, step: 3, message: foreignRealReply } })
   const afterForeignReal = userMessage('再问一句')
   const outAfterForeignReal = await handler({ agent: foreign, messages: [afterForeignReal], signal: { aborted: false } }, () => enter([afterForeignReal]))
-  check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
+  check('a real reply after a plugin turn is still checked', outAfterForeignReal.messages.some((message) => message?.source?.summary?.includes('契约') && message.content[0].text.includes('上一轮未过')), JSON.stringify(outAfterForeignReal.messages.map((message) => message?.source?.summary)))
 
   // —— meow 任务轮是 user 消息，但不是他的轮：不得覆盖真实回复的 message id ——
   const meowAgent = makeAgent({ id: 'sess-meow' })
@@ -314,7 +315,7 @@ try {
   eventHandler(meowSession, { type: 'assistant/message', data: { turn: 2, step: 2, message: meowTaskReply } })
   const nextReal = userMessage('继续讲')
   const outMeow = await handler({ agent: meowAgent, messages: [nextReal], signal: { aborted: false } }, () => enter([nextReal]))
-  check('a meow task turn does not swallow the real reply check', outMeow.messages.some((message) => message?.source?.summary?.includes('契约检查')), JSON.stringify(outMeow.messages.map((message) => message?.source?.summary)))
+  check('a meow task turn does not swallow the real reply check', outMeow.messages.some((message) => message?.source?.summary?.includes('契约')), JSON.stringify(outMeow.messages.map((message) => message?.source?.summary)))
   const meowProbe = openMemory({ homeDir: home })
   const meowState = meowProbe.sessionState('sess-meow')
   meowProbe.close()
@@ -405,7 +406,7 @@ try {
     domains: ['操作系统'],
   }, exec)
   const out4 = await handler({ agent, messages: [shift], signal: { aborted: false } }, () => enter([shift]))
-  check('topic shift injects a case block', out4.messages.length === 2)
+  check('topic shift injects a case block', out4.messages.length === 3)
   check('topic shift uses notice form', out4.messages[0].source.form === 'notice' && typeof out4.messages[0].source.summary === 'string')
   check('topic shift names the topic', out4.messages[0].source.summary.includes('操作系统'), out4.messages[0].source.summary)
   check('topic shift carries the case', out4.messages[0].content[0].text.includes('缺页') && out4.messages[0].content[0].text.includes('过去的尝试'))
@@ -426,7 +427,7 @@ try {
   const other = makeAgent({ id: 'sess-2' })
   const otherMsg = userMessage('数学分析里一致连续再讲讲')
   const out6 = await handler({ agent: other, messages: [otherMsg], signal: { aborted: false } }, () => enter([otherMsg]))
-  check('another session gets its own first injection', out6.messages.length === 2)
+  check('another session gets its own first injection', out6.messages.length === 3)
 
   // —— 轮末反思 ——
   const statusHandler = listeners.find((entry) => entry.event === 'agent/status')?.handler

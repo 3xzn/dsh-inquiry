@@ -19,7 +19,7 @@
   <img alt="版本 0.6.2" src="https://img.shields.io/badge/version-0.6.2-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 359" src="https://img.shields.io/badge/tests-359-2f855a">
+  <img alt="测试 360" src="https://img.shields.io/badge/tests-360-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -146,11 +146,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 359 项。
+不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 360 项。
 
 ## 状态
 
-0.6.3 修第一次真机会话暴露的四处：动作栏路由改为等 `webServer` 服务出现再注册（桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get` 拿不到，路由从未注册、动作栏无数据可拿）；消息级「认可/不认可」在线的数据回来之前就先渲染；宿主给中文会话起了英文名时，用第一条疑问的对象改回中文名；新增软检查 `search_first`，回答里有链接/版本号/近年份却没有检索调用时记一条事实。0.6.2 是动作栏：消息→理解线、逐线确认、消息级认可，以及只有当前用户的浏览器能调的宿主路由。0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则只把事实写进 `contract_checks`，下一轮最多注入一行【契约检查】。反思默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
+0.6.3 修第一次真机会话暴露的四处：动作栏路由改为等 `webServer` 服务出现再注册（桌面版把它挂在启动之后，`apply` 时一次性 `ctx.get` 拿不到，路由从未注册、动作栏无数据可拿）；消息级「认可/不认可」在线的数据回来之前就先渲染；宿主给中文会话起了英文名时，用第一条疑问的对象改回中文名；新增软检查 `search_first`（外部事实无检索时记一条事实），并在每个真实用户轮前插入一行【本轮契约】。0.6.2 是动作栏：消息→理解线、逐线确认、消息级认可，以及只有当前用户的浏览器能调的宿主路由。0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则只把事实写进 `contract_checks`，下一轮最多注入一行【契约检查】。反思默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
 
 0.6.0 是数据层：schema v4 加理解线、可寻址根据与线关系；v3 先备份再原地迁移，`sessions` 不改名，27 条旧回答迁成 legacy 线。旧 `grounds` 文本留在事件里，不建 legacy 根据行（质量门禁）。新增 `inquiry_ground` 与 `inquiry_line`；`answerTo` 不再必填。没有客户端、语言检查、动作栏或查看器。测试：新增 `migration-v4`，其余套件照跑。
 

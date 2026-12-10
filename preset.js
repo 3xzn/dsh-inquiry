@@ -131,7 +131,7 @@ function protocolText(artifactDir) {
 题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
 画像随新情况改；用他的词，不用我造的词。
 
-语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；收到【契约检查】时，先按它改本轮，它是上一轮的事实，不是训话。
+语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；每个用户轮前面有一行【本轮契约】，按它写这一轮。
 
 外部事实：凡涉及库、接口、版本、价格、新闻、论文这类会过期的东西，先检索（web_search / advance_fetch）再断言；查不到就明说查不到，不拿记忆里的旧版本当现状。回答里出现链接、版本号或近年份时，这一轮必须至少有一次检索调用——否则下一轮会被记一条「检索」未过。
 
@@ -219,12 +219,23 @@ function fixSessionTitle(ctx, session, state, mem, sid) {
   }
 }
 
-function contractCheckLine(failures) {
-  const parts = failures.map((failure) => {
-    const label = RULE_LABEL[failure.rule] ?? failure.rule
-    return failure.detail ? `${label} ${failure.detail}` : label
-  })
-  return `[契约检查] 上一轮 ${failures.length} 处没按约定写（本轮先改）：${parts.join('；')}`
+/**
+ * 每轮都带的契约摘要：语言契约（若启用）＋外部事实先检索（常驻）＋上一轮未过的具体条目。
+ * v4 的设计就是逐轮重述——契约要贴在用户消息旁边，不能只在失败后补一次。
+ */
+function contractDigest(mem, failures) {
+  const parts = []
+  const contract = String(mem.languageContract() ?? '').replace(/\s+/g, ' ').trim()
+  if (contract !== '') parts.push(`语言：${contract.slice(0, 160)}`)
+  parts.push('外部事实先检索再断言，查不到就明说')
+  if (failures.length > 0) {
+    const detail = failures.map((failure) => {
+      const label = RULE_LABEL[failure.rule] ?? failure.rule
+      return failure.detail ? `${label} ${failure.detail}` : label
+    }).join('；')
+    parts.push(`上一轮未过：${detail}（本轮先改）`)
+  }
+  return `【本轮契约】${parts.join('；')}。`
 }
 
 function isSubagent(agent) {
@@ -273,11 +284,11 @@ function injectionMessage(block) {
   })
 }
 
-/** 契约检查行：只在有失败时出现，一条助手消息只出现一次。 */
-function contractCheckMessage(text) {
+/** 契约摘要行：每个真实用户轮一条，贴在用户消息前。 */
+function contractNotice(text) {
   return createUserMessage({
     content: [{ type: 'text', text }],
-    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约检查（本轮先改）' },
+    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约（本轮）' },
   })
 }
 
@@ -873,28 +884,25 @@ export async function apply(ctx, config = {}) {
 
       const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent) })
 
-      // 上一轮助手回复的语言检查失败：只注入一次；没有失败就不打扰。
-      let checkText = ''
+      // 契约摘要每轮都带：语言契约＋外部事实先检索＋上一轮未过的条目。
+      // 失败条目按消息去重（同一条回复只念一次），摘要本身不重复省略。
+      let failures = []
       const lastAssistantId = mem.sessionState(sid)?.lastAssistantMessageId ?? ''
       if (lastAssistantId !== '' && state.lastCheckShownFor !== lastAssistantId) {
-        const failures = mem.latestContractFailures(sid, lastAssistantId)
-        if (failures.length > 0) {
-          checkText = contractCheckLine(failures)
-          state.lastCheckShownFor = lastAssistantId
-        }
+        failures = mem.latestContractFailures(sid, lastAssistantId)
+        if (failures.length > 0) state.lastCheckShownFor = lastAssistantId
       }
-
-      if (!block && checkText === '') return decision
+      const digestText = contractDigest(mem, failures)
 
       const injected = []
       if (block) injected.push(injectionMessage(block))
-      if (checkText !== '') injected.push(contractCheckMessage(checkText))
+      injected.push(contractNotice(digestText))
       const index = messages.indexOf(last)
       const rewritten = [...messages]
       rewritten.splice(index < 0 ? messages.length : index, 0, ...injected)
       ctx.logger?.info?.(
-        `dsh-inquiry: injected ${[block?.kind, checkText ? 'contract-check' : ''].filter(Boolean).join('+')}`
-        + ` (${(block?.text.length ?? 0) + checkText.length} chars) session=${sid}`,
+        `dsh-inquiry: injected ${[block?.kind, 'contract'].filter(Boolean).join('+')}`
+        + ` (${(block?.text.length ?? 0) + digestText.length} chars) session=${sid}`,
       )
       return { ...decision, messages: rewritten }
     } catch (error) {
