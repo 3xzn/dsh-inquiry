@@ -139,6 +139,22 @@ try {
   response = await route.resource(req(`${ACTION_PATH}/action?sessionId=s1`), owner)
   check('missing message id is a bad request', response.status === 400)
 
+  // 参考查看器的数据入口：同一套视图模型，按会话设闸。
+  response = await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&axis=qa&depth=index`), owner)
+  data = await body(response)
+  check('GET view returns the view model', response.status === 200 && data.ok === true && data.view.counts.lines >= 1 && data.view.groups.length >= 1, JSON.stringify(data && data.view && data.view.counts))
+  check('view carries the axis and depth', data.view.axis === 'qa' && data.view.depth === 'index')
+
+  response = await route.resource(req(`${ACTION_PATH}/view?sessionId=nope&axis=qa`), owner)
+  check('view for an unknown session is a 404', response.status === 404)
+
+  response = await route.resource(req(`${ACTION_PATH}/view?axis=time&depth=map`), owner)
+  data = await body(response)
+  check('view without a session covers all sessions', response.status === 200 && data.ok === true && data.inquiry === false, JSON.stringify(data && data.view && data.view.scope))
+
+  response = await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&scope=all`), owner)
+  check('scope=all lifts the session filter', response.status === 200)
+
   response = await route.resource(req('/api/dsh-inquiry/unknown'), owner)
   check('unknown action is a 404', response.status === 404)
 

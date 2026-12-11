@@ -85,9 +85,17 @@ The use layer's view model and one read-only view. No schema change, no client c
 - Deferred to 0.7.1: the interactive reference viewer (`PD-0153=C`), question sets (`PD-0155=D`, needs schema v5), and artifacts note export (`PD-0159=A`).
 - Tests: `views` (26) plus the existing suites; 400 checks in total.
 
-## 0.7.1 — next
+## 0.7.1 — shipped (2026-12-11)
 
-The use layer's interface: a replaceable reference viewer over the 0.7.0 model, question sets as saved selections (not a hierarchy), and note export to `artifacts/` as derived Markdown. `PA-0066` is re-reviewed here, against the real question domain the model has now been run over.
+The reference viewer over the 0.7.0 model. No schema change.
+
+- A session-scoped viewer in `conversation.composer.dock`: hidden until the host route confirms an inquiry session, then a "学习视图 · N" pill opens a panel with the four axes, the four depths and 本会话 / 全部会话.
+- The panel consumes the same `buildView` model through `GET /api/dsh-inquiry/view`; replacing the panel does not touch the model.
+- Tests: `client-entry` (28) + `actions` (35); total 411.
+
+## 0.7.2 — next
+
+Question sets as saved selections (`PD-0155=D`, needs schema v5) and note export to `artifacts/` as derived Markdown (`PD-0159=A`). `PA-0066` is re-reviewed against the real question domain the model has now been run over.
 
 ## Still open
 

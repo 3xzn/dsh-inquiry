@@ -18,6 +18,8 @@
  * 没有 session 行＝不是问学会话：返回 404，客户端据此不渲染。
  */
 
+import { buildView } from './view.js'
+
 export const ACTION_PATH = '/api/dsh-inquiry'
 const MAX_BODY = 16 * 1024
 const MAX_ID = 200
@@ -77,6 +79,24 @@ export function createActionRoute(source) {
         const messageId = idOf(url.searchParams.get('messageId'))
         if (mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
+      }
+
+      // 参考查看器的数据入口：同一套 view.js 视图模型，客户端只负责画。
+      // 不带 sessionId＝全部会话；带了就必须是问学会话，否则 404（客户端据此不显示入口）。
+      if (path === `${ACTION_PATH}/view`) {
+        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        const sessionId = String(url.searchParams.get('sessionId') ?? '').trim()
+        if (sessionId !== '' && mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
+        const kRaw = url.searchParams.get('k')
+        const scope = url.searchParams.get('scope') === 'all' ? '' : sessionId
+        const view = buildView(mem().viewRows(), {
+          axis: url.searchParams.get('axis') ?? undefined,
+          depth: url.searchParams.get('depth') ?? undefined,
+          domain: url.searchParams.get('domain') ?? undefined,
+          sessionId: scope,
+          k: kRaw === null ? undefined : Number(kRaw),
+        })
+        return json({ ok: true, inquiry: sessionId !== '', view })
       }
 
       return fail(404, '未知动作')

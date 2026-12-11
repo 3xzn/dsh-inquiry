@@ -592,6 +592,229 @@
     }, children)
   }
 
+  var VIEW_CSS = [
+    '.dsh-inquiry-view-btn {',
+    '  display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0;',
+    '  padding: 4px 12px; font: inherit; font-size: 12px; line-height: 1.7;',
+    '  color: var(--dsw-alias-label-secondary, rgba(127,127,127,.95));',
+    '  background: transparent; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22));',
+    '  border-radius: 999px; cursor: pointer;',
+    '}',
+    '.dsh-inquiry-view-btn:hover { color: var(--dsw-alias-label-primary, inherit); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.08)); }',
+    '.dsh-inquiry-view-btn:focus-visible { outline: 2px solid var(--dsw-alias-border-active, #2f6fed); outline-offset: 2px; }',
+    '.dsh-inquiry-viewer {',
+    '  position: fixed; z-index: 80; right: 16px; bottom: 96px; box-sizing: border-box;',
+    '  width: 440px; max-width: calc(100vw - 24px); max-height: 64vh; overflow: auto;',
+    '  padding: 12px 14px; border-radius: 12px;',
+    '  color: var(--dsw-alias-label-primary, inherit);',
+    '  background: var(--dsw-alias-bg-layer-1, #fff);',
+    '  border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22));',
+    '  box-shadow: 0 10px 32px rgba(0,0,0,.2);',
+    '}',
+    '.dsh-inquiry-viewer-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }',
+    '.dsh-inquiry-viewer-title { font-size: 12.5px; font-weight: 600; }',
+    '.dsh-inquiry-viewer-close { margin-left: auto; border: 0; background: transparent; cursor: pointer; font-size: 14px; line-height: 1; color: inherit; opacity: .7; }',
+    '.dsh-inquiry-viewer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }',
+    '.dsh-inquiry-viewer-tab {',
+    '  padding: 1px 9px; font: inherit; font-size: 11.5px; line-height: 1.7; cursor: pointer;',
+    '  color: var(--dsw-alias-label-secondary, inherit); background: transparent;',
+    '  border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22)); border-radius: 999px;',
+    '}',
+    '.dsh-inquiry-viewer-tab.is-on { color: var(--dsw-alias-brand-primary, #2f6fed); border-color: currentColor; }',
+    '.dsh-inquiry-viewer-sep { width: 1px; height: 14px; background: rgba(127,127,127,.2); }',
+    '.dsh-inquiry-viewer-group { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.14)); }',
+    '.dsh-inquiry-viewer-group-title { font-size: 12px; font-weight: 600; margin-bottom: 4px; }',
+    '.dsh-inquiry-viewer-entry { margin: 0 0 8px; padding-left: 8px; border-left: 2px solid rgba(127,127,127,.18); }',
+    '.dsh-inquiry-viewer-q { font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }',
+    '.dsh-inquiry-viewer-r { margin-top: 2px; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary, inherit); overflow-wrap: anywhere; }',
+    '.dsh-inquiry-viewer-meta { margin-top: 2px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, inherit)); }',
+    '.dsh-inquiry-viewer-counts { margin-top: 8px; font-size: 11px; color: var(--dsw-alias-label-secondary, inherit); }',
+    '.dsh-inquiry-viewer-empty { padding: 12px 0; font-size: 12px; color: var(--dsw-alias-label-secondary, inherit); }',
+  ].join('\n')
+
+  var viewStyleRefs = 0
+  function installViewStyle(doc) {
+    var id = 'dsh-inquiry-view-css'
+    var style = doc.getElementById(id)
+    if (style === null) {
+      style = doc.createElement('style')
+      style.id = id
+      style.textContent = VIEW_CSS
+      ;(doc.head || doc.documentElement).appendChild(style)
+    }
+    viewStyleRefs++
+    return function () {
+      viewStyleRefs = Math.max(0, viewStyleRefs - 1)
+      if (viewStyleRefs > 0) return
+      try { style.remove() } catch (error) { /* ignore */ }
+    }
+  }
+
+  var AXES = [['time', '时间'], ['qa', '问答'], ['followup', '追问'], ['topic', '主题']]
+  var DEPTHS = [['map', '地图'], ['index', '索引'], ['argument', '论证'], ['genesis', '发生']]
+  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决' }
+
+  function InquiryViewer(props) {
+    var React = ReactRef
+    if (React === null) return null
+    var sessionId = props && props.sessionId !== undefined && props.sessionId !== null ? String(props.sessionId) : ''
+    var statusState = React.useState('unknown')
+    var status = statusState[0]
+    var setStatus = statusState[1]
+    var axisState = React.useState('qa')
+    var axis = axisState[0]
+    var setAxis = axisState[1]
+    var depthState = React.useState('index')
+    var depth = depthState[0]
+    var setDepth = depthState[1]
+    var scopeState = React.useState('session')
+    var scope = scopeState[0]
+    var setScope = scopeState[1]
+    var viewState = React.useState(null)
+    var view = viewState[0]
+    var setView = viewState[1]
+    var openState = React.useState(false)
+    var open = openState[0]
+    var setOpen = openState[1]
+    var failureState = React.useState('')
+    var failure = failureState[0]
+    var setFailure = failureState[1]
+
+    React.useEffect(function () {
+      if (sessionId === '') {
+        setStatus('other')
+        setView(null)
+        return undefined
+      }
+      var alive = true
+      var url = '/api/dsh-inquiry/view?sessionId=' + encodeURIComponent(sessionId)
+        + '&scope=' + encodeURIComponent(scope)
+        + '&axis=' + encodeURIComponent(axis)
+        + '&depth=' + encodeURIComponent(depth)
+        + '&k=120'
+      fetch(url, { credentials: 'same-origin' })
+        .then(function (response) {
+          return response.json().catch(function () { return {} }).then(function (data) {
+            return { status: response.status, ok: response.ok, data: data }
+          })
+        })
+        .then(function (result) {
+          if (!alive) return
+          if (result.ok && result.data && result.data.ok && result.data.view) {
+            setStatus('inquiry')
+            setView(result.data.view)
+            setFailure('')
+          } else if (result.status === 404) {
+            setStatus('other')
+            setView(null)
+          } else {
+            setStatus('unknown')
+            setView(null)
+          }
+        })
+        .catch(function () {
+          if (alive) {
+            setStatus('unknown')
+            setView(null)
+          }
+        })
+      return function () { alive = false }
+    }, [sessionId, axis, depth, scope])
+
+    React.useEffect(function () {
+      if (!open) return undefined
+      function onKey(event) {
+        if (event.key === 'Escape') setOpen(false)
+      }
+      window.addEventListener('keydown', onKey)
+      return function () { window.removeEventListener('keydown', onKey) }
+    }, [open])
+
+    if (sessionId === '' || status !== 'inquiry') return null
+
+    var counts = view && view.counts ? view.counts : null
+    var groups = view && Array.isArray(view.groups) ? view.groups : []
+    var children = []
+    children.push(React.createElement('button', {
+      key: 'open',
+      type: 'button',
+      className: 'dsh-inquiry-view-btn',
+      'aria-expanded': open ? 'true' : 'false',
+      onClick: function () { setOpen(!open) },
+      title: '打开学习视图（这个会话的理解线）',
+    }, open ? '收起学习视图' : '学习视图' + (counts ? ' · ' + counts.lines : '')))
+
+    if (open) {
+      var head = React.createElement('div', { key: 'head', className: 'dsh-inquiry-viewer-head' }, [
+        React.createElement('span', { key: 't', className: 'dsh-inquiry-viewer-title' }, '问学 · 学习视图'),
+        React.createElement('button', {
+          key: 'x', type: 'button', className: 'dsh-inquiry-viewer-close', title: '关闭', onClick: function () { setOpen(false) },
+        }, '×'),
+      ])
+      var axisRow = React.createElement('div', { key: 'axis', className: 'dsh-inquiry-viewer-row' }, AXES.map(function (pair) {
+        return React.createElement('button', {
+          key: pair[0], type: 'button',
+          className: 'dsh-inquiry-viewer-tab' + (axis === pair[0] ? ' is-on' : ''),
+          onClick: function () { setAxis(pair[0]) },
+        }, pair[1])
+      }))
+      var depthRow = React.createElement('div', { key: 'depth', className: 'dsh-inquiry-viewer-row' }, DEPTHS.map(function (pair) {
+        return React.createElement('button', {
+          key: pair[0], type: 'button',
+          className: 'dsh-inquiry-viewer-tab' + (depth === pair[0] ? ' is-on' : ''),
+          onClick: function () { setDepth(pair[0]) },
+        }, pair[1])
+      }))
+      var scopeRow = React.createElement('div', { key: 'scope', className: 'dsh-inquiry-viewer-row' }, [
+        React.createElement('button', {
+          key: 's', type: 'button',
+          className: 'dsh-inquiry-viewer-tab' + (scope === 'session' ? ' is-on' : ''),
+          onClick: function () { setScope('session') },
+        }, '本会话'),
+        React.createElement('button', {
+          key: 'a', type: 'button',
+          className: 'dsh-inquiry-viewer-tab' + (scope === 'all' ? ' is-on' : ''),
+          onClick: function () { setScope('all') },
+        }, '全部会话'),
+      ])
+      var body = []
+      if (groups.length === 0) {
+        body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, '这个范围里还没有理解线。'))
+      }
+      for (var i = 0; i < groups.length; i++) {
+        var group = groups[i]
+        var groupChildren = []
+        if (depth === 'map') {
+          groupChildren.push(React.createElement('div', { key: 'meta', className: 'dsh-inquiry-viewer-meta' },
+            group.count + ' 条 · ' + group.sessions + ' 个会话' + (group.objects && group.objects.length > 0 ? ' · ' + group.objects.join('、') : '')))
+        } else {
+          for (var j = 0; j < group.entries.length; j++) {
+            var entry = group.entries[j]
+            groupChildren.push(React.createElement('div', { key: entry.id, className: 'dsh-inquiry-viewer-entry' }, [
+              React.createElement('div', { key: 'q', className: 'dsh-inquiry-viewer-q' }, '问：' + entry.question),
+              React.createElement('div', { key: 'r', className: 'dsh-inquiry-viewer-r' }, '果：' + (entry.result || '（还没写结果）')),
+              React.createElement('div', { key: 'm', className: 'dsh-inquiry-viewer-meta' }, (entry.object || '未标对象') + ' · ' + (STATUS_TEXT[entry.status] || entry.status)),
+            ]))
+          }
+        }
+        body.push(React.createElement('div', { key: group.key, className: 'dsh-inquiry-viewer-group' }, [
+          React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, group.title),
+          groupChildren,
+        ]))
+      }
+      var foot = counts
+        ? React.createElement('div', { key: 'counts', className: 'dsh-inquiry-viewer-counts' },
+          '线 ' + counts.lines + ' · 根据 ' + counts.grounds + ' · 已理解 ' + counts.confirmed + ' · 不理解 ' + counts.rejected + ' · 未决项 ' + counts.openItems)
+        : null
+      children.push(React.createElement('div', {
+        key: 'panel', className: 'dsh-inquiry-viewer', role: 'dialog', 'aria-label': '学习视图',
+      }, [head, axisRow, depthRow, scopeRow, React.createElement('div', { key: 'body' }, body), foot]))
+    }
+    if (failure !== '') {
+      children.push(React.createElement('span', { key: 'fail', className: 'dsh-inquiry-failure' }, failure))
+    }
+    return React.createElement('div', { className: 'dsh-inquiry-viewer-wrap', 'data-dsh-inquiry-viewer': sessionId }, children)
+  }
   if (typeof window !== 'undefined' && window.__ModuleLoader__ && typeof window.__ModuleLoader__.load === 'function') {
     window.__ModuleLoader__.load({
       id: 'dsh-inquiry',
@@ -630,7 +853,14 @@
                 InquiryFoldDock,
               )
             })
+            var disposeViewer = slots.inject('conversation.composer.dock', function () {
+              return slots.register(
+                { name: 'conversation.composer.dock', id: 'dsh-inquiry-viewer', order: 93 },
+                InquiryViewer,
+              )
+            })
             var disposeStyle = typeof document === 'undefined' ? function () {} : installActionsStyle(document)
+            var disposeViewStyle = typeof document === 'undefined' ? function () {} : installViewStyle(document)
             var disposeActions = slots.inject('conversation.chat.assistant-actions', function () {
               return slots.register(
                 { name: 'conversation.chat.assistant-actions', id: 'dsh-inquiry-actions', order: 30 },
@@ -639,8 +869,10 @@
             })
             return function () {
               try { disposeActions() } catch (error) { /* ignore */ }
+              try { disposeViewer() } catch (error) { /* ignore */ }
               try { dispose() } catch (error) { /* ignore */ }
               try { disposeStyle() } catch (error) { /* ignore */ }
+              try { disposeViewStyle() } catch (error) { /* ignore */ }
             }
           },
         }

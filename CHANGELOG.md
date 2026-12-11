@@ -2,6 +2,16 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [0.7.1] — 2026-12-11
+
+The reference viewer over the 0.7.0 view model. No schema change.
+
+- **A viewer in the composer dock.** `client.js` registers `dsh-inquiry-viewer` in `conversation.composer.dock` (session-scoped): it stays hidden until `GET /api/dsh-inquiry/view` confirms the session is an inquiry session (404 for any other preset), then shows a "学习视图 · N" pill. The panel switches the four axes (时间 / 问答 / 追问 / 主题), the four depths (地图 / 索引 / 论证 / 发生) and the scope (本会话 / 全部会话), and renders the groups and entries of the model. Escape closes it.
+- **The viewer is the reference, not the only one.** The host route returns the same `buildView` model that `inquiry_view` renders as Markdown; another plugin can replace the panel and keep the model.
+- **Same-session gate as the action bar.** A session the library does not know gets 404, so the pill never appears in standard sessions.
+- **Not in this slice.** Question sets (`PD-0155=D`, needs schema v5) and artifacts note export (`PD-0159=A`) move to 0.7.2.
+- Tests: `client-entry` (28, viewer gate and tabs) + `actions` (35, view route); total 411.
+
 ## [0.7.0] — 2026-12-10
 
 The first slice of the use layer: a view model and one read-only view. No schema change, no client change.

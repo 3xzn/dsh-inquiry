@@ -121,6 +121,8 @@ check('client apply registers the composer dock', registrations.includes('conver
 check('client apply registers the action slot', registrations.includes('conversation.chat.assistant-actions'))
 check('action slot id is stable', slotDefs.some((definition) => definition.id === 'dsh-inquiry-actions'),
   JSON.stringify(slotDefs.map((definition) => definition.id)))
+check('viewer registers in the composer dock', slotDefs.some((definition) => definition.id === 'dsh-inquiry-viewer'),
+  JSON.stringify(slotDefs.map((definition) => definition.id)))
 
 // 动作栏组件定义在 factory 外面，必须拿到 factory 里 require 的 React——
 // 0.6.2 真机上它引用了一个不存在的全局 React，整个槽直接崩掉（slot.crashed）。
@@ -132,7 +134,7 @@ check('action component is registered', actionIndex >= 0)
  * 组件拿到的 React 是 factory 里那一份，所以重跑一次 client.js、把 ReactRef 指到
  * 带预置状态的 stub 上，再调组件。
  */
-function renderWith(states, props = { sessionId: 'sess-1', messageId: 'msg-1' }) {
+function renderWith(states, props = { sessionId: 'sess-1', messageId: 'msg-1' }, slotId = 'dsh-inquiry-actions') {
   let index = 0
   const react = {
     createElement: (type, properties, children) => ({ type, props: properties, children }),
@@ -166,7 +168,7 @@ function renderWith(states, props = { sessionId: 'sess-1', messageId: 'msg-1' })
       },
     },
   })
-  const at = registry.findIndex((slotDefinition) => slotDefinition.id === 'dsh-inquiry-actions')
+  const at = registry.findIndex((slotDefinition) => slotDefinition.id === slotId)
   return components[at](props)
 }
 
@@ -194,6 +196,23 @@ check('inquiry session renders the bar', inquiryBar !== null)
 const inquiryFlat = JSON.stringify(inquiryBar)
 check('line label is 理解与否', inquiryFlat.includes('理解与否'), inquiryFlat.slice(0, 160))
 check('inquiry bar keeps 认可/不认可', inquiryFlat.includes('认可') && inquiryFlat.includes('不认可'))
+
+// 参考查看器：同样的会话闸门；打开后按视图模型的分组画条目。
+const viewerStates = [
+  'inquiry', 'qa', 'index', 'session',
+  {
+    counts: { lines: 3, grounds: 2, confirmed: 0, rejected: 0, openItems: 1 },
+    groups: [{ key: 'g1', title: '23:35 · 数学分析', entries: [{ id: 'l1', question: '4n 是怎么来的？', result: '安全上界', object: '线段树', status: 'proposed' }] }],
+  },
+  true, '',
+]
+const viewerBar = renderWith(viewerStates, { sessionId: 'sess-1' }, 'dsh-inquiry-viewer')
+check('viewer renders when the session is inquiry', viewerBar !== null)
+const viewerFlat = JSON.stringify(viewerBar)
+check('viewer offers the four axes', ['时间', '问答', '追问', '主题'].every((label) => viewerFlat.includes(label)), viewerFlat.slice(0, 200))
+check('viewer offers the four depths', ['地图', '索引', '论证', '发生'].every((label) => viewerFlat.includes(label)))
+check('viewer renders the model entries', viewerFlat.includes('4n 是怎么来的') && viewerFlat.includes('安全上界'))
+check('viewer hides outside inquiry sessions', renderWith(['other', 'qa', 'index', 'session', null, false, ''], { sessionId: 'sess-1' }, 'dsh-inquiry-viewer') === null)
 
 try { pkg.version } catch { /* version 只用于显示 */ }
 
