@@ -778,18 +778,24 @@
         }, '全部会话'),
       ])
       var body = []
-      if (groups.length === 0) {
+      // 换档后 view 仍是上一档的模型，新请求回来前不能按新档画：地图的组没有 entries，
+      // 切回索引时直接读 group.entries.length 会抛 TypeError，整个面板崩掉（0.7.1 真机）。
+      var stale = view === null || view.depth !== depth
+      if (stale) {
+        body.push(React.createElement('div', { key: 'loading', className: 'dsh-inquiry-viewer-empty' }, '载入中…'))
+      } else if (groups.length === 0) {
         body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, '这个范围里还没有理解线。'))
       }
-      for (var i = 0; i < groups.length; i++) {
+      for (var i = 0; stale ? false : i < groups.length; i++) {
         var group = groups[i]
         var groupChildren = []
         if (depth === 'map') {
           groupChildren.push(React.createElement('div', { key: 'meta', className: 'dsh-inquiry-viewer-meta' },
-            group.count + ' 条 · ' + group.sessions + ' 个会话' + (group.objects && group.objects.length > 0 ? ' · ' + group.objects.join('、') : '')))
+            (group.count || 0) + ' 条 · ' + (group.sessions || 0) + ' 个会话' + (group.objects && group.objects.length > 0 ? ' · ' + group.objects.join('、') : '')))
         } else {
-          for (var j = 0; j < group.entries.length; j++) {
-            var entry = group.entries[j]
+          var entries = Array.isArray(group.entries) ? group.entries : []
+          for (var j = 0; j < entries.length; j++) {
+            var entry = entries[j]
             groupChildren.push(React.createElement('div', { key: entry.id, className: 'dsh-inquiry-viewer-entry' }, [
               React.createElement('div', { key: 'q', className: 'dsh-inquiry-viewer-q' }, '问：' + entry.question),
               React.createElement('div', { key: 'r', className: 'dsh-inquiry-viewer-r' }, '果：' + (entry.result || '（还没写结果）')),

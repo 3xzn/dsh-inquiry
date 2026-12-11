@@ -201,6 +201,7 @@ check('inquiry bar keeps 认可/不认可', inquiryFlat.includes('认可') && in
 const viewerStates = [
   'inquiry', 'qa', 'index', 'session',
   {
+    axis: 'qa', depth: 'index',
     counts: { lines: 3, grounds: 2, confirmed: 0, rejected: 0, openItems: 1 },
     groups: [{ key: 'g1', title: '23:35 · 数学分析', entries: [{ id: 'l1', question: '4n 是怎么来的？', result: '安全上界', object: '线段树', status: 'proposed' }] }],
   },
@@ -213,6 +214,22 @@ check('viewer offers the four axes', ['时间', '问答', '追问', '主题'].ev
 check('viewer offers the four depths', ['地图', '索引', '论证', '发生'].every((label) => viewerFlat.includes(label)))
 check('viewer renders the model entries', viewerFlat.includes('4n 是怎么来的') && viewerFlat.includes('安全上界'))
 check('viewer hides outside inquiry sessions', renderWith(['other', 'qa', 'index', 'session', null, false, ''], { sessionId: 'sess-1' }, 'dsh-inquiry-viewer') === null)
+
+// 真机崩溃的回归：换档后、新模型回来前，view 还是上一档的形状（地图的组没有 entries）。
+// 组件必须按「载入中」画，不能拿新档去读旧模型。
+const staleStates = [
+  'inquiry', 'qa', 'index', 'session',
+  { axis: 'qa', depth: 'map', counts: { lines: 2, grounds: 0, confirmed: 0, rejected: 0, openItems: 0 }, groups: [{ key: 'g', title: '数学分析', count: 2, sessions: 1, objects: ['线段树'] }] },
+  true, '',
+]
+let staleError = null
+let staleRendered = null
+try {
+  staleRendered = renderWith(staleStates, { sessionId: 'sess-1' }, 'dsh-inquiry-viewer')
+} catch (error) {
+  staleError = error
+}
+check('a stale map model does not crash the index depth', staleError === null && JSON.stringify(staleRendered).includes('载入中'), String(staleError))
 
 try { pkg.version } catch { /* version 只用于显示 */ }
 

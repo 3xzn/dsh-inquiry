@@ -93,7 +93,15 @@ The reference viewer over the 0.7.0 model. No schema change.
 - The panel consumes the same `buildView` model through `GET /api/dsh-inquiry/view`; replacing the panel does not touch the model.
 - Tests: `client-entry` (28) + `actions` (35); total 411.
 
-## 0.7.2 — next
+## 0.7.2 — shipped (2026-12-11)
+
+The viewer crash found on the live build.
+
+- Switching depth from 地图 back to 索引 rendered the new depth against the previous model (map groups have no `entries`) and threw. The panel now shows 载入中… until the model's `depth` matches, and the entries loop tolerates a missing array.
+- Regression in `client-entry`; the same case on the 0.7.1 client throws the exact TypeError. Browser fixture evidence under `_review/0.7.1-crash/`.
+- Tests: `client-entry` 29; total 412.
+
+## 0.7.3 — next
 
 Question sets as saved selections (`PD-0155=D`, needs schema v5) and note export to `artifacts/` as derived Markdown (`PD-0159=A`). `PA-0066` is re-reviewed against the real question domain the model has now been run over.
 

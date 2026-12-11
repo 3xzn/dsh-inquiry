@@ -84,7 +84,7 @@
 - **四档**（`PD-0154=A`）：`map` 只给领域与会话计数；`index` 每条线给疑问＋一句结果；`argument` 再加根据、连接与未决；`genesis` 再加原话、意向、对象类型、领域、线间关系与 id（line / answer / message）。
 - **计数**：会话、线、根据、待确认、已理解、不理解、未决项。被取代（`superseded`）的线不进入视图，历史仍可用 `inquiry_read` 读。
 - **不预设域**：`domain` 只是过滤标签，不是层级；「把这次要看的选成一组」留到问题集（0.7.2，`PD-0155=D`）。
-- **参考查看器（0.7.1）**：`client.js` 在 `conversation.composer.dock` 注册 `dsh-inquiry-viewer`（session 作用域）。它先请求 `GET /api/dsh-inquiry/view?sessionId=…&scope=…&axis=…&depth=…`，宿主对非问学会话返回 404，客户端据此不显示；200 才出现「学习视图 · N」按钮。面板里换四轴/四档/本会话与全部会话，画的是 `buildView` 的同一份模型。数据入口与 `inquiry_view` 共用 `buildView`，换查看器只换客户端面板。
+- **参考查看器（0.7.1，0.7.2 修崩）**：`client.js` 在 `conversation.composer.dock` 注册 `dsh-inquiry-viewer`（session 作用域）。它先请求 `GET /api/dsh-inquiry/view?sessionId=…&scope=…&axis=…&depth=…`，宿主对非问学会话返回 404，客户端据此不显示；200 才出现「学习视图 · N」按钮。面板里换四轴/四档/本会话与全部会话，画的是 `buildView` 的同一份模型。换档时新请求还没回来，`view` 仍是上一档的形状（地图的组没有 `entries`），所以 `view.depth` 与所选档不一致时只显示「载入中…」，entries 循环也容忍缺失数组。
 - **笔记化**：0.7.2（`PD-0159=A`），写 artifacts 里的派发 Markdown，不在 0.7.1。
 
 ## 学习协议（常驻系统提示）
