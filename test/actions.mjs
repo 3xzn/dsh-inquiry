@@ -148,6 +148,14 @@ try {
   response = await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&scope=all`), owner)
   check('scope=all lifts the session filter', response.status === 200)
 
+  const set = mem.createQuestionSet({ name: '只看一致连续', questionIds: [question.id] })
+  response = await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&set=${encodeURIComponent(set.id)}&axis=qa`), owner)
+  data = await body(response)
+  check('view filters by question set', response.status === 200 && data.view.counts.lines === 1 && data.view.scope.setId === set.id,
+    JSON.stringify(data && data.view && data.view.scope))
+  response = await route.resource(req(`${ACTION_PATH}/view?sessionId=nope&set=${encodeURIComponent(set.id)}`), owner)
+  check('a set still 404s outside inquiry sessions', response.status === 404)
+
   response = await route.resource(req('/api/dsh-inquiry/unknown'), owner)
   check('unknown action is a 404', response.status === 404)
 

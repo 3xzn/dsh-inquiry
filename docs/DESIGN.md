@@ -26,6 +26,7 @@ Two rules keep it honest:
 
 - **An answer is a source row.** It may point at a question (`answerTo`, legacy) or stand alone; the line is what records understanding, and the old line is never edited. `supersedes` replaces a line; `subsumes` keeps the old one as a moment of a higher result. What was open stays visible as history; no status column pretends the movement did not happen.
 - **A diary line is not an event.** "Taught X today" is rejected: it contains neither what he asked nor what changed.
+- **A question carries its provenance and its predecessor.** `source_kind` separates a question he actually asked from one reconstructed out of a statement; only the former is offered for confirmation. `follows` is one explicit edge to the question or answer it continues — the chain records what was asked next, and rows without an edge stay unlabelled rather than being guessed from their object.
 
 ## 3 `portrait` — a judgment about the relation, not a profile of the person
 

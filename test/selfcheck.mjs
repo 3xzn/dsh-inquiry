@@ -6,9 +6,9 @@
  * 未答分组、trace、首轮注入、同消息去重、话题切换、stats。
  */
 
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   EVENT_KINDS,
@@ -35,6 +35,15 @@ function tableNames(home) {
   }
 }
 
+function throws(fn) {
+  try {
+    fn()
+    return false
+  } catch {
+    return true
+  }
+}
+
 // —— 迁移：v1 的 entries / sessions ——
 {
   const home = join(root, 'legacy-nonempty')
@@ -51,7 +60,7 @@ function tableNames(home) {
   check('migration: eleven tables present', tables.length === 11 && tables.every((t) => all.has(t)), tables.join(','))
   check('migration: old entries kept as entries_v1', all.has('entries_v1'))
   check('migration: old sessions kept as sessions_v1', all.has('sessions_v1'))
-  check('migration: version is 4', mem.stats().version === 4)
+  check('migration: version is 5', mem.stats().version === 5)
   mem.close()
 }
 {
@@ -448,7 +457,7 @@ try {
     check('forget refuses an event with a line', refuseEventWithLine)
 
     const wiped = v4.forgetAll('DELETE-ALL')
-    check('forgetAll reports every table', Object.keys(wiped.tables).length === 11, JSON.stringify(wiped.tables))
+    check('forgetAll reports every table', Object.keys(wiped.tables).length === 13, JSON.stringify(wiped.tables))
     check('forgetAll leaves v4 empty', v4.stats().rows.every((row) => row.count === 0))
     v4.close()
   }
@@ -514,7 +523,7 @@ try {
   mem.close()
   const reopened = openMemory({ homeDir: home })
   check('reopen keeps events', reopened.stats().rows.find((r) => r.table === 'events').count === 4)
-  check('reopen keeps version', reopened.stats().version === 4)
+  check('reopen keeps version', reopened.stats().version === 5)
   reopened.close()
 
   // 清空：另开一个库，免得毁掉上面的断言
@@ -527,6 +536,41 @@ try {
     check('forgetAll reports deleted rows', result.deleted >= 2, String(result.deleted))
     check('forgetAll leaves an empty library', wipe.stats().rows.every((row) => row.count === 0))
     wipe.close()
+  }
+
+  // 0.7.3：追问边、来源标记、问题集与笔记导出。
+  {
+    const home2 = join(root, 'v5-features')
+    const m = openMemory({ homeDir: home2 })
+    try {
+      const q1 = m.recordEvent({ sessionId: 's', kind: 'question', sourceKind: 'he_asked', question: '第一问？', quote: '第一问' })
+      const q2 = m.recordEvent({
+        sessionId: 's', kind: 'question', sourceKind: 'he_asked', follows: q1.id, question: '第二问？', quote: '第二问',
+      })
+      check('question accepts a follows edge', q2.follows === q1.id && m.read('event', q2.id)?.follows === q1.id)
+      check('follows must point at an existing event', throws(() => m.recordEvent({
+        kind: 'question', sourceKind: 'he_asked', follows: 'evt-nope', question: 'x',
+      })))
+      check('only questions carry follows', throws(() => m.recordEvent({ kind: 'observation', object: 'x', follows: q1.id })))
+      check('sourceKind is validated', throws(() => m.recordEvent({ kind: 'question', sourceKind: 'guessed', question: 'x' })))
+      check('non-questions cannot carry sourceKind', throws(() => m.recordEvent({ kind: 'observation', object: 'x', sourceKind: 'he_asked' })))
+      const set = m.createQuestionSet({ name: '集合一', questionIds: [q1.id, q2.id] })
+      check('question set stores selected questions', set.count === 2 && set.items[0].questionId === q1.id, JSON.stringify(set.items))
+      check('question set rejects unknown ids', throws(() => m.createQuestionSet({ name: '坏集合', questionIds: ['evt-nope'] })))
+      check('adding an existing question is a no-op', m.addToQuestionSet(set.id, [q1.id]).added === 0)
+      check('listQuestionSets reports counts', m.listQuestionSets().some((row) => row.id === set.id && row.count === 2))
+      const rows2 = m.viewRows()
+      check('viewRows carries questions, answers and sets',
+        rows2.questions.length === 2 && rows2.answers.length === 0 && rows2.sets.length === 1 && rows2.setItems.length === 2,
+        JSON.stringify({ q: rows2.questions.length, a: rows2.answers.length, s: rows2.sets.length, i: rows2.setItems.length }))
+      const note = m.writeNote({ name: '测试 笔记/一', content: '# 标题\n' })
+      check('writeNote writes a markdown file', existsSync(note.path) && note.bytes > 0 && note.path.endsWith('.md'))
+      check('writeNote keeps unsafe characters out of the file name', !/[\\/:*?"<>|\s]/.test(basename(note.path)))
+      m.removeQuestionSet(set.id)
+      check('removing a set keeps the questions', m.read('event', q1.id) !== null && m.listQuestionSets().length === 0)
+    } finally {
+      m.close()
+    }
   }
 } finally {
   try {

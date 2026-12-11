@@ -1,5 +1,5 @@
 /**
- * dsh-inquiry / memory.js — v4
+ * dsh-inquiry / memory.js — v5
  *
  * 内容表：events（学习过程的事件）、portrait（画像）、methods（形式案例）、materials（资料）、
  * sessions（会话状态），加上 understandings（理解线）、grounds（根据）、
@@ -20,7 +20,7 @@
  */
 
 import { DatabaseSync } from 'node:sqlite'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
@@ -29,7 +29,7 @@ export const RECORD_KINDS = ['event', 'portrait', 'method', 'material']
 export const EVENT_KINDS = ['utterance', 'question', 'answer', 'observation', 'totalization', 'source']
 export const PORTRAIT_KINDS = ['self', 'observation', 'boundary', 'goal', 'state', 'language']
 
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 const MAX_TEXT = 4000
 const GROUND_STATUS = ['active', 'refuted', 'superseded']
 const LINE_STATUS = ['proposed', 'open', 'confirmed', 'rejected', 'superseded']
@@ -79,7 +79,9 @@ CREATE TABLE IF NOT EXISTS events (
   needs_split   INTEGER NOT NULL DEFAULT 0,
   needs_review  INTEGER NOT NULL DEFAULT 0,
   supersedes    TEXT NOT NULL DEFAULT '',
-  message_id    TEXT NOT NULL DEFAULT ''
+  message_id    TEXT NOT NULL DEFAULT '',
+  follows       TEXT NOT NULL DEFAULT '',
+  source_kind   TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_events_at     ON events(at);
 CREATE INDEX IF NOT EXISTS idx_events_kind   ON events(kind);
@@ -219,6 +221,24 @@ CREATE TABLE IF NOT EXISTS message_feedback (
   note       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_mf_at ON message_feedback(at);
+
+-- 0.7.3：问题集是「选中的一组疑问」，只是索引，不是新的层级（PD-0155=D）。
+CREATE TABLE IF NOT EXISTS question_sets (
+  id          TEXT PRIMARY KEY,
+  at          INTEGER NOT NULL,
+  name        TEXT NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  session_id  TEXT NOT NULL DEFAULT '',
+  updated_at  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS question_set_items (
+  set_id      TEXT NOT NULL,
+  question_id TEXT NOT NULL,
+  ord         INTEGER NOT NULL DEFAULT 0,
+  note        TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (set_id, question_id)
+);
+CREATE INDEX IF NOT EXISTS idx_qsi_question ON question_set_items(question_id);
 `
 
 function now() {
@@ -307,19 +327,19 @@ function ensureColumn(db, table, column, definition) {
  * 迁移前备份：VACUUM INTO 生成自洽快照，并独立打开校验。
  * 备份失败就抛错，调用方不会进入事务、不会改 live 库。
  */
-function backupBeforeV4(db, dbPath) {
+function backupBeforeMigration(db, dbPath, from) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  let backupPath = join(dirname(dbPath), `learn.v3-backup-${stamp}.db`)
+  let backupPath = join(dirname(dbPath), `learn.v${from}-backup-${stamp}.db`)
   let suffix = 1
   while (existsSync(backupPath)) {
-    backupPath = join(dirname(dbPath), `learn.v3-backup-${stamp}-${suffix}.db`)
+    backupPath = join(dirname(dbPath), `learn.v${from}-backup-${stamp}-${suffix}.db`)
     suffix++
   }
   const quoted = backupPath.replace(/'/g, "''")
   try {
     db.exec(`VACUUM INTO '${quoted}'`)
   } catch (error) {
-    throw new Error(`v3→v4 备份失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`v${from}→v${SCHEMA_VERSION} 备份失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
   }
   let probe
   try {
@@ -329,7 +349,7 @@ function backupBeforeV4(db, dbPath) {
       throw new Error('备份文件 integrity_check 不是 ok')
     }
   } catch (error) {
-    throw new Error(`v3→v4 备份校验失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`v${from}→v${SCHEMA_VERSION} 备份校验失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
   } finally {
     try {
       probe?.close()
@@ -341,15 +361,15 @@ function backupBeforeV4(db, dbPath) {
 }
 
 /**
- * v3 → v4 迁移。返回本次迁移的事实（已是最新则返回 null）。
+ * v3/v4 → v5 迁移。返回本次迁移的事实（已是最新则返回 null）。
  * 关键点：v3 的 sessions 不能改名；只有 userVersion < 3 才走 v1 的 rename。
  */
-function migrateV4(db, dbPath, userVersion) {
+function migrate(db, dbPath, userVersion) {
   const from = Number(userVersion)
   if (from >= SCHEMA_VERSION) return null
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name))
   const hasEvents = tables.has('events')
-  const backupPath = from > 0 && hasEvents ? backupBeforeV4(db, dbPath) : ''
+  const backupPath = from > 0 && hasEvents ? backupBeforeMigration(db, dbPath, from) : ''
   const result = {
     from,
     to: SCHEMA_VERSION,
@@ -385,8 +405,13 @@ function migrateV4(db, dbPath, userVersion) {
     ensureColumn(db, 'events', 'needs_review', 'INTEGER NOT NULL DEFAULT 0')
     ensureColumn(db, 'events', 'supersedes', "TEXT NOT NULL DEFAULT ''")
     ensureColumn(db, 'events', 'message_id', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn(db, 'events', 'follows', "TEXT NOT NULL DEFAULT ''")
+    ensureColumn(db, 'events', 'source_kind', "TEXT NOT NULL DEFAULT ''")
     ensureColumn(db, 'portrait', 'status', "TEXT NOT NULL DEFAULT 'active'")
     ensureColumn(db, 'sessions', 'last_assistant_message_id', "TEXT NOT NULL DEFAULT ''")
+
+    // 老疑问的来历没记过：标成 unknown（保留、不删、也不进动作栏），新记录由记录者标 he_asked。
+    db.exec("UPDATE events SET source_kind = 'unknown' WHERE kind = 'question' AND source_kind = ''")
 
     const markExpr = "(length(question)-length(replace(question,'?','')) + length(question)-length(replace(question,'？','')))"
     db.exec(`UPDATE events SET needs_split = CASE
@@ -468,8 +493,10 @@ export function openMemory(options = {}) {
   db.exec('PRAGMA busy_timeout = 5000')
 
   const userVersion = Number(db.prepare('SELECT user_version AS v FROM pragma_user_version').get()?.v ?? 0)
-  const migration = migrateV4(db, dbPath, userVersion)
+  const migration = migrate(db, dbPath, userVersion)
   if (!migration) db.exec(SCHEMA)
+  // follows 索引不能写进 SCHEMA：老库的 events 表先建、后补列，索引会在补列之前执行。
+  db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
 
   const allStmt = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY at DESC`)
   const byIdStmt = (table) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`)
@@ -477,8 +504,9 @@ export function openMemory(options = {}) {
   const insertEvent = db.prepare(`
     INSERT INTO events (id, at, workspace, session_id, kind, object, object_type, domains, form, situation,
       question, grounds, connection, result, open, response, quote, answer_to, method_ref, portrait_refs, links,
-      intent, source_event, quote_start, quote_end, needs_split, needs_review, supersedes, message_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      intent, source_event, quote_start, quote_end, needs_split, needs_review, supersedes, message_id,
+      follows, source_kind)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const insertPortrait = db.prepare(`
     INSERT INTO portrait (id, at, kind, topic, content, evidence, supersedes, source, status)
@@ -552,6 +580,8 @@ export function openMemory(options = {}) {
     let sourceEvent = String(input?.sourceEvent ?? input?.source_event ?? '').trim()
     const supersedes = String(input?.supersedes ?? '').trim()
     const messageId = String(input?.messageId ?? input?.message_id ?? '').trim()
+    const follows = String(input?.follows ?? '').trim()
+    const sourceKind = String(input?.sourceKind ?? input?.source_kind ?? '').trim()
     const workspace = String(input?.workspace ?? '')
     const sessionId = String(input?.sessionId ?? input?.session_id ?? '')
     const domains = JSON.stringify(normalizeDomains(input?.domains))
@@ -587,6 +617,18 @@ export function openMemory(options = {}) {
     if (methodRef !== '' && !byId('methods', methodRef)) {
       throw new Error(`methodRef 指向的形式案例不存在：${methodRef}`)
     }
+    if (sourceKind !== '' && !['he_asked', 'reconstructed'].includes(sourceKind)) {
+      throw new Error('sourceKind 只能是 he_asked / reconstructed')
+    }
+    if (sourceKind !== '' && kind !== 'question') throw new Error('只有 question 事件可以带 sourceKind')
+    if (follows !== '') {
+      if (kind !== 'question') throw new Error('只有 question 事件可以带 follows')
+      const target = byId('events', follows)
+      if (!target) throw new Error(`follows 指向的事件不存在：${follows}`)
+      if (!['question', 'answer'].includes(target.kind)) {
+        throw new Error('follows 必须指向一条 question 或 answer 事件')
+      }
+    }
     if (supersedes !== '') {
       const target = byId('events', supersedes)
       if (!target || target.kind !== 'question') throw new Error('question.supersedes 必须指向一条 question 事件')
@@ -619,7 +661,7 @@ export function openMemory(options = {}) {
       insertEvent.run(
         utteranceId, now(), workspace, sessionId, 'utterance', fields.object, fields.objectType, domains,
         '', '', '', '', '', '', '', '', originalQuote, '', '', '[]', '[]',
-        '', '', -1, -1, 0, 0, '', '',
+        '', '', -1, -1, 0, 0, '', '', '', '',
       )
       sourceEvent = utteranceId
     }
@@ -641,6 +683,7 @@ export function openMemory(options = {}) {
         answerTo, methodRef, portraitRefs, links,
         fields.intent, kind === 'question' ? sourceEvent : '', quoteStart, quoteEnd,
         needsSplit, needsReview, kind === 'question' ? supersedes : '', kind === 'answer' ? messageId : '',
+        kind === 'question' ? follows : '', kind === 'question' ? sourceKind : '',
       )
       if (ownsTransaction) db.exec('COMMIT')
     } catch (error) {
@@ -1055,7 +1098,7 @@ export function openMemory(options = {}) {
     const tables = [
       'events', 'portrait', 'methods', 'materials', 'sessions',
       'understandings', 'grounds', 'understanding_grounds', 'line_links',
-      'contract_checks', 'message_feedback',
+      'contract_checks', 'message_feedback', 'question_sets', 'question_set_items',
     ]
     const counts = {}
     let deleted = 0
@@ -1263,7 +1306,7 @@ export function openMemory(options = {}) {
       eventRows = eventRows.filter((event) =>
         event.id === link || event.answer_to === link || event.method_ref === link ||
         event.links.includes(link) || event.portrait_refs.includes(link) ||
-        event.source_event === link || event.message_id === link ||
+        event.source_event === link || event.message_id === link || event.follows === link ||
         touchedLines.has(event.id) ||
         allLines.some((line) => touchedLines.has(line.id) && (line.question_id === event.id || line.answer_event_id === event.id)))
     }
@@ -1362,6 +1405,8 @@ export function openMemory(options = {}) {
         row.source_event ? `原话事件：${row.source_event}` : '',
         row.quote_start >= 0 ? `原话 span：${row.quote_start}-${row.quote_end}` : '',
         row.answer_to ? `回答的是：${row.answer_to}` : '',
+        row.follows ? `追问上一问/上一答：${row.follows}` : '',
+        row.source_kind ? `来源：${row.source_kind === 'he_asked' ? '他的发问' : row.source_kind === 'reconstructed' ? '从陈述里提炼（不进动作栏）' : row.source_kind}` : '',
         row.message_id ? `消息：${row.message_id}` : '',
         row.needs_split ? '标记：待拆分（多问句）' : '',
         row.needs_review ? '标记：待复核' : '',
@@ -1571,7 +1616,7 @@ export function openMemory(options = {}) {
     return db.prepare(`
       SELECT u.id, u.at, u.status, u.connection, u.result, u.open,
              u.question_id, u.answer_event_id,
-             q.question AS question, q.quote AS quote, q.object AS object
+             q.question AS question, q.quote AS quote, q.object AS object, q.source_kind AS sourceKind
       FROM understandings u
       JOIN events a ON a.id = u.answer_event_id
       LEFT JOIN events q ON q.id = u.question_id
@@ -1586,6 +1631,7 @@ export function openMemory(options = {}) {
       open: row.open,
       questionId: row.question_id,
       answerEventId: row.answer_event_id,
+      sourceKind: String(row.sourceKind ?? ''),
       question: String(row.question ?? '').trim() || String(row.object ?? '').trim() || String(row.quote ?? '').trim(),
     }))
   }
@@ -1643,6 +1689,184 @@ export function openMemory(options = {}) {
     return { lines: linesForMessage(sessionId, messageId), feedback: messageFeedbackFor(sessionId, messageId) }
   }
 
+  // -------------------------------------------------------------------------
+  // 问题集（0.7.3）：把一组疑问存成「选中的一组」，只是索引，不是层级。
+  // -------------------------------------------------------------------------
+
+  function setCounts() {
+    const rows = db.prepare('SELECT set_id AS setId, COUNT(*) AS n FROM question_set_items GROUP BY set_id').all()
+    return new Map(rows.map((row) => [String(row.setId), Number(row.n)]))
+  }
+
+  function listQuestionSets() {
+    const counts = setCounts()
+    return db.prepare(`
+      SELECT id, at, name, note, session_id AS sessionId, updated_at AS updatedAt
+      FROM question_sets ORDER BY updated_at DESC, at DESC
+    `).all().map((row) => ({
+      id: String(row.id),
+      at: Number(row.at) || 0,
+      name: String(row.name ?? ''),
+      note: String(row.note ?? ''),
+      sessionId: String(row.sessionId ?? ''),
+      updatedAt: Number(row.updatedAt) || 0,
+      count: counts.get(String(row.id)) ?? 0,
+    }))
+  }
+
+  function normalizeIds(value) {
+    const list = Array.isArray(value) ? value : normalizeDomains(value)
+    const out = []
+    for (const raw of list) {
+      const id = String(raw ?? '').trim()
+      if (id === '' || out.includes(id)) continue
+      out.push(id)
+    }
+    return out
+  }
+
+  /** 每条必须是已存在的 question 事件；不是疑问、或不存在，就报错，不静默跳过。 */
+  function assertQuestions(ids) {
+    for (const id of ids) {
+      const row = byId('events', id)
+      if (!row) throw new Error(`疑问事件不存在：${id}`)
+      if (row.kind !== 'question') throw new Error(`只能把 question 事件放进问题集：${id}`)
+    }
+  }
+
+  function readQuestionSet(setId) {
+    const id = String(setId ?? '').trim()
+    if (id === '') return null
+    const set = db.prepare(`
+      SELECT id, at, name, note, session_id AS sessionId, updated_at AS updatedAt
+      FROM question_sets WHERE id = ?
+    `).get(id)
+    if (!set) return null
+    const items = db.prepare(`
+      SELECT i.question_id AS questionId, i.ord, i.note,
+             q.question, q.object, q.at, q.follows, q.source_kind AS sourceKind
+      FROM question_set_items i
+      LEFT JOIN events q ON q.id = i.question_id
+      WHERE i.set_id = ? ORDER BY i.ord, i.rowid
+    `).all(id).map((row) => ({
+      questionId: String(row.questionId),
+      ord: Number(row.ord) || 0,
+      note: String(row.note ?? ''),
+      question: String(row.question ?? ''),
+      object: String(row.object ?? ''),
+      at: Number(row.at) || 0,
+      follows: String(row.follows ?? ''),
+      sourceKind: String(row.sourceKind ?? ''),
+    }))
+    return {
+      id: String(set.id),
+      at: Number(set.at) || 0,
+      name: String(set.name ?? ''),
+      note: String(set.note ?? ''),
+      sessionId: String(set.sessionId ?? ''),
+      updatedAt: Number(set.updatedAt) || 0,
+      count: items.length,
+      items,
+    }
+  }
+
+  function createQuestionSet({ name, note = '', sessionId = '', questionIds = [] } = {}) {
+    const title = String(name ?? '').trim().slice(0, 120)
+    if (title === '') throw new Error('问题集需要 name')
+    const ids = normalizeIds(questionIds)
+    assertQuestions(ids)
+    const id = `qset-${randomUUID()}`
+    const at = now()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare('INSERT INTO question_sets (id, at, name, note, session_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(id, at, title, String(note ?? '').slice(0, MAX_TEXT), String(sessionId ?? ''), at)
+      const insertItem = db.prepare('INSERT INTO question_set_items (set_id, question_id, ord, note) VALUES (?, ?, ?, ?)')
+      ids.forEach((questionId, index) => insertItem.run(id, questionId, index, ''))
+      db.exec('COMMIT')
+    } catch (error) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        /* ignore */
+      }
+      throw error
+    }
+    return readQuestionSet(id)
+  }
+
+  function addToQuestionSet(setId, questionIds, note = '') {
+    const set = readQuestionSet(setId)
+    if (!set) throw new Error(`问题集不存在：${setId}`)
+    const ids = normalizeIds(questionIds)
+    assertQuestions(ids)
+    const next = set.items.reduce((max, item) => Math.max(max, item.ord + 1), 0)
+    const insertItem = db.prepare('INSERT INTO question_set_items (set_id, question_id, ord, note) VALUES (?, ?, ?, ?)')
+    let added = 0
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      ids.forEach((questionId, index) => {
+        if (set.items.some((item) => item.questionId === questionId)) return
+        insertItem.run(set.id, questionId, next + index, String(note ?? '').slice(0, MAX_TEXT))
+        added++
+      })
+      db.prepare('UPDATE question_sets SET updated_at = ? WHERE id = ?').run(now(), set.id)
+      db.exec('COMMIT')
+    } catch (error) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        /* ignore */
+      }
+      throw error
+    }
+    return { added, set: readQuestionSet(set.id) }
+  }
+
+  function removeQuestionSet(setId) {
+    const set = readQuestionSet(setId)
+    if (!set) throw new Error(`问题集不存在：${setId}`)
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare('DELETE FROM question_set_items WHERE set_id = ?').run(set.id)
+      db.prepare('DELETE FROM question_sets WHERE id = ?').run(set.id)
+      db.exec('COMMIT')
+    } catch (error) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        /* ignore */
+      }
+      throw error
+    }
+    return { id: set.id, removed: set.count }
+  }
+
+  /**
+   * 写一份 artifacts 笔记。文件名带时间戳，重名加序号；内容由调用方给（Markdown 正本），
+   * 这里只管落盘。返回路径与字节数，不读回。
+   */
+  function writeNote({ name = 'note', content = '' } = {}) {
+    const dir = defaultArtifactDir(homeDir)
+    mkdirSync(dir, { recursive: true })
+    const title = String(name ?? 'note').trim() || 'note'
+    const safe = title
+      .replace(/[\\/:*?"<>|\s]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'note'
+    const date = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+    let path = join(dir, `${stamp}-${safe}.md`)
+    let suffix = 1
+    while (existsSync(path)) {
+      path = join(dir, `${stamp}-${safe}-${suffix}.md`)
+      suffix++
+    }
+    writeFileSync(path, String(content ?? ''), 'utf8')
+    return { path, bytes: Buffer.byteLength(String(content ?? ''), 'utf8') }
+  }
+
   /**
    * 使用层（0.7.0）的只读取数：会话、线（带疑问原文）、线的根据、线间关系。
    * 过滤、分轴与分档都在 view.js 里做，这里只把 SQL 集中一处、一次取全。
@@ -1652,6 +1876,16 @@ export function openMemory(options = {}) {
       SELECT session_id AS id, workspace, topic,
              first_injected_at AS firstAt, updated_at AS updatedAt
       FROM sessions ORDER BY updated_at DESC
+    `).all()
+    // 追问链要读疑问本身，包括还没回答、还没建线的那条；line 只是挂在疑问上的成果。
+    const questions = db.prepare(`
+      SELECT id, at, session_id AS sessionId, question, object, object_type AS objectType,
+             quote, intent, domains, follows, source_kind AS sourceKind, needs_review AS needsReview
+      FROM events WHERE kind = 'question' ORDER BY at ASC, rowid ASC
+    `).all()
+    const answers = db.prepare(`
+      SELECT id, answer_to AS questionId, session_id AS sessionId, at
+      FROM events WHERE kind = 'answer' ORDER BY at ASC, rowid ASC
     `).all()
     const lines = db.prepare(`
       SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText,
@@ -1673,7 +1907,11 @@ export function openMemory(options = {}) {
       SELECT from_line AS fromLine, to_line AS toLine, kind, note
       FROM line_links ORDER BY at
     `).all()
-    return { sessions, lines, grounds, links }
+    const sets = listQuestionSets()
+    const setItems = db.prepare(`
+      SELECT set_id AS setId, question_id AS questionId FROM question_set_items ORDER BY set_id, ord
+    `).all()
+    return { sessions, questions, answers, lines, grounds, links, sets, setItems }
   }
 
   /**
@@ -1777,6 +2015,12 @@ export function openMemory(options = {}) {
     setMessageFeedback,
     setLineStatusForMessage,
     actionView,
+    listQuestionSets,
+    readQuestionSet,
+    createQuestionSet,
+    addToQuestionSet,
+    removeQuestionSet,
+    writeNote,
     viewRows,
     buildInjection,
     stats,

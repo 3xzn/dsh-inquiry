@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.7.2" src="https://img.shields.io/badge/version-0.7.2-2f6fb0">
+<img alt="版本 0.7.3" src="https://img.shields.io/badge/version-0.7.3-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 406" src="https://img.shields.io/badge/tests-406-2f855a">
+<img alt="测试 438" src="https://img.shields.io/badge/tests-438-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -64,9 +64,9 @@
 
 **语言契约**：库里 active 的 `language` 画像会拼成【语言契约】放进系统提示，每步都在；删掉或归档画像后，下一轮就不再出现。助手回复里若出现全中文标题、含中文的标识符，或与上一轮逐字重复的长英文句，检查会把事实写进 `contract_checks`，并在下一轮注入一行【契约检查】。它只报事实：不阻断、不累计、不评分；正文的英文比例不检查，避免技术回答误报。
 
-**动作栏**：动作栏只出现在问学会话里（宿主路由对别的会话返回 404，客户端据此不渲染）。一条回复有理解线时多一个「理解与否」——点开是这条回复的线，逐条「理解 / 不理解」，不做一键全确认；同一行还有消息级的「认可 / 不认可」，再点一次已选的那项回到中性。确认只由用户触发：客户端调用宿主半边的同源路由，agent 工具不能写 `confirmed` / `rejected`。读走 resource 路由（宿主只放行 GET/HEAD），写走 handler 路由（POST）——0.6.3 把写也挂在 resource 上，桌面宿主一律回 405，三个按钮就都显示「没有保存」。
+**动作栏**：动作栏只出现在问学会话里（宿主路由对别的会话返回 404，客户端据此不渲染）。一条回复里有**他确实发问的那条线**（`source_kind = he_asked`）时，才多一个「理解与否」——点开是这条回复的线，逐条「理解 / 不理解」，不做一键全确认；从陈述里提炼的疑问（`reconstructed`）与老数据（`unknown`）留在库里、留在视图里，但不进动作栏。同一行还有消息级的「认可 / 不认可」，再点一次已选的那项回到中性。确认只由用户触发：客户端调用宿主半边的同源路由，agent 工具不能写 `confirmed` / `rejected`。读走 resource 路由（宿主只放行 GET/HEAD），写走 handler 路由（POST）——0.6.3 把写也挂在 resource 上，桌面宿主一律回 405，三个按钮就都显示「没有保存」。
 
-**学习视图**：输入框下方有一个「学习视图 · N」按钮，只在问学会话出现（宿主对别的模式返回 404）。点开是这条会话的理解线：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可切「本会话 / 全部会话」。它和 `inquiry_view` 用同一套视图模型——换查看器不用改模型。
+**学习视图**：输入框下方有一个「学习视图 · N」按钮，只在问学会话出现（宿主对别的模式返回 404）。点开是这条会话的理解线：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可切「本会话 / 全部会话」，有问题集时多一行问题集标签。追问轴只读显式的 `follows` 边：一条疑问指向它接着的那一问或那一答，未答的疑问也留在链上；老数据没有边就标「未标追问」，不按对象猜。它和 `inquiry_view` 用同一套视图模型——换查看器不用改模型。
 **反思**：默认每两个非琐碎真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾这几轮，把教学轮漏记的疑问、根据与理解线补上（`reflectEveryTurns` 可改）。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。想要立刻反思，敲 `/inquiry-reflect`；它和自动反思走同一条任务轮，也可以带一句重点。
 
 **整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。想要立刻整理，敲 `/inquiry-dream`；手动整理不受峰时与闲置限制。
@@ -87,10 +87,12 @@
 | `inquiry_ground` | 仅本模式 | 写一条可复用的根据；反思时用 `supersedes` 取代旧根据 |
 | `inquiry_line` | 仅本模式 | 建线、连线、或修订线（旧线保留） |
 | `inquiry_forget` | 仅本模式 | 删一条记录（event / portrait / method / material / line / ground）；纠正条与被取代的条拒绝删除；引用会被清理 |
+| `inquiry_set` | 仅本模式 | 问题集：建 / 加 / 读 / 列 / 删一组选中的疑问（只是索引，不是层级；删集合不删疑问） |
+| `inquiry_note` | 仅本模式 | 把一份视图写成 `artifacts/` 里的 Markdown 笔记，带生成时间与来源 id；同一组参数可重建 |
 | `inquiry_portrait` | 全局，只读 | 画像视图，可按主题；每条带主题标签 |
 | `inquiry_methods` | 全局，只读 | 形式案例，按内容或领域 |
 | `inquiry_open` | 全局，只读 | 四组：未答、旧回答未确认、新线未确认、旧未决文本 |
-| `inquiry_view` | 全局，只读 | 视图模型：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可过滤领域与会话；参考渲染是 Markdown，可替换 |
+| `inquiry_view` | 全局，只读 | 视图模型：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可过滤领域、会话与问题集；参考渲染是 Markdown，可替换 |
 | `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件与线；`link` 也认 ground / question / answer / line id |
 | `inquiry_read` | 全局，只读 | 按 id 读一条完整记录（event / portrait / method / material / line / ground） |
 
@@ -102,7 +104,7 @@
 
 ## 安装
 
-要求：DSH ≥ 0.2.2-rc.5，Node ≥ 22.13（`node:sqlite` 从 22.13 起免 flag）。
+要求：DSH ≥ 0.2.3-alpha.4，Node ≥ 22.13（`node:sqlite` 从 22.13 起免 flag）。
 
 `plugin_manager` 是给 agent 的工具，不是 shell 命令。桌面版从侧栏 **「插件」→「插件市场」** 安装；或者让 DSH 里的 agent 执行下面几条。下面写的是 agent 的工具调用，不是终端命令。
 
@@ -148,11 +150,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；动作栏与学习视图的会话闸门）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由、视图数据入口）、`test/views.mjs`（视图模型：四轴、四档、计数、过滤、截断与参考渲染）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。七个常跑套件全量 406 项（`node test/counts.mjs` 跑完并核对本页的徽章与这行数字，对不上就红；`test/standard-drift.mjs` 在本机装有 DSH 时另加 6 项）。
+不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；动作栏与学习视图的会话闸门、只认 he_asked、追问链与问题集标签）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取、`contract_checks`、follows 边、问题集与笔记落盘）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定、反思频率、疑问来源规则、问题集与笔记导出）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由、视图数据入口与 set 过滤）、`test/views.mjs`（视图模型：四轴、四档、计数、过滤、截断、追问链与参考渲染）、`test/standard-drift.mjs`（预设的插件清单与每个插件包对照已装的 `standard.patch.yml` 与 `node_modules`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。七个常跑套件全量 438 项（`node test/counts.mjs` 跑完并核对本页的徽章与这行数字，对不上就红；`test/standard-drift.mjs` 在本机装有 DSH 时另加 7 项）。
 
 ## 状态
 
-0.7.2（2026-12-11）修学习视图的一个崩溃：从「地图」切回其他档位时，新档位先拿上一档的模型去画（地图的组没有 entries），读 group.entries.length 抛 TypeError；现在模型档位没对齐时先显示「载入中…」，并对缺失的 entries 兜底。0.7.1 是 0.7.0 视图模型之上的参考查看器，`inquiry_view` 把同一份模型以只读方式暴露出来。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。下一步是 0.7.3：问题集（`PD-0155=D`，需 schema v5）与 artifacts 笔记导出（`PD-0159=A`）。每个版本改了什么看 [CHANGELOG.md](CHANGELOG.md)，下一步看 [docs/ROADMAP.md](docs/ROADMAP.md)。
+0.7.3（2026-12-11）先对齐 DSH 0.2.3：`dsh-tool-office` 包改名为 `dsh-tool-document`，标准清单新增 `tool-cordis`；预设清单跟着改，漂移自检也从「比 id」升级为「比每个插件包存不存在」——0.7.2 只比 id，改名漏过去，整个求索模式在真机上起不来。再补疑问这一层：`source_kind` 让从陈述里提炼的疑问不进动作栏，`events.follows` 存显式追问边（不推断），问题集把一组疑问存成命名集合，`inquiry_note` 把视图写成 artifacts 里可重建的 Markdown 笔记。schema v5 是加列加表；线上 v4 库用 `VACUUM INTO` 备份后迁移，老疑问一律标 `unknown`。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。每个版本改了什么看 [CHANGELOG.md](CHANGELOG.md)，下一步看 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 

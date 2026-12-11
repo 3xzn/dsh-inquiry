@@ -11,6 +11,19 @@ Repository tidy. No runtime change.
 - Docs consolidated: version history lives only in this file, `docs/ROADMAP.md` is forward-looking only, and the finished 0.6.0–0.6.2 construction plans are gone (git history keeps them).
 - `.githooks/pre-commit` refuses new files over 20 KB; enable it with `git config core.hooksPath .githooks`.
 
+## [0.7.3] — 2026-12-11
+
+DSH 0.2.3 compatibility and the question layer: where a question came from, an explicit follow-up edge, saved question sets, and notes. Schema v5 (additive).
+
+- **The preset could not mount on DSH 2.0.25.** The app ships dsh 0.2.3-alpha.4, where `@deepseek-ai/dsh-tool-office` became `@deepseek-ai/dsh-tool-document` and `tool-cordis` joined the standard list. The preset still declared the old package, so `mountPreset` threw `ModuleNotFoundError` and the whole 求索模式 failed to activate. The list now mirrors `standard.patch.yml` of 0.2.3. `test/standard-drift.mjs` now also checks every plugin package against the installed `node_modules` — the old comparison only matched ids, which is why the rename passed the test while the preset was dead.
+- **A question is only offered for confirmation when he asked it.** `events.source_kind` is `he_asked` (he really asked), `reconstructed` (the model distilled it from a statement) or `unknown` (legacy). The reflection prompt now starts from "is he asking at all?" and the learning protocol states the rule; `inquiry_record` refuses a `question` without `sourceKind`. The action bar renders only `he_asked` lines; reconstructed and legacy questions stay in the library and in the view. Migration marks every existing question `unknown`; nothing is deleted.
+- **Follow-up chains are explicit edges.** `events.follows` is valid on `question` only and must point at an existing `question` or `answer`. The reflection prompt tells the recorder to set it when a question continues the previous one, and not to infer it. The `followup` view axis now builds real chains: unanswered questions stay in the chain, chain entries carry their level, and a question without an edge is marked 未标追问 instead of being grouped by object.
+- **Question sets (`PD-0155=D`).** `question_sets` and `question_set_items` store a named selection of question ids — an index, not a hierarchy. `inquiry_set` creates, adds, reads, lists and removes sets (removing a set keeps the questions); `inquiry_view` and `GET /api/dsh-inquiry/view` accept `set`; the viewer shows one chip per set and filters through the same view model.
+- **Notes in `artifacts/` (`PD-0159=A`).** `inquiry_note` renders a view as Markdown, prepends generation time, axis, depth, scope and a rebuild line, appends the source line/question ids, and writes into `$DSH_HOME/storages/dsh-inquiry/artifacts/` with a timestamped, sanitized file name.
+- **Schema v5 is additive.** Existing v4 libraries migrate after a `VACUUM INTO` backup with an `integrity_check`; `events` gains `follows` and `source_kind`, and the two set tables are created. The live library (149 events / 57 questions / 65 lines after migration) migrated with backup `learn.v4-backup-2026-12-11T16-01-18-630Z.db`; old questions have no `follows` edge and are marked `unknown`.
+- Tests: `client-entry` 33, `contract` 26, `selfcheck` 150, `wirecheck` 128, `actions` 37, `views` 31, `migration-v4` 33; total 438. `standard-drift` is 7 when a DSH install is present.
+- Browser check: the real client bundle with React 18 in a local fixture; 学习视图 opens, 问答 renders lines, 追问 renders a three-question chain (levels and 未答), 地图 renders domain groups (the map groups now carry `title`, which the viewer needed), and switching 地图 → 索引 does not crash. Screenshots: `C:\Users\MR\Downloads\dsh-inquiry-viewer-qa4.png`, `dsh-inquiry-viewer-chain.png`, `dsh-inquiry-viewer-map3.png`, `dsh-inquiry-viewer-index.png`.
+
 ## [0.7.2] — 2026-12-11
 
 A crash in the viewer, found on the live build.

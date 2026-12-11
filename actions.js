@@ -93,6 +93,7 @@ export function createActionRoute(source) {
           axis: url.searchParams.get('axis') ?? undefined,
           depth: url.searchParams.get('depth') ?? undefined,
           domain: url.searchParams.get('domain') ?? undefined,
+          setId: url.searchParams.get('set') ?? undefined,
           sessionId: scope,
           k: kRaw === null ? undefined : Number(kRaw),
         })

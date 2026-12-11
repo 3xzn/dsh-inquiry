@@ -1,10 +1,12 @@
 # Roadmap
 
-Shipped releases 0.5.5–0.7.2 are recorded in [CHANGELOG.md](../CHANGELOG.md). This file is what comes next.
+Shipped releases 0.5.5–0.7.3 are recorded in [CHANGELOG.md](../CHANGELOG.md). This file is what comes next.
 
-## 0.7.3 — next
+## 0.7.4 — next
 
-Question sets as saved selections (`PD-0155=D`, needs schema v5) and note export to `artifacts/` as derived Markdown (`PD-0159=A`). `PA-0066` is re-reviewed against the real question domain the model has now been run over.
+- **`PA-0066` re-review.** Re-read the question-domain review against what the model has now been run over: the question layer of 0.7.3 (`source_kind`, `follows`, sets, notes) is the material.
+- **The viewer redesign** in `docs/DRAFT-viewer-redesign.md` is still a draft. It changes the read surface (spec-driven reading, current object as the default scope) without changing the data shape; the follow-up edge it asked for now exists.
+- **One true two-session trial.** Run a lesson and a follow-up lesson with the action bar, the viewer and a note, and record what each side wrote.
 
 ## Still open
 

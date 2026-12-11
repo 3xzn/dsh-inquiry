@@ -27,6 +27,7 @@ try {
   const q1 = mem.recordEvent({
     sessionId: 's1',
     kind: 'question',
+    sourceKind: 'he_asked',
     object: '线段树数组上界 4n',
     question: '线段树的数组为什么要开 4n？',
     quote: '4n 是怎么来的',
@@ -49,6 +50,8 @@ try {
   const q2 = mem.recordEvent({
     sessionId: 's1',
     kind: 'question',
+    sourceKind: 'he_asked',
+    follows: q1.id,
     object: '线段树数组上界 4n',
     question: '紧界是多少？',
     quote: '那紧界呢',
@@ -63,10 +66,23 @@ try {
   })
   mem.linkLines({ fromLine: l2.id, toLine: l1.id, kind: 'refines', note: '同一对象的下一个追问' })
 
+  // 接着 q2 再问一句、还没答：追问链要把未答的疑问也接上，不能只列有线的节点。
+  const q4 = mem.recordEvent({
+    sessionId: 's1',
+    kind: 'question',
+    sourceKind: 'he_asked',
+    follows: q2.id,
+    object: '线段树数组上界 4n',
+    question: 'n 不是 2 的幂时，紧界还能再收紧吗？',
+    quote: '那 n 不是 2 的幂呢',
+    domains: ['数学分析'],
+  })
+
   // 会话 2：另一领域，未决文本
   const q3 = mem.recordEvent({
     sessionId: 's2',
     kind: 'question',
+    sourceKind: 'he_asked',
     object: '协议逆向',
     question: '协议逆向从哪一层起手？',
     quote: '协议怎么逆',
@@ -107,9 +123,18 @@ try {
   check('time groups by day', time.groups.length === 1 && /^\d{4}-\d{2}-\d{2}$/.test(time.groups[0].title), JSON.stringify(time.groups.map((group) => group.title)))
 
   const follow = buildView(base, { axis: 'followup', depth: 'index' })
-  check('followup groups by object', follow.groups.length === 2, JSON.stringify(follow.groups.map((group) => group.title)))
+  check('followup builds chains from follows edges', follow.groups.length === 2, JSON.stringify(follow.groups.map((group) => group.title)))
   const chain = follow.groups.find((group) => group.title.includes('4n'))
-  check('followup keeps the chain in time order', chain.entries.length === 2 && chain.entries[0].id === l1.id && chain.entries[1].id === l2.id)
+  check('chain keeps three questions in order and levels', chain.entries.length === 3
+    && chain.entries[0].id === q1.id && chain.entries[1].id === q2.id && chain.entries[2].id === q4.id
+    && chain.entries[1].level === 1 && chain.entries[2].level === 2, JSON.stringify(chain.entries.map((entry) => [entry.id, entry.level])))
+  check('chain carries the line result', chain.entries[1].result.includes('紧界'))
+  check('chain carries the unanswered question', chain.entries[2].status === 'unanswered' && chain.entries[2].lineId === '')
+  const lone = follow.groups.find((group) => group.title.includes('协议'))
+  check('a question without follows is marked 未标追问', lone.subtitle === '未标追问', JSON.stringify(lone.subtitle))
+  check('followup counts questions and chains', follow.counts.questionEvents === 4 && follow.counts.chains === 2 && follow.counts.unanswered === 1, JSON.stringify(follow.counts))
+  const chainText = renderView(follow)
+  check('reference view renders the chain with indentation', chainText.includes('## 追问链') && chainText.includes('问：紧界是多少') && chainText.includes('未答'))
 
   const topic = buildView(base, { axis: 'topic', depth: 'index' })
   check('topic groups by first domain', topic.groups.map((group) => group.title).sort().join(',') === '数学分析,逆向工程', JSON.stringify(topic.groups.map((group) => group.title)))

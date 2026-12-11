@@ -121,8 +121,9 @@ export async function apply(ctx, config = {}) {
   register({
     name: 'inquiry_view',
     description:
-      '只读学习记忆：把理解线按一条主轴展开。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链）/ topic（主题）；'
+      '只读学习记忆：把理解线按一条主轴展开。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链：只沿显式 follows 边，含未答的疑问）/ topic（主题）；'
       + 'depth＝map（域地图）/ index（问题索引）/ argument（疑问＋根据＋连接＋结果）/ genesis（全字段）。'
+      + 'set 传问题集 id 时只取该集合里的疑问。'
       + '这是参考渲染，数据形状由视图模型给定；别的查看器可以换掉它。',
     parameters: {
       type: 'object',
@@ -132,6 +133,7 @@ export async function apply(ctx, config = {}) {
         depth: { type: 'string', enum: VIEW_DEPTHS, description: '深度，默认 index。' },
         domain: { type: 'string', description: '只按领域标签过滤。可省略。' },
         sessionId: { type: 'string', description: '只按会话过滤。可省略。' },
+        set: { type: 'string', description: '只取这个问题的集合（inquiry_set 的 id）。可省略。' },
         k: { type: 'integer', minimum: 1, maximum: 200, description: '最多列多少条线，默认 60。' },
       },
     },
@@ -142,6 +144,7 @@ export async function apply(ctx, config = {}) {
         depth: args.depth,
         domain: args.domain,
         sessionId: args.sessionId,
+        setId: args.set,
         k: args.k,
       })),
     }),

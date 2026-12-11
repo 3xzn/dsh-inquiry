@@ -98,7 +98,7 @@ try {
   console.log('  migration:', JSON.stringify(mem.migration))
   console.log('  counts:', JSON.stringify(counts))
 
-  check('version is 4', stats.version === 4, String(stats.version))
+  check('version is 5', stats.version === 5, String(stats.version))
   check('migration reports from 3', mem.migration?.from === 3, JSON.stringify(mem.migration))
   check('legacy lines = 1', mem.migration?.legacyLines === 1, JSON.stringify(mem.migration))
   check('legacy questions = 1', mem.migration?.legacyQuestions === 1, JSON.stringify(mem.migration))
@@ -124,8 +124,10 @@ try {
   ).all().map((row) => row.name))
   tableProbe.close()
   check('sessions was not renamed', !tableNames.has('sessions_v1'), [...tableNames].join(','))
-  check('new tables exist', ['understandings', 'grounds', 'understanding_grounds', 'line_links', 'contract_checks', 'message_feedback']
+  check('new tables exist', ['understandings', 'grounds', 'understanding_grounds', 'line_links', 'contract_checks', 'message_feedback', 'question_sets', 'question_set_items']
     .every((name) => tableNames.has(name)))
+  check('old questions marked unknown', mem.read('event', 'evt-q1')?.source_kind === 'unknown', String(mem.read('event', 'evt-q1')?.source_kind))
+  check('old questions have no follows edge', mem.read('event', 'evt-q1')?.follows === '', String(mem.read('event', 'evt-q1')?.follows))
 
   const backups = readdirSync(home).filter((name) => name.startsWith('learn.v3-backup-') && name.endsWith('.db'))
   check('backup file exists', backups.length === 1, backups.join(','))

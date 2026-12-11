@@ -21,6 +21,7 @@ import {
   openMemory,
 } from './memory.js'
 import { checkReply } from './contract.js'
+import { buildView, renderView } from './view.js'
 
 export const name = 'dsh-inquiry-preset'
 export const inject = ['tools', 'systemPrompt']
@@ -47,11 +48,12 @@ function reflectionPrompt(focus = '') {
   return `学习反思任务（插件排的任务轮，不是他对你说的话）。
 
 回顾上次反思以来的这几轮（它们还在上下文里），把还没记下的东西用 inquiry_record / inquiry_ground / inquiry_line 补上：
-1 发言与疑问：原话放 quote；一条发言有多个疑问，拆成多条 question，每条 question 自足。对象类型与意向写 objectType / intent，自由文本，不替对象预设理解维度。
+1 发言与疑问：原话放 quote。先判断这条发言里他是否在发问——只有他确实有一个答不上来的问题（不理解 ≡ 无法回答某个问题）才建 question。陈述、决定、评价、纠正不建 question，必要时记 observation 或 utterance。一条发言确有多个疑问才拆多条；只陈述时不拆。疑问的对象是他不理解的那个对象，不是他的论点。sourceKind 必填：他确实在发问写 he_asked；如果你仍从陈述里提炼了疑问，写 reconstructed（动作栏不显示它）。对象类型与意向写 objectType / intent，自由文本，不替对象预设理解维度。
 2 回答：答了哪条疑问，记一条 answer 事件；answerTo 可选，只用于兼容旧数据，不再强制。
 3 理解线：为每个疑问建一条 inquiry_line，写 connection / result / open；根据先用 inquiry_ground 逐条写，再把 id 挂到线。不要用一段 answer 的 grounds 代替线。
 4 线关系：依赖、对照、细化、收编用 inquiry_line action=link 记；supersedes 与 subsumes 不是一回事。
 5 形式案例：这一轮出现了可复用的形式（内容与条件都写得出），记一条形式案例；没有就跳过。
+6 追问：这条疑问若是接着上一问或上一答问的，把 inquiry_record 的 follows 指向上一条 question 或 answer 的 id；不是接着问就不填——没有显式标就不推断，也不按对象猜。
 判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
 先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「问学反思：无需记忆」，不要编。${note ? `\n他这次特别指出：${note.slice(0, 500)}` : ''}
 最后只回一行：『问学反思：已补记 N 条』或『问学反思：无需记忆』，不要解释。`
@@ -137,11 +139,13 @@ function protocolText(artifactDir) {
 
 要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
 发言、疑问、理解线三件事分开：原话是源，疑问是读出来的对象，线是「根据 → 连接 → 结果」的单元。一条发言有多个疑问，拆成多条 question；一段回答回答多个疑问，就建多条线；每条线有自己的根据、连接、结果。不要用一段散文代替三条线。
+疑问必须是他自己的发问，不是从陈述里提炼出来的；他不理解的对象才成为 question 的对象。陈述、决定、评价、纠正不建 question。sourceKind 写 he_asked（他确实在发问）或 reconstructed（从陈述里提炼）；只有 he_asked 会进动作栏。
+一条疑问接着前面问的，记录时用 follows 指向上一条 question 或 answer；没有显式标就不推断，也不按对象猜——追问链只存显式的边。
 根据用 inquiry_ground 逐条记；复用就传 id；不要把多段根据塞进一个 grounds 字段。线用 inquiry_line 建；线之间的关系用 inquiry_line action=link 记。answer 事件的 grounds/connection/result 只是源文本，结构化内容走 inquiry_ground + inquiry_line。
 对象类型与意向写 objectType / intent，自由文本。不要为了分类而分类，也不要替知识点、idea、数学能力、考试各设一套理解维度；理解的要求由具体疑问决定。
 学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。answer 不再强制 answerTo；answerTo 只用于兼容旧数据。open 里写下的未决项会出现在 inquiry_open。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
 对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
-要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。
+要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。一组疑问要一起看，用 inquiry_set 存成问题集（只是索引，不删疑问）；要一份可重建的 Markdown 笔记，用 inquiry_note 写进 ${artifactDir}（带生成时间与来源 id）。
 他要删记录时用 inquiry_forget，可删 event / portrait / method / material / line / ground；删完把 id 报给他；清空整个学习库要他逐字确认。`
 }
 
@@ -333,6 +337,8 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         response: { type: 'string', description: '仅 event：他做了什么（追问、复述、拒绝、要求换形式、自己讲一遍）。method 也用它记他的反应。' },
         quote: { type: 'string', description: '仅 event：他的原话，逐字。question 会用它建一条 utterance；span 用 quoteStart/quoteEnd。' },
         sourceEvent: { type: 'string', description: '仅 question：这条疑问从哪条 utterance 读出。省略且给了 quote 时，工具先建 utterance 再建 question。' },
+        sourceKind: { type: 'string', enum: ['he_asked', 'reconstructed'], description: '仅 question，必填：he_asked 他确实在发问；reconstructed 你从陈述里提炼的疑问（不进动作栏，不自动删）。' },
+        follows: { type: 'string', description: '仅 question：这条疑问接着哪一条问/答（上一条 question 或 answer 事件的 id）。不是接着问就省略；不要按对象猜。' },
         quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
         quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
         answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
@@ -378,6 +384,10 @@ function buildRecorder(mem, defaultMessageId = () => '') {
       if (kind === 'event') {
         const eventKind = String(args.eventKind ?? '').trim()
         if (!EVENT_KINDS.includes(eventKind)) throw new Error(`event 需要 eventKind：${EVENT_KINDS.join(' / ')}`)
+        // 疑问的来源要由记录者当场判：从陈述里提炼的疑问不算他的发问（0.7.3）。
+        if (eventKind === 'question' && !['he_asked', 'reconstructed'].includes(String(args.sourceKind ?? '').trim())) {
+          throw new Error('question 必须标 sourceKind：he_asked（他确实在发问）或 reconstructed（从陈述里提炼）')
+        }
         const explicitMessageId = String(args.messageId ?? '').trim()
         const inheritedMessageId = eventKind === 'answer' && explicitMessageId === ''
           ? String(defaultMessageId(exec?.agent) ?? '').trim()
@@ -399,6 +409,8 @@ function buildRecorder(mem, defaultMessageId = () => '') {
           response: args.response,
           quote: args.quote,
           sourceEvent: args.sourceEvent,
+          sourceKind: args.sourceKind,
+          follows: args.follows,
           quoteStart: args.quoteStart,
           quoteEnd: args.quoteEnd,
           answerTo: args.answerTo,
@@ -668,6 +680,161 @@ function buildForget(mem, logger) {
 }
 
 /**
+ * 问题集（0.7.3，PD-0155=D）：标签只当索引；问题集是「选中的一组」，不是新层级。
+ * 集合只存 question 事件 id，不改疑问本身，也不改变它在视图里的过滤方式。
+ */
+function buildSet(mem) {
+  const show = (set) => {
+    const lines = [`「${set.name}」（${set.id}）· ${set.count} 条`]
+    for (const item of set.items) {
+      lines.push(`- ${item.question || item.object || '（未写疑问）'} ｜ ${item.questionId}${item.follows ? ` ｜ 追问 ${item.follows}` : ''}`)
+    }
+    return lines.join('\n')
+  }
+  return {
+    name: 'inquiry_set',
+    description:
+      '问题集：把一组疑问存成「选中的一组」——只是索引，不是层级，不改疑问本身。'
+      + 'action=create 建集合（name，可带 questionIds）；add 把疑问加进集合；read 读一个集合；list 列出集合；remove 删集合（疑问不删）。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['create', 'add', 'read', 'list', 'remove'], description: '做什么。' },
+        name: { type: 'string', description: 'create：集合名。' },
+        setId: { type: 'string', description: 'add/read/remove：集合 id。' },
+        questionIds: { type: 'array', items: { type: 'string' }, description: 'create/add：question 事件 id（不是理解线 id）。' },
+        note: { type: 'string', description: '可选备注。' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok', 'action', 'text'],
+        properties: { ok: { type: 'boolean' }, action: { type: 'string' }, id: { type: 'string' }, text: { type: 'string' } },
+      },
+      render: (_args, value) => [{ type: 'text', text: value.text }],
+    },
+    execute: async (args) => {
+      const action = String(args?.action ?? '').trim()
+      if (action === 'create') {
+        const set = mem.createQuestionSet({ name: args?.name, note: args?.note, questionIds: args?.questionIds })
+        return { ok: true, action, id: set.id, text: `已建问题集${show(set)}` }
+      }
+      if (action === 'add') {
+        const result = mem.addToQuestionSet(args?.setId, args?.questionIds, args?.note)
+        return { ok: true, action, id: result.set.id, text: `已加入 ${result.added} 条：${show(result.set)}` }
+      }
+      if (action === 'read') {
+        const set = mem.readQuestionSet(args?.setId)
+        if (set === null) throw new Error(`问题集不存在：${args?.setId}`)
+        return { ok: true, action, id: set.id, text: show(set) }
+      }
+      if (action === 'list') {
+        const sets = mem.listQuestionSets()
+        return {
+          ok: true,
+          action,
+          text: sets.length === 0 ? '还没有问题集。' : sets.map((set) => `- ${set.name}（${set.id}）· ${set.count} 条`).join('\n'),
+        }
+      }
+      const removed = mem.removeQuestionSet(args?.setId)
+      return { ok: true, action, id: removed.id, text: `已删问题集 ${removed.id}（${removed.removed} 条；疑问本身还在）` }
+    },
+  }
+}
+
+/**
+ * 笔记导出（0.7.3，PD-0159=A）：artifacts 里的 Markdown 是正本，可重建、带来源与生成时间。
+ * 内容由 view.js 的 renderView 生成；本工具只补生成信息与来源 id，再落盘。
+ */
+function buildNote(mem, artifactDir) {
+  const stamp = (value) => {
+    const date = new Date(value)
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+  return {
+    name: 'inquiry_note',
+    description:
+      `把学习视图写成一份 artifacts 笔记（Markdown 正本，目录 ${artifactDir}）：带生成时间、读法、范围与来源 id，可重建。`
+      + '参数与 inquiry_view 相同；title 是笔记名，set 传问题集 id。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', description: '笔记名（也是文件名前缀）。可省略，默认带时间。' },
+        axis: { type: 'string', enum: ['time', 'qa', 'followup', 'topic'], description: '主轴，默认 qa。' },
+        depth: { type: 'string', enum: ['map', 'index', 'argument', 'genesis'], description: '深度，默认 index。' },
+        domain: { type: 'string', description: '只按领域标签过滤。可省略。' },
+        sessionId: { type: 'string', description: '只按会话过滤。可省略。' },
+        set: { type: 'string', description: '只取这个问题的集合（inquiry_set 的 id）。可省略。' },
+        k: { type: 'integer', minimum: 1, maximum: 200, description: '最多列多少条，默认 60。' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok', 'path', 'bytes', 'lines'],
+        properties: {
+          ok: { type: 'boolean' },
+          path: { type: 'string' },
+          bytes: { type: 'number' },
+          lines: { type: 'number' },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: `笔记已写入 ${value.path}（${value.bytes} 字节，${value.lines} 条）` }],
+    },
+    execute: async (args) => {
+      const view = buildView(mem.viewRows(), {
+        axis: args?.axis,
+        depth: args?.depth,
+        domain: args?.domain,
+        sessionId: args?.sessionId,
+        setId: args?.set,
+        k: args?.k,
+      })
+      const title = String(args?.title ?? '').trim() || `问学笔记 ${stamp(view.generatedAt)}`
+      const lineIds = []
+      const questionIds = []
+      for (const entry of view.entries) {
+        if (entry.kind === 'question') {
+          if (!questionIds.includes(entry.id)) questionIds.push(entry.id)
+          if (entry.lineId !== '' && !lineIds.includes(entry.lineId)) lineIds.push(entry.lineId)
+        } else {
+          if (!lineIds.includes(entry.id)) lineIds.push(entry.id)
+          if (entry.questionId && !questionIds.includes(entry.questionId)) questionIds.push(entry.questionId)
+        }
+      }
+      const scope = []
+      if (view.scope.sessionId !== '') scope.push(`会话 ${view.scope.sessionId}`)
+      if (view.scope.domain !== '') scope.push(`领域 ${view.scope.domain}`)
+      if (view.scope.setId !== '') scope.push(`问题集 ${view.scope.setId}`)
+      const shortList = (ids) => (ids.length <= 20 ? ids.join('、') : `${ids.slice(0, 20).join('、')}…（共 ${ids.length} 条）`)
+      const header = [
+        `# ${title}`,
+        '',
+        `> 生成：${stamp(view.generatedAt)} ｜ 读法：${view.axis} · ${view.depth} ｜ 范围：${scope.length > 0 ? scope.join('；') : '全部'}`,
+        `> 重建：用 inquiry_note 传同一组参数（axis=${view.axis} depth=${view.depth}${view.scope.setId !== '' ? ` set=${view.scope.setId}` : ''}${view.scope.sessionId !== '' ? ` sessionId=${view.scope.sessionId}` : ''}）`,
+        '',
+      ].join('\n')
+      const footer = [
+        '',
+        '## 来源 id',
+        `- 理解线 ${lineIds.length}：${lineIds.length > 0 ? shortList(lineIds) : '（无）'}`,
+        `- 疑问 ${questionIds.length}：${questionIds.length > 0 ? shortList(questionIds) : '（无）'}`,
+        '',
+      ].join('\n')
+      const written = mem.writeNote({ name: title, content: `${header}\n${renderView(view)}\n${footer}` })
+      return { ok: true, path: written.path, bytes: written.bytes, lines: view.entries.length }
+    },
+  }
+}
+
+/**
  * @param {import('@deepseek-ai/cordis').Context} ctx
  * @param {{homeDir?: string}} [config]
  */
@@ -711,6 +878,8 @@ export async function apply(ctx, config = {}) {
   ctx.effect(() => ctx.tools.register(buildGround(mem)))
   ctx.effect(() => ctx.tools.register(buildLine(mem)))
   ctx.effect(() => ctx.tools.register(buildForget(mem, ctx.logger)))
+  ctx.effect(() => ctx.tools.register(buildSet(mem)))
+  ctx.effect(() => ctx.tools.register(buildNote(mem, artifactDir)))
 
   const reflectEnabled = config.reflect !== false
   const dreamEnabled = config.dream !== false

@@ -7,7 +7,7 @@
  * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\wirecheck.mjs
  */
 
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -105,11 +105,13 @@ try {
   check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('【本轮契约】'))
   check('protocol requires a search before external claims', protocolSection.text.includes('先检索') && protocolSection.text.includes('web_search'))
   check('contract section is empty without a language portrait', contractSection.text() === '')
-  check('four preset tools registered', tools.length === 4, tools.map((tool) => tool.name).join(','))
+  check('six preset tools registered', tools.length === 6, tools.map((tool) => tool.name).join(','))
   const recorder = tools.find((tool) => tool.name === 'inquiry_record')
   const grounder = tools.find((tool) => tool.name === 'inquiry_ground')
   const liner = tools.find((tool) => tool.name === 'inquiry_line')
   const forgetter = tools.find((tool) => tool.name === 'inquiry_forget')
+  const setter = tools.find((tool) => tool.name === 'inquiry_set')
+  const noter = tools.find((tool) => tool.name === 'inquiry_note')
   check('recorder registered', recorder !== undefined)
   check('ground tool registered', grounder !== undefined)
   check('line tool registered', liner !== undefined)
@@ -153,6 +155,7 @@ try {
   const question = await recorder.execute({
     kind: 'event',
     eventKind: 'question',
+    sourceKind: 'he_asked',
     object: '一致连续',
     domains: ['数学分析'],
     question: '为什么 δ 不能依赖 x？',
@@ -195,6 +198,36 @@ try {
     threw = true
   }
   check('record portrait without portraitKind throws', threw)
+
+  // 0.7.3：疑问的来源必填；追问边；问题集；笔记导出。
+  threw = false
+  try {
+    await recorder.execute({ kind: 'event', eventKind: 'question', object: '一致连续', question: '没标来源的疑问？' }, exec)
+  } catch {
+    threw = true
+  }
+  check('question without sourceKind throws', threw)
+  const follow = await recorder.execute({
+    kind: 'event',
+    eventKind: 'question',
+    sourceKind: 'he_asked',
+    follows: question.id,
+    object: '一致连续',
+    question: '那 ε 是谁给的？',
+    quote: '那 ε 是谁给的',
+  }, exec)
+  check('record keeps a follows edge', follow.ok === true && follow.id.startsWith('evt-'), JSON.stringify(follow))
+  const set = await setter.execute({
+    action: 'create',
+    name: '一致连续 · 追问',
+    questionIds: [question.id, follow.id],
+  }, exec)
+  check('inquiry_set creates a set', set.ok === true && set.text.includes('2 条'), JSON.stringify(set))
+  check('inquiry_set reads the questions back', (await setter.execute({ action: 'read', setId: set.id }, exec)).text.includes('δ 不能依赖 x'))
+  const note = await noter.execute({ title: '笔记测试', axis: 'qa', depth: 'index' }, exec)
+  check('inquiry_note writes a markdown file', note.ok === true && existsSync(note.path) && note.path.endsWith('.md'), JSON.stringify(note))
+  const noteText = existsSync(note.path) ? readFileSync(note.path, 'utf8') : ''
+  check('note carries generation time and source ids', noteText.includes('生成：') && noteText.includes('## 来源 id') && noteText.includes('δ 不能依赖 x'))
 
   // —— 删除路径 ——
   check('forget schema lists all kinds', forgetter.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,line,ground,all')
@@ -322,6 +355,7 @@ try {
   const bindQuestion = await recorder.execute({
     kind: 'event',
     eventKind: 'question',
+    sourceKind: 'he_asked',
     object: '一致连续',
     question: '为什么 δ 不依赖 x？',
     quote: '为什么一致连续里 δ 不依赖 x？',
@@ -366,6 +400,7 @@ try {
   await recorder.execute({
     kind: 'event',
     eventKind: 'question',
+    sourceKind: 'he_asked',
     object: 'Android 定位权限',
     question: 'Android 15 的定位权限现在怎么写？',
     quote: 'Android 15 的定位权限现在怎么写？',

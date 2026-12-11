@@ -53,7 +53,7 @@ function pluginsOf(source) {
 }
 
 /** 从 app.asar 里读一个文件，不解包整个归档。 */
-function readAsarFile(asarPath, innerPath) {
+function readAsarTree(asarPath) {
   const fd = openSync(asarPath, 'r')
   try {
     // 头：[uint32 4][uint32 headerSize][uint32 4][uint32 jsonSize][json...]，数据区从 8 + headerSize 开始
@@ -64,7 +64,16 @@ function readAsarFile(asarPath, innerPath) {
     if (jsonSize <= 0 || jsonSize > 64 * 1024 * 1024) throw new Error(`asar 头不像 asar：jsonSize=${jsonSize}`)
     const jsonBuf = Buffer.alloc(jsonSize)
     readSync(fd, jsonBuf, 0, jsonSize, 16)
-    const tree = JSON.parse(jsonBuf.toString('utf8'))
+    return { tree: JSON.parse(jsonBuf.toString('utf8')), headerSize }
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function readAsarFile(asarPath, innerPath) {
+  const fd = openSync(asarPath, 'r')
+  try {
+    const { tree, headerSize } = readAsarTree(asarPath)
     let node = tree
     for (const segment of innerPath.split('/').filter(Boolean)) {
       node = node?.files?.[segment]
@@ -78,6 +87,34 @@ function readAsarFile(asarPath, innerPath) {
   } finally {
     closeSync(fd)
   }
+}
+
+/**
+ * 预设里写下的包名在整个安装里存不存在。
+ *
+ * 0.7.3 真机翻车的原因：DSH 2.0.25 把 `@deepseek-ai/dsh-tool-office` 改名成
+ * `@deepseek-ai/dsh-tool-document`，预设还写着旧名，`mountPreset` 抛
+ * `ModuleNotFoundError`，整个求索模式起不来。只比 id 抓不到这种错，必须比包名。
+ */
+function packageNamesOf(source) {
+  const names = []
+  for (const match of String(source ?? '').matchAll(/^\s*name:\s*['"]?(@deepseek-ai\/[^'"\s]+)['"]?\s*$/gm)) {
+    const full = match[1]
+    const parts = full.split('/')
+    const pkg = parts.slice(0, 2).join('/')
+    if (!names.includes(pkg)) names.push(pkg)
+  }
+  return names
+}
+
+/** 预设行里的插件包必须在安装的 node_modules 里；本地包（dsh-inquiry）与 cordis:group 跳过。 */
+function missingPackages(source, tree) {
+  const missing = []
+  for (const name of packageNamesOf(source)) {
+    const [scope, pkg] = name.split('/')
+    if (!tree?.files?.node_modules?.files?.[scope]?.files?.[pkg]) missing.push(name)
+  }
+  return missing
 }
 
 function candidates() {
@@ -128,6 +165,11 @@ if (standard === null) {
   check('no standard row missing from inquiry', missing.length === 0, `缺 ${missing.join(', ')}`)
   if (extra.length > 0) console.log(`  info  问学多出的行（正常）：${extra.join(', ')}`)
   console.log(`  info  白名单（故意没抄）：${WHITELIST.join(', ')}`)
+
+  // 只比 id 抓不到改名：0.7.3 的 tool-office → tool-document 就是这样漏过去的。
+  const tree = readAsarTree(standard.where.split('!')[0]).tree
+  const absent = missingPackages(localSource, tree)
+  check('every preset package is installed', absent.length === 0, `缺包 ${absent.join(', ')}`)
 }
 
 done()

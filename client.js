@@ -449,7 +449,12 @@
     if (known !== 'inquiry') return null
 
     // 线数据是异步来的：先按空数组渲染，拿到数据后「理解与否」自己出现。
-    var lines = view && Array.isArray(view.lines) ? view.lines : []
+    // 0.7.3：只认 he_asked（他确实在发问）的线；reconstructed（从陈述里提炼）与老数据 unknown 不进动作栏。
+    var rawLines = view && Array.isArray(view.lines) ? view.lines : []
+    var lines = []
+    for (var li = 0; li < rawLines.length; li++) {
+      if (rawLines[li] && rawLines[li].sourceKind === 'he_asked') lines.push(rawLines[li])
+    }
     var feedback = view && view.feedback && view.feedback.verdict ? String(view.feedback.verdict) : ''
     var total = 0
     var understood = 0
@@ -652,7 +657,7 @@
 
   var AXES = [['time', '时间'], ['qa', '问答'], ['followup', '追问'], ['topic', '主题']]
   var DEPTHS = [['map', '地图'], ['index', '索引'], ['argument', '论证'], ['genesis', '发生']]
-  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决' }
+  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决', unanswered: '未答' }
 
   function InquiryViewer(props) {
     var React = ReactRef
@@ -670,6 +675,9 @@
     var scopeState = React.useState('session')
     var scope = scopeState[0]
     var setScope = scopeState[1]
+    var setState = React.useState('')
+    var setId = setState[0]
+    var setSetId = setState[1]
     var viewState = React.useState(null)
     var view = viewState[0]
     var setView = viewState[1]
@@ -692,6 +700,7 @@
         + '&axis=' + encodeURIComponent(axis)
         + '&depth=' + encodeURIComponent(depth)
         + '&k=120'
+        + (setId !== '' ? '&set=' + encodeURIComponent(setId) : '')
       fetch(url, { credentials: 'same-origin' })
         .then(function (response) {
           return response.json().catch(function () { return {} }).then(function (data) {
@@ -719,7 +728,7 @@
           }
         })
       return function () { alive = false }
-    }, [sessionId, axis, depth, scope])
+    }, [sessionId, axis, depth, scope, setId])
 
     React.useEffect(function () {
       if (!open) return undefined
@@ -777,6 +786,32 @@
           onClick: function () { setScope('all') },
         }, '全部会话'),
       ])
+      var setRow = null
+      var sets = view && Array.isArray(view.sets) ? view.sets : []
+      if (sets.length > 0) {
+        setRow = React.createElement('div', { key: 'sets', className: 'dsh-inquiry-viewer-row' }, [
+          React.createElement('span', { key: 'label', className: 'dsh-inquiry-viewer-meta' }, '问题集'),
+          React.createElement('button', {
+            key: 'none', type: 'button',
+            className: 'dsh-inquiry-viewer-tab' + (setId === '' ? ' is-on' : ''),
+            onClick: function () { setSetId('') },
+          }, '全部'),
+        ].concat(sets.map(function (set) {
+          return React.createElement('button', {
+            key: set.id, type: 'button',
+            className: 'dsh-inquiry-viewer-tab' + (setId === set.id ? ' is-on' : ''),
+            title: set.id,
+            onClick: function () {
+              if (setId === set.id) {
+                setSetId('')
+              } else {
+                setSetId(set.id)
+                setScope('all')
+              }
+            },
+          }, set.name + ' · ' + set.count)
+        })))
+      }
       var body = []
       // 换档后 view 仍是上一档的模型，新请求回来前不能按新档画：地图的组没有 entries，
       // 切回索引时直接读 group.entries.length 会抛 TypeError，整个面板崩掉（0.7.1 真机）。
@@ -796,10 +831,18 @@
           var entries = Array.isArray(group.entries) ? group.entries : []
           for (var j = 0; j < entries.length; j++) {
             var entry = entries[j]
-            groupChildren.push(React.createElement('div', { key: entry.id, className: 'dsh-inquiry-viewer-entry' }, [
+            var chain = entry.kind === 'question'
+            var meta = (entry.object || '未标对象') + ' · ' + (STATUS_TEXT[entry.status] || entry.status)
+            if (chain && entry.level > 0) meta = '追问 ' + entry.level + ' · ' + meta
+            if (entry.needsReview) meta = meta + ' · 待复核'
+            groupChildren.push(React.createElement('div', {
+              key: entry.id,
+              className: 'dsh-inquiry-viewer-entry',
+              style: chain && entry.level > 0 ? { marginLeft: (entry.level * 12) + 'px' } : undefined,
+            }, [
               React.createElement('div', { key: 'q', className: 'dsh-inquiry-viewer-q' }, '问：' + entry.question),
               React.createElement('div', { key: 'r', className: 'dsh-inquiry-viewer-r' }, '果：' + (entry.result || '（还没写结果）')),
-              React.createElement('div', { key: 'm', className: 'dsh-inquiry-viewer-meta' }, (entry.object || '未标对象') + ' · ' + (STATUS_TEXT[entry.status] || entry.status)),
+              React.createElement('div', { key: 'm', className: 'dsh-inquiry-viewer-meta' }, meta),
             ]))
           }
         }
@@ -810,11 +853,13 @@
       }
       var foot = counts
         ? React.createElement('div', { key: 'counts', className: 'dsh-inquiry-viewer-counts' },
-          '线 ' + counts.lines + ' · 根据 ' + counts.grounds + ' · 已理解 ' + counts.confirmed + ' · 不理解 ' + counts.rejected + ' · 未决项 ' + counts.openItems)
+          '线 ' + counts.lines + ' · 疑问 ' + (counts.questionEvents || 0) + ' · 未答 ' + (counts.unanswered || 0)
+          + (axis === 'followup' ? ' · 链 ' + (counts.chains || 0) : '')
+          + ' · 根据 ' + counts.grounds + ' · 已理解 ' + counts.confirmed + ' · 不理解 ' + counts.rejected + ' · 未决项 ' + counts.openItems)
         : null
       children.push(React.createElement('div', {
         key: 'panel', className: 'dsh-inquiry-viewer', role: 'dialog', 'aria-label': '学习视图',
-      }, [head, axisRow, depthRow, scopeRow, React.createElement('div', { key: 'body' }, body), foot]))
+      }, [head, axisRow, depthRow, scopeRow, setRow, React.createElement('div', { key: 'body' }, body), foot]))
     }
     if (failure !== '') {
       children.push(React.createElement('span', { key: 'fail', className: 'dsh-inquiry-failure' }, failure))
