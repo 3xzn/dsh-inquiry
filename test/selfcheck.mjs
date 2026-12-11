@@ -17,16 +17,9 @@ import {
   defaultArtifactDir,
   openMemory,
 } from '../memory.js'
+import { createHarness } from './harness.mjs'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('selfcheck')
 
 const root = mkdtempSync(join(tmpdir(), 'dsh-inquiry-'))
 console.log(`root: ${root}`)
@@ -544,9 +537,4 @@ try {
   rmSync(root, { recursive: true, force: true })
 }
 
-if (failures > 0) {
-  console.log(`\nFAILED: ${failures}`)
-  process.exitCode = 1
-} else {
-  console.log('\nALL CHECKS PASSED')
-}
+done()

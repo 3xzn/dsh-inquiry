@@ -11,16 +11,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { openMemory } from '../memory.js'
+import { createHarness } from './harness.mjs'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('migration-v4')
 
 const V3_SCHEMA = `
 CREATE TABLE events (
@@ -169,9 +162,4 @@ try {
   rmSync(root, { recursive: true, force: true })
 }
 
-if (failures > 0) {
-  console.log(`\nFAILED: ${failures}`)
-  process.exitCode = 1
-} else {
-  console.log('\nALL MIGRATION CHECKS PASSED')
-}
+done()

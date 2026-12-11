@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-  <img alt="版本 0.6.2" src="https://img.shields.io/badge/version-0.6.2-2f6fb0">
+  <img alt="版本 0.7.2" src="https://img.shields.io/badge/version-0.7.2-2f6fb0">
   <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-  <img alt="测试 412" src="https://img.shields.io/badge/tests-412-2f855a">
+  <img alt="测试 406" src="https://img.shields.io/badge/tests-406-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -148,27 +148,20 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 npm test
 ```
 
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；动作栏与学习视图的会话闸门）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由、视图数据入口）、`test/views.mjs`（视图模型：四轴、四档、计数、过滤、截断与参考渲染）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。全量 412 项。
+不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；动作栏与学习视图的会话闸门）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取与 `contract_checks`）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定与反思频率）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由、视图数据入口）、`test/views.mjs`（视图模型：四轴、四档、计数、过滤、截断与参考渲染）、`test/standard-drift.mjs`（预设的插件清单对照已装的 `standard.patch.yml`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。七个常跑套件全量 406 项（`node test/counts.mjs` 跑完并核对本页的徽章与这行数字，对不上就红；`test/standard-drift.mjs` 在本机装有 DSH 时另加 6 项）。
 
 ## 状态
 
-0.7.2 修学习视图的一个崩溃：从「地图」切回其他档位时，新档位先拿上一档的模型去画（地图的组没有 entries），读 group.entries.length 抛 TypeError；现在模型档位没对齐时先显示「载入中…」，并对缺失的 entries 兜底。0.7.1 是参考查看器：输入框下方多一个「学习视图 · N」按钮（只在问学会话出现，宿主 404 时不显示），点开按四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生）切换，可看本会话或全部会话；数据来自同一套视图模型，换查看器不动模型。0.7.0 是使用层第一刀：视图模型与只读查看。`memory.viewRows()` 一次取齐会话、线（带疑问原文）、线的根据与线间关系；`view.js` 的 `buildView` 只做过滤、分轴、分档，`renderView` 是参考渲染。四轴：时间（按天）/ 问答（按回复）/ 追问（按对象、时间正序）/ 主题（按第一个领域）；四档：地图（领域与会话计数）→ 索引（疑问＋一句结果）→ 论证（＋根据、连接、未决）→ 发生（＋原话、意向、关系与 id）。新增只读工具 `inquiry_view`。0.6.4 修第二次真机会话暴露的三处：动作栏只在问学会话渲染；三个按钮全报「没有保存」是因为宿主的 resource 路由只放行 GET/HEAD，写入改为 handler 路由（POST）；「理解了」改名「理解与否」。契约摘要每轮注入已由真机确认。0.6.3 修第一次真机会话暴露的四处：动作栏路由改为等 `webServer` 服务出现再注册；消息级「认可/不认可」在线的数据回来之前就先渲染；宿主给中文会话起了英文名时用第一条疑问的对象改回中文名；新增软检查 `search_first`，并在每个真实用户轮前插入一行【本轮契约】。0.6.2 是动作栏：消息→理解线、逐线确认、消息级认可，以及只有当前用户的浏览器能调的宿主路由。0.6.1 是契约层：语言契约进系统提示，检查在 `session/event` 的助手消息上跑，三条软规则只把事实写进 `contract_checks`，下一轮最多注入一行【契约检查】。反思默认每 2 个非琐碎轮一次；新增 `/inquiry-reflect` 与 `/inquiry-dream`。不加表、不改 schema。
-
-0.6.0 是数据层：schema v4 加理解线、可寻址根据与线关系；v3 先备份再原地迁移，`sessions` 不改名，27 条旧回答迁成 legacy 线。旧 `grounds` 文本留在事件里，不建 legacy 根据行（质量门禁）。新增 `inquiry_ground` 与 `inquiry_line`；`answerTo` 不再必填。没有客户端、语言检查、动作栏或查看器。测试：新增 `migration-v4`，其余套件照跑。
-
-0.5.9 让客户端半边真正到达浏览器：宿主只把名字正好是包名的 Loader 行当成客户端行，而两行都是子路径（`dsh-inquiry/host`、`dsh-inquiry/preset`），所以 `client.js` 从来没被发出去、折叠也从来没运行。现在 bundle patch 挂的是 `dsh-inquiry`（解析到宿主半边），`./preset` 仍是单独导出；新增 `test/client-entry.mjs`（8 项）钉住这条接线。0.5.8 是公开文档版：蓝图改成自足的论证，按作者关于理解怎样发生的原文顺序，把知识点/idea 讲成两个不同的理解对象，而不是同一个对象的两个层级；不再依赖本机路径、会话 id 或内部决策编号；隐私表述改正；补了 CONTRIBUTING 与 SECURITY。没有运行时代码改动。0.5.7 让客户端折叠真正跑起来：0.5.6 找的是 `data-slot` 容器，宿主并不渲染它，所以折叠从未触发；真实的流容器是 `div[data-chat-flow]`。任务回复加了 `问学反思：` / `问学整理：` 前缀，meow-memory 的无操作反思不会被误折；旧轮的 `已补记` / `整理：` 仍兼容。语言画像不再按主题过滤。0.5.6 修了折叠的节点类型、整理无限重排、七个字问题被当琐碎、`answerTo`/`supersedes` 的完整性、`inquiry_open` 纳入 `open` 文本、画像按主题作用域，以及 Node 下限（22.13）。0.5.5 把项目名恢复为「问学」：0.5.4 只该改 Agent 预设的显示名，不该动项目名；预设显示名仍是「求索模式」。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。
+0.7.2（2026-12-11）修学习视图的一个崩溃：从「地图」切回其他档位时，新档位先拿上一档的模型去画（地图的组没有 entries），读 group.entries.length 抛 TypeError；现在模型档位没对齐时先显示「载入中…」，并对缺失的 entries 兜底。0.7.1 是 0.7.0 视图模型之上的参考查看器，`inquiry_view` 把同一份模型以只读方式暴露出来。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。下一步是 0.7.3：问题集（`PD-0155=D`，需 schema v5）与 artifacts 笔记导出（`PD-0159=A`）。每个版本改了什么看 [CHANGELOG.md](CHANGELOG.md)，下一步看 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
 
 - [docs/INTENT.md](docs/INTENT.md) — 蓝图：主旨、取舍与没有统一判据的地方（正本）
 - [docs/DESIGN.md](docs/DESIGN.md) — 内容表与理解线背后的实现取舍
 - [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
-- [docs/PLAN-0.6.0.md](docs/PLAN-0.6.0.md) — 0.6.0 数据层施工方案与迁移记录
-- [docs/PLAN-0.6.1.md](docs/PLAN-0.6.1.md) — 0.6.1 契约层施工方案
-- [docs/PLAN-0.6.2.md](docs/PLAN-0.6.2.md) — 0.6.2 动作栏施工方案
 - [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
 - [docs/DEMO.md](docs/DEMO.md) — 脱敏的两会话演示：第二次首轮注入了什么、回答的起手式怎么变
-- [CHANGELOG.md](CHANGELOG.md)
+- [CHANGELOG.md](CHANGELOG.md) — 每个版本改了什么
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md)
 

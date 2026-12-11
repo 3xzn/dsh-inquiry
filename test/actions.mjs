@@ -9,16 +9,9 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { openMemory } from '../memory.js'
 import { createActionRoute, createActionWrites, ACTION_PATH } from '../actions.js'
+import { createHarness } from './harness.mjs'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('actions')
 
 const dir = mkdtempSync(join(tmpdir(), 'dsh-inquiry-actions-'))
 const mem = openMemory({ homeDir: dir })
@@ -224,5 +217,4 @@ try {
   rmSync(dir, { recursive: true, force: true })
 }
 
-console.log(failures === 0 ? '\nALL ACTION CHECKS PASSED' : `\n${failures} ACTION CHECK(S) FAILED`)
-process.exit(failures === 0 ? 0 : 1)
+done()

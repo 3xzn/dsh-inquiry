@@ -4,16 +4,9 @@
  */
 
 import { CONTRACT_RULES, checkReply, looksLikeIdentifier } from '../contract.js'
+import { createHarness } from './harness.mjs'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('contract')
 
 function rule(checks, name) {
   return checks.find((item) => item.rule === name)
@@ -98,9 +91,4 @@ console.log('contract rules:', CONTRACT_RULES.join(', '))
   check('whitespace returns no checks', checkReply('   \n').length === 0)
 }
 
-if (failures > 0) {
-  console.log(`\nFAILED: ${failures}`)
-  process.exitCode = 1
-} else {
-  console.log('\nALL CHECKS PASSED')
-}
+done()

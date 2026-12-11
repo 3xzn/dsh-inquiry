@@ -12,19 +12,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openMemory } from '../memory.js'
+import { createHarness } from './harness.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('wirecheck')
 
 const root = mkdtempSync(join(tmpdir(), 'dsh-inquiry-wire-'))
 const shimDir = join(root, 'node_modules', '@deepseek-ai', 'dsh-llm')
@@ -718,9 +711,4 @@ try {
   }
 }
 
-if (failures > 0) {
-  console.log(`\nFAILED: ${failures}`)
-  process.exitCode = 1
-} else {
-  console.log('\nALL CHECKS PASSED')
-}
+done()

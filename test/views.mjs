@@ -8,16 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openMemory } from '../memory.js'
 import { buildView, renderView, VIEW_AXES, VIEW_DEPTHS } from '../view.js'
+import { createHarness } from './harness.mjs'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('views')
 
 const dir = mkdtempSync(join(tmpdir(), 'dsh-inquiry-views-'))
 const mem = openMemory({ homeDir: dir })
@@ -150,9 +143,4 @@ try {
   rmSync(dir, { recursive: true, force: true })
 }
 
-console.log('')
-if (failures > 0) {
-  console.log(`${failures} VIEW CHECK(S) FAILED`)
-  process.exit(1)
-}
-console.log('ALL VIEW CHECKS PASSED')
+done()

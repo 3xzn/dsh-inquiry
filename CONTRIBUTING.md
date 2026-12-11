@@ -10,7 +10,7 @@
 
 - Bug reports: DSH version, Node version, operating system, what you did, what happened, and the smallest log excerpt that shows it. Scrub personal data first.
 - Compatibility fixes: a DSH release that changes the client DOM or the preset API, or a course/level/progress/exam plugin that should coexist with this one.
-- Tests and docs: the three Node checks and the browser fold fixture are small enough to extend.
+- Tests and docs: the Node checks and the browser fold fixture are small enough to extend.
 - Accessibility and wording fixes that keep the argument intact.
 
 Keep a pull request focused on one change. If it changes a claim in the blueprint, update `docs/INTENT.md` in the same pull request and add a `CHANGELOG.md` line. If the implementation and the blueprint disagree, the blueprint wins until it is changed.
@@ -31,9 +31,13 @@ Requirements: Node ≥ 22.13 (`node:sqlite` is unflagged from 22.13) and a DSH i
 npm test
 ```
 
-This runs `test/selfcheck.mjs` (memory layer), `test/wirecheck.mjs` (preset half against a stubbed host) and `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP). No dependencies are installed.
+This runs `test/counts.mjs`: the seven always-on suites (`client-entry`, `contract`, `selfcheck`, `wirecheck`, `actions`, `views`, `migration-v4`), then a check that the test number in both READMEs matches what actually ran. It also runs `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP and is not counted). No dependencies are installed.
 
 `test/fold-fixture.html` is a browser fixture for the client half. It uses the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row, the assistant's fixed reply, a nested process-group row, and a meow no-op negative case. Open it over a local HTTP server from the package root so `../client.js` resolves; the page reports PASS/FAIL and a per-check list.
+
+## Commit hook
+
+The repository ships `.githooks/pre-commit`. Enable it once per clone with `git config core.hooksPath .githooks`. It rejects new files above 20 KB (about 5,000 tokens) and only warns for files that were already over the limit, so existing large files can still be edited; split those when you touch them.
 
 ## Language
 

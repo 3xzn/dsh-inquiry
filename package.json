@@ -55,7 +55,7 @@
     "dsh": ">=0.2.2-rc.5"
   },
   "scripts": {
-    "test": "node test/client-entry.mjs && node test/contract.mjs && node test/selfcheck.mjs && node test/wirecheck.mjs && node test/actions.mjs && node test/views.mjs && node test/migration-v4.mjs && node test/standard-drift.mjs"
+    "test": "node test/counts.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "*"

@@ -20,18 +20,10 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { createHarness } from './harness.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-let failures = 0
-
-function check(name, ok, detail = '') {
-  if (ok) {
-    console.log('  ok   ' + name)
-  } else {
-    failures++
-    console.log('  FAIL ' + name + (detail === '' ? '' : ' — ' + detail))
-  }
-}
+const { check, done } = createHarness('client-entry')
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const patch = readFileSync(join(root, 'cordis.patch.yml'), 'utf8')
@@ -231,11 +223,4 @@ try {
 }
 check('a stale map model does not crash the index depth', staleError === null && JSON.stringify(staleRendered).includes('载入中'), String(staleError))
 
-try { pkg.version } catch { /* version 只用于显示 */ }
-
-console.log('')
-if (failures > 0) {
-  console.log(failures + ' FAILED')
-  process.exit(1)
-}
-console.log('ALL CHECKS PASSED')
+done()

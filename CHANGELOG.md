@@ -2,13 +2,22 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [Unreleased]
+
+Repository tidy. No runtime change.
+
+- One shared test harness (`test/harness.mjs`) replaces seven copies of `check()`; every suite now prints how many checks it ran.
+- `test/counts.mjs` (what `npm test` runs) fails when the number in either README drifts from what the suites actually run. The badge counts the seven always-on suites (406); `standard-drift` reports six more when a DSH install is available and is not counted.
+- Docs consolidated: version history lives only in this file, `docs/ROADMAP.md` is forward-looking only, and the finished 0.6.0–0.6.2 construction plans are gone (git history keeps them).
+- `.githooks/pre-commit` refuses new files over 20 KB; enable it with `git config core.hooksPath .githooks`.
+
 ## [0.7.2] — 2026-12-11
 
 A crash in the viewer, found on the live build.
 
 - **Switching back from 地图 crashed the panel.** `buildView` returns map groups without `entries`; the client switched the depth immediately but kept the previous model until the new request resolved, so rendering the new depth against the old model read `group.entries.length` on `undefined` and threw. The panel now shows 载入中… while the model's `depth` does not match the selected depth, and the entries loop tolerates a missing array.
 - Regression: `client-entry` renders an index-depth view whose model is map-shaped and requires no throw plus 载入中; the same case against the 0.7.1 client throws the exact TypeError.
-- Browser check: a local fixture mounting the real client bundle with real React 18 against the viewer, clicking 学习视图 → 地图 → 索引; 0.7.1 client logs three TypeErrors, 0.7.2 passes. Screenshots under `_review/0.7.1-crash/`.
+- Browser check: a local fixture mounting the real client bundle with real React 18 against the viewer, clicking 学习视图 → 地图 → 索引; the 0.7.1 client logs three TypeErrors, 0.7.2 passes. The fixture was a working check, not a shipped one.
 - Tests: `client-entry` 29; total 412.
 
 ## [0.7.1] — 2026-12-11

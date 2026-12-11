@@ -1,0 +1,35 @@
+#!/bin/sh
+# Reject new or newly oversized files in a commit: 5,000 tokens is about 20 KB,
+# the size at which an agent starts losing the whole file from view. Files that
+# are already over the limit at HEAD only warn, so they can still be edited;
+# splitting them is its own task.
+#
+# Enable once per clone: git config core.hooksPath .githooks
+# Skip lockfiles and generated output.
+
+LIMIT=20480
+
+fail=0
+for path in $(git diff --cached --name-only --diff-filter=ACM); do
+  case "$path" in
+    *pnpm-lock.yaml|*package-lock.json|*yarn.lock) continue ;;
+  esac
+
+  size=$(git cat-file -s ":$path" 2>/dev/null) || continue
+  [ -n "$size" ] || continue
+  [ "$size" -gt "$LIMIT" ] || continue
+
+  if git cat-file -e "HEAD:$path" 2>/dev/null; then
+    old=$(git cat-file -s "HEAD:$path" 2>/dev/null || echo 0)
+    if [ "$old" -gt "$LIMIT" ]; then
+      echo "pre-commit: warning: $path is already $size bytes; split it when you can." >&2
+      continue
+    fi
+  fi
+
+  echo "pre-commit: $path is $size bytes, over the ${LIMIT}-byte limit." >&2
+  echo "pre-commit: split it by function (one file, one job), then commit again." >&2
+  fail=1
+done
+
+[ "$fail" -eq 0 ] || exit 1

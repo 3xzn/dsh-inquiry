@@ -22,6 +22,7 @@
 import { openSync, readSync, closeSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHarness } from './harness.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
@@ -31,15 +32,7 @@ const WHITELIST = ['tool-plugin-manager', 'tool-plugin-market']
 
 const STANDARD_INNER = 'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
 
-let failures = 0
-function check(name, condition, detail = '') {
-  if (condition) {
-    console.log(`  ok   ${name}`)
-  } else {
-    failures++
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-}
+const { check, done } = createHarness('standard-drift')
 
 /** 取 `plugins:` 下面第一层 `- id:`，按缩进判层级（group 的 config 里那层不算）。 */
 function pluginsOf(source) {
@@ -137,9 +130,4 @@ if (standard === null) {
   console.log(`  info  白名单（故意没抄）：${WHITELIST.join(', ')}`)
 }
 
-if (failures > 0) {
-  console.log(`\nFAILED: ${failures}`)
-  process.exitCode = 1
-} else {
-  console.log('\nALL CHECKS PASSED')
-}
+done()
