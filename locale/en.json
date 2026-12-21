@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inquiry (问学)",
-    "description": "An Inquiry agent preset (问学; display name 求索模式) beside Standard and Creator: it remembers the person it studies with. Learner portrait, learning events, worked-form cases and materials in a local SQLite library. Courses, levels, progress tracking and exams are forms the learner can choose; the first turn injects the portrait and related cases, and inquiry_record writes the next one. Writes only in this mode; the read-only tools are available everywhere.",
+    "description": "Pick 求索模式 to start with a question, an experience or an attempt. Review explanations and their grounds, mark individual gaps and return to them in another session. Courses and exams are optional. Inquiry writes a local library that all modes can query.",
     "detail": "docs/DETAIL.md"
   }
 }

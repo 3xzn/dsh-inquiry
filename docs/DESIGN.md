@@ -6,6 +6,8 @@ The full argument is in [INTENT.md](INTENT.md); the one-page summary below is en
 
 Three claims generate the schema. Learning is a relation between a learner, content and a form; understanding happens when a question is answered by connecting grounds to a result. A knowledge point and an idea are not two levels of one object: they answer different questions and require different activity. An idea's questions — how it arises, where it applies, why it is necessary, whether it generalises — cannot be answered by receiving a conclusion; they require having generated it, retrieved it, been blocked by it, and asked further. A curriculum is that relation projected onto a timeline, and it fixes the form before the person speaks. The mode therefore refuses the curriculum as a default but accepts it when the learner brings it. What must survive a session is the process by which questions are answered, plus the conditions that changed how the next form was chosen. Hence the content tables (events, portrait, methods, materials) plus the line unit (understandings, grounds, understanding_grounds, line_links), and no path, level or progress column. The rest of this file explains each choice; the blueprint gives the full argument, but this file should be readable on its own for the implementation.
 
+In 1.0 the object remains open. A learner might want to hear a rhythm, interpret a choice or repeat a movement. The record can begin as an utterance and stay that way. The learner’s intent determines what evidence matters. A proposed explanation, a self-report, the standing of its grounds and an independent attempt are separable observations.
+
 ## 1 Learning is an activity between three things
 
 A learning session has three moments:
@@ -18,13 +20,13 @@ Understanding happens in the relation: he meets the content through a form, a qu
 
 That is why the schema refuses to make that projection the default: no path, level, progress or mastery column exists. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
 
-## 2 `events` and `understandings` — the unit is a question, the line is the understanding
+## 2 `events` and `understandings` — questions and possible explanations
 
 An event records an utterance, a question, an answer, an observation, a totalization or a source. A line records the connection: question → grounds → connection → result. A question is one self-contained row; an answer is the source it came from, not the understanding itself. Several questions in one utterance get several questions and several lines.
 
-Two rules keep it honest:
+Three distinctions matter.
 
-- **An answer is a source row.** It may point at a question (`answerTo`, legacy) or stand alone; the line is what records understanding, and the old line is never edited. `supersedes` replaces a line; `subsumes` keeps the old one as a moment of a higher result. What was open stays visible as history; no status column pretends the movement did not happen.
+- **An answer is a source row.** It may point at a question (`answerTo`, legacy) or stand alone; a line records an explanation. Revisions keep the earlier account and feedback changes have their own history. `supersedes` replaces a line; `subsumes` keeps the old one as a moment of a higher result. What was open stays visible as history; no status column pretends the movement did not happen.
 - **A diary line is not an event.** "Taught X today" is rejected: it contains neither what he asked nor what changed.
 - **A question carries its provenance and its predecessor.** `source_kind` separates a question he actually asked from one reconstructed out of a statement; only the former is offered for confirmation. `follows` is one explicit edge to the question or answer it continues — the chain records what was asked next, and rows without an edge stay unlabelled rather than being guessed from their object.
 
@@ -45,9 +47,11 @@ A method row binds content, form, conditions, reaction and effect: what worked, 
 At the first turn the plugin injects two blocks:
 
 - **The portrait, directly.** It is a concrete determination of this relation and can be given as background.
-- **Three to five method cases, as cases.** With the instruction: these are past attempts, check whether the conditions still hold, keep it if they do, change it if they do not, record the result afterwards.
+- **Up to five relevant cases with conditions and effects.** With the instruction: these are past attempts, check whether the conditions still hold, keep it if they do, change it if they do not, record the result afterwards.
 
 Injecting the cases as rules would make the agent apply them blindly. Not injecting them at all would leave it unaware of what has already been tried. Cases do both jobs: they say what was tried, and they force a judgment about the present.
+
+Explicit requests to pick up a thread can add up to three prior questions from the learner. Matching uses lexical overlap, pending status and recency. A missing record says little about ability. The agent can also query original utterances or observations by event kind.
 
 ## 6 The language contract is a prompt section, checked on the finished reply
 
@@ -55,19 +59,17 @@ The contract is not a per-turn chat notice. It is a dynamic `systemPrompt.sectio
 
 The check cannot run at `agent/pre-step`. The host gives that hook only the user messages claimed by the step (`decision.messages`), not the previous assistant reply, so the plan's "check the previous reply before the next step" had no text to check. The check therefore runs on the `session/event` feed for `assistant/message`, where the committed message with its id and content is available. Only text-only final replies on user-started turns are checked; a message with a tool-call block is an intermediate step, and turns started by a plugin (this plugin's reflection/consolidation, meow-memory's reflection) are skipped.
 
-The rules are deliberately narrow (`PD-0160=B`): a Chinese-only heading is a fact, an identifier-like inline code span containing CJK is a fact, and a long English sentence repeated verbatim from the previous reply is a fact. Pure Chinese terms in backticks are not checked, and the body's CJK ratio is not computed: technical answers contain English terms, code and book titles, so a ratio threshold would produce mostly false positives. Facts go to `contract_checks`; the next turn injects at most one `[语言检查]` line, once per assistant message. There is no gate, no running total and no `3/5` escalation.
+The preset enables individual checks only when it recognises the corresponding preference. The rules are deliberately narrow (`PD-0160=B`): a Chinese-only heading is a fact, an identifier-like inline code span containing CJK is a fact, and a long English sentence repeated verbatim from the previous reply is a fact. Pure Chinese terms in backticks are not checked, and the body's CJK ratio is not computed: technical answers contain English terms, code and book titles, so a ratio threshold would produce mostly false positives. Facts go to `contract_checks`; the next turn injects at most one `[语言检查]` line, once per assistant message. There is no gate, no running total and no `3/5` escalation.
 
 ### 6.1 The action bar is a user action, bound after commit
 
-The action bar is not an agent tool. Confirmation is the learner's act; a tool would let the model confirm its own answer. The static client bundle therefore calls a same-origin resource route registered by the **host half**, and that route accepts only `peer.principal.kind === 'owner'`. Registering it in the host half also keeps the path unique: the host half mounts once per profile, while a preset composition may mount once per session, and duplicate web routes are a composition error. The route is lazy: it opens the library on the first request, so a missing library does not add a startup failure.
+The client reads through a host resource route and writes through same-origin POST handlers. Agent tools cannot confirm a line. Message approval is independent of line feedback. A second click withdraws a verdict. The status transitions are available through `inquiry_read`.
 
-The message id cannot be written while the teaching turn is still calling tools: the final assistant message id does not exist yet. The host therefore binds after commit: at the start of a real user turn it records the event-table watermark, and when the text-only final message arrives it binds the `answer` events written above that watermark to the message id. A plugin task turn (reflection or consolidation) has no new user message; an answer it creates inherits the last real reply's id instead. The action bar then maps message → answer event → `understandings` row, which needs no new column: `events.message_id` already exists and `answer_event_id` already points at the source.
+A teaching turn binds newly recorded answers to the final message after commit. Reflections can reference recent replies by id. Automatic inheritance requires one unambiguous candidate. Lines without a message id remain visible in the viewer. A refresh event connects completed work to the client.
 
-Understanding is line-level and approval is message-level. The first writes `understandings.status`, the second writes `message_feedback`; neither is inferred, neither has a default verdict, and there is no confirm-all. A message with no lines and no feedback renders no action, so task summaries and replies that recorded nothing do not grow a pair of buttons. When a task turn finishes, the fold dispatches one client event (`dsh-inquiry:refresh`) so the lesson reply's action bar refetches; without that, lines written by reflection would never reach the reply that was already on screen.
+## 7 Reflection and consolidation use task turns
 
-## 7 Reflection and consolidation are task turns, not hooks
-
-Writing memory inside the teaching turn was tried and rejected: it splits one turn's attention and loses what happens after the last message. Instead the preset listens for `agent/status === 'idle'` and queues one ordinary turn with a plugin-sourced notice. That turn sees the finished conversation in context, so nothing is re-uploaded, and it writes with the same `inquiry_record` the teaching turn uses. To keep the cost bounded, the automatic path counts substantive turns and fires every `reflectEveryTurns` (default 2); `/inquiry-reflect` and `/inquiry-dream` enqueue the same task turn on demand, and refuse rather than queue twice.
+The teaching turn can record events directly. When the agent becomes idle after two substantive turns by default, a reflection can fill gaps from recent turns. It uses the same tools and consumes a model turn. The manual commands are `/inquiry-reflect` and `/inquiry-dream`.
 
 Consolidation is the same mechanism on an idle timer, with two extra guards: a `dreamDirty` flag is set by a substantive user turn and cleared when a dream starts (so an open session does not consolidate every three hours forever), and a real user turn clears the pending timer (so a dream does not fire mid-turn). It may add method cases and supersede portraits; it may not rewrite events.
 

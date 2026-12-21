@@ -2,14 +2,14 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
-## [Unreleased]
+## [1.0.0] — 2026-12-21
 
-Repository tidy. No runtime change.
-
-- One shared test harness (`test/harness.mjs`) replaces seven copies of `check()`; every suite now prints how many checks it ran.
-- `test/counts.mjs` (what `npm test` runs) fails when the number in either README drifts from what the suites actually run. The badge counts the seven always-on suites (406); `standard-drift` reports six more when a DSH install is available and is not counted.
-- Docs consolidated: version history lives only in this file, `docs/ROADMAP.md` is forward-looking only, and the finished 0.6.0–0.6.2 construction plans are gone (git history keeps them).
-- `.githooks/pre-commit` refuses new files over 20 KB; enable it with `git config core.hooksPath .githooks`.
+- The learning protocol accepts open-ended objects and preserves unformed experiences, learner attempts and responses to hints. Trace can retrieve individual event kinds and search grounds and sources.
+- Explicit return requests recall up to three prior questions with context. Review distinguishes unanswered questions, answers without a line, unconfirmed explanations, reported gaps and grounds requiring review.
+- Individual feedback can be withdrawn and inspected. Message approval remains independent. Reflections can bind new records to recent replies without guessing across multiple turns.
+- The responsive viewer supports pending and object filters, alternatives, ambiguous follow-ups and original evidence. Markdown exports record the view parameters and source identifiers.
+- Schema v6 adds line feedback history. Existing versioned event libraries receive a verified pre-migration snapshot. The v5 upgrade preserves provenance and skips legacy reconstruction. Newer schemas are refused.
+- Eight suites share a test harness and README count guard. Added installed-host and browser checks, a release guide and a 20 KB pre-commit check for new files. Earlier design plans remain in Git history.
 
 ## [0.7.3] — 2026-12-11
 

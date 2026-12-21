@@ -21,7 +21,7 @@ Keep a pull request focused on one change. If it changes a claim in the blueprin
 - Copying a course plugin's state into this library. Two sources of truth are worse than one.
 - Bundling a knowledge base. `materials` points at where a text lives; it does not copy it.
 - A compatibility shim across preset ids. A session created under an older preset id is not resumed after upgrading.
-- A viewer or Markdown export. Deferred to 0.7.0 as a replaceable viewer; a second presentation surface still needs a new decision before it is built.
+- Making a particular viewer or export format a prerequisite for recording a learning event.
 
 ## Development
 
@@ -31,9 +31,11 @@ Requirements: Node ≥ 22.13 (`node:sqlite` is unflagged from 22.13) and a DSH i
 npm test
 ```
 
-This runs `test/counts.mjs`: the seven always-on suites (`client-entry`, `contract`, `selfcheck`, `wirecheck`, `actions`, `views`, `migration-v4`), then a check that the test number in both READMEs matches what actually ran. It also runs `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP and is not counted). No dependencies are installed.
+This runs `test/counts.mjs`: the eight always-on suites (`client-entry`, `contract`, `selfcheck`, `wirecheck`, `actions`, `views`, `migration-v4`, `continuity`), then a check that the test number in both READMEs matches what actually ran. It also runs `test/standard-drift.mjs` (the preset's plugin list against the installed `standard.patch.yml`; set `DSH_INSTALL_DIR` to the DSH install directory or `app.asar`, otherwise it reports SKIP and is not counted). No dependencies are installed.
 
 `test/fold-fixture.html` is a browser fixture for the client half. It uses the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row, the assistant's fixed reply, a nested process-group row, and a meow no-op negative case. Open it over a local HTTP server from the package root so `../client.js` resolves; the page reports PASS/FAIL and a per-check list.
+
+The optional integration checks are `node test/installed.mjs` and `node test/browser.mjs`. The [release guide](docs/RELEASE-1.0.md) lists the environment variables. Test packaged files from a clean extraction before tagging. Keep private session data outside the release.
 
 ## Commit hook
 

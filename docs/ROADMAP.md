@@ -1,23 +1,15 @@
-# Roadmap
+# After 1.0
 
-Shipped releases 0.5.5–0.7.3 are recorded in [CHANGELOG.md](../CHANGELOG.md). This file is what comes next.
+The [changelog](../CHANGELOG.md) records released changes. The [release guide](RELEASE-1.0.md) distinguishes the host and browser checks from learning outcomes.
 
-## 0.7.4 — next
+## Next trials
 
-- **`PA-0066` re-review.** Re-read the question-domain review against what the model has now been run over: the question layer of 0.7.3 (`source_kind`, `follows`, sets, notes) is the material.
-- **The viewer redesign** in `docs/DRAFT-viewer-redesign.md` is still a draft. It changes the read surface (spec-driven reading, current object as the default scope) without changing the data shape; the follow-up edge it asked for now exists.
-- **One true two-session trial.** Run a lesson and a follow-up lesson with the action bar, the viewer and a note, and record what each side wrote.
+1. Follow a learner across real sessions with consent. Start with an unnamed difficulty. Compare what the learner intended with the question the agent retained. Check whether the next turn resumes at the right attempt, accepts a correction and stops when the learner changes direction.
+2. Compare an explanation-only request with a request for independent use of the same idea. Record who chose the method, the hint that changed the attempt and the response to a new example. Include cases where no question was asked.
+3. Ask for a cross-domain comparison. Inspect the link note for the transferred step and the condition that fails in the new domain. Revisit it later to see whether that distinction helped.
+4. Run a real course or exam plugin alongside Inquiry. Verify the course keeps its own position and grade, and that opening or leaving Inquiry has no effect on either.
+5. Measure startup, recall time and view size with large synthetic histories. Investigate paging, retrieval quality and better controls for per-session retention. Check keyboard focus and folding again whenever the host changes its chat markup.
 
-## Still open
+## Boundaries
 
-- **Trial data first.** The repository stays private until the folding and the memory features have been used a handful of times; the 0.6.0 migration is a step, not a public release.
-- **One shared run with a course or exam plugin.** The docs say the two can sit together; no one has yet run a session with both open. Do one real run and record what each side wrote.
-- **Cross-domain links.** `domains` is a multi-value tag; nothing expresses how two fields connect. A `links`-style relation is the smallest step, but it needs a design that does not reintroduce a taxonomy.
-
-## Not planned
-
-- A course/roadmap data model **inside this library**. A course plugin can hold that state; duplicating it here would make two sources of truth.
-- Scores, levels or progress bars **in this library's schema**. They can come from another plugin or be recorded as an event result; they are not the unit here.
-- Bundling a knowledge base. `materials` points at where a text lives; it does not copy it.
-- A compatibility shim across preset ids.
-- A viewer or Markdown export **owned by the core**. The 0.7.0 viewer is a replaceable surface; the core does not require or own a presentation.
+The learner decides whether to follow a course or use a test. Keep their original words, reasons, feedback and attempts distinguishable. Keep object names open. The library can support additional viewers while remaining usable without any of them.

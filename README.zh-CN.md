@@ -16,13 +16,15 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-<img alt="版本 0.7.3" src="https://img.shields.io/badge/version-0.7.3-2f6fb0">
-  <img alt="DSH 0.2.2-rc.5 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.2--rc.5-4a5568">
+<img alt="版本 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2f6fb0">
+  <img alt="DSH 0.2.3-alpha.4 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.3--alpha.4-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-<img alt="测试 438" src="https://img.shields.io/badge/tests-438-2f855a">
+<img alt="测试 613" src="https://img.shields.io/badge/tests-613-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
+
+**第一次用**　可以从「这一段听起来很悬，我说不出为什么，先让我试着听一遍」开始。下次说「接着上次那个停顿」，再看它找回了哪一步。理解对象是开放的，知识点和 idea 只是两个例子。[1.0 上手、升级与回退](docs/RELEASE-1.0.md)
 
 ## 为什么这样造
 
@@ -60,18 +62,13 @@
 
 ## 怎么工作
 
-**注入**：会话第一轮直接给画像（它是这段关系的背景），再给最多五条与当前话题匹配的形式案例（库小的时候更少；没有匹配时给一条说明），并标明它们是案例，先判断条件是否还成立。之后不再自动注入；话题切换时补一次案例。其他模式不注入，需要时自己调只读工具。
+1. **从当下的困惑开始。** 可以只讲感受，可以直接要解释，也可以自己先试，卡住时再要提示。尚未形成疑问的原话可以单独保留。想找回来，可以说「只找我当时的原话」。
+2. **分开看回复与理解。** 回复下的「认可 / 不认可」针对整条消息。「理解与否」只列你明确问过且已有理解线的部分。展开看根据和连接，逐条标记，再点同一项撤回。它表达你当时的感受，论证是否可靠、能否独立使用仍需另外判断。
+3. **回看或改问。** 输入框下打开「学习视图」，可切换会话范围、问题集、时间、问答、追问和主题。用「论证」看理由，用「发生」看原话、尝试和反应。点对象名聚焦，选「待继续」找未答、不理解、未决或根据失效的地方。没有表态的解释仍可在全部记录里看到。
+4. **下次接着学。** 首轮带入画像和最多五个相关形式案例，切换话题时可补案例。说「继续上次……」会尝试找回至多三个本人问题。可指明是哪一步，也可以更正或换方向。关键词可能漏掉同义说法，此时可直接要求查记录。
+5. **带走一份笔记。** 说「把这个问题集按追问和发生导成笔记」。生成的 Markdown 在 `artifacts/` 中，含来源编号与筛选参数。再次生成会读取当时的库。
 
-**语言契约**：库里 active 的 `language` 画像会拼成【语言契约】放进系统提示，每步都在；删掉或归档画像后，下一轮就不再出现。助手回复里若出现全中文标题、含中文的标识符，或与上一轮逐字重复的长英文句，检查会把事实写进 `contract_checks`，并在下一轮注入一行【契约检查】。它只报事实：不阻断、不累计、不评分；正文的英文比例不检查，避免技术回答误报。
-
-**动作栏**：动作栏只出现在问学会话里（宿主路由对别的会话返回 404，客户端据此不渲染）。一条回复里有**他确实发问的那条线**（`source_kind = he_asked`）时，才多一个「理解与否」——点开是这条回复的线，逐条「理解 / 不理解」，不做一键全确认；从陈述里提炼的疑问（`reconstructed`）与老数据（`unknown`）留在库里、留在视图里，但不进动作栏。同一行还有消息级的「认可 / 不认可」，再点一次已选的那项回到中性。确认只由用户触发：客户端调用宿主半边的同源路由，agent 工具不能写 `confirmed` / `rejected`。读走 resource 路由（宿主只放行 GET/HEAD），写走 handler 路由（POST）——0.6.3 把写也挂在 resource 上，桌面宿主一律回 405，三个按钮就都显示「没有保存」。
-
-**学习视图**：输入框下方有一个「学习视图 · N」按钮，只在问学会话出现（宿主对别的模式返回 404）。点开是这条会话的理解线：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可切「本会话 / 全部会话」，有问题集时多一行问题集标签。追问轴只读显式的 `follows` 边：一条疑问指向它接着的那一问或那一答，未答的疑问也留在链上；老数据没有边就标「未标追问」，不按对象猜。它和 `inquiry_view` 用同一套视图模型——换查看器不用改模型。
-**反思**：默认每两个非琐碎真轮结束、Agent 转入闲置时，在同一会话排一轮任务，回顾这几轮，把教学轮漏记的疑问、根据与理解线补上（`reflectEveryTurns` 可改）。子代理、一字回复（「好」「继续」这类）、距上次反思不足 60 秒都跳过；七个字的真问题不算琐碎。它不改写事件。想要立刻反思，敲 `/inquiry-reflect`；它和自动反思走同一条任务轮，也可以带一句重点。
-
-**整理**：闲置三小时、且自上次整理后有新活动，才排一轮；把重复出现且结果一致的形式提升为形式案例，把与新事件矛盾的画像用 `supersedes` 指向旧条。峰时（9–12、14–18）顺延到窗口结束，不再加一个完整的三小时。想要立刻整理，敲 `/inquiry-dream`；手动整理不受峰时与闲置限制。
-
-**折叠**：客户端按 `turn-trigger` 行 + 助手固定的一行回复（`问学反思：…` / `问学整理：…`）认出任务轮，折成会话里的一条状态行，点开才看正文；0.5.6 及以前的 `已补记` / `整理：` 仍兼容，但单独的「无需记忆」/「无需整理」不再认——meow-memory 的无操作反思也说「无需记忆」。流容器用宿主真实的 `div[data-chat-flow]`（0.5.6 找的 `data-slot` 在真机上不存在，所以折叠从未运行）；宿主会把助手回复放进 `turn-process` 分组，分组正文是嵌套的 `div[data-chat-flow]`，0.5.7 连嵌套行一起扫。有 user/steering 行的轮、别的插件的 trigger 不折。模型侧收到的文本不变。
+反思和闲置整理会发起额外的模型任务轮，可能消耗额度。可分别关闭 `reflect` 与 `dream`。任务轮在界面里折叠，点击即可展开。[详细机制](docs/DETAIL.md)
 
 ## 和别的学习插件一起用
 
@@ -86,14 +83,14 @@
 | `inquiry_record` | 仅本模式 | 写一条事件 / 画像 / 形式案例 / 资料；疑问要自足，原话放 `quote` |
 | `inquiry_ground` | 仅本模式 | 写一条可复用的根据；反思时用 `supersedes` 取代旧根据 |
 | `inquiry_line` | 仅本模式 | 建线、连线、或修订线（旧线保留） |
-| `inquiry_forget` | 仅本模式 | 删一条记录（event / portrait / method / material / line / ground）；纠正条与被取代的条拒绝删除；引用会被清理 |
+| `inquiry_forget` | 仅本模式 | 删一条记录（event / portrait / method / material / line / ground）；部分修订关系和被引用的记录受保护；引用会被清理 |
 | `inquiry_set` | 仅本模式 | 问题集：建 / 加 / 读 / 列 / 删一组选中的疑问（只是索引，不是层级；删集合不删疑问） |
 | `inquiry_note` | 仅本模式 | 把一份视图写成 `artifacts/` 里的 Markdown 笔记，带生成时间与来源 id；同一组参数可重建 |
 | `inquiry_portrait` | 全局，只读 | 画像视图，可按主题；每条带主题标签 |
 | `inquiry_methods` | 全局，只读 | 形式案例，按内容或领域 |
-| `inquiry_open` | 全局，只读 | 四组：未答、旧回答未确认、新线未确认、旧未决文本 |
-| `inquiry_view` | 全局，只读 | 视图模型：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可过滤领域、会话与问题集；参考渲染是 Markdown，可替换 |
-| `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件与线；`link` 也认 ground / question / answer / line id |
+| `inquiry_open` | 全局，只读 | 本人标记不理解、仍有疑问、根据待复核、未答、新线未确认、旧回答未确认、旧未决文本 |
+| `inquiry_view` | 全局，只读 | 视图模型：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可按领域、会话、问题集、对象与待继续状态筛选；参考渲染是 Markdown，可替换 |
+| `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件与线，`eventKind` 可只查一类事件；`link` 也认 ground / question / answer / line id |
 | `inquiry_read` | 全局，只读 | 按 id 读一条完整记录（event / portrait / method / material / line / ground） |
 
 只读工具在所有模式可见，别的会话不必切模式就能问「他是怎么学的」。写入只在预设作用域内。
@@ -106,15 +103,7 @@
 
 要求：DSH ≥ 0.2.3-alpha.4，Node ≥ 22.13（`node:sqlite` 从 22.13 起免 flag）。
 
-`plugin_manager` 是给 agent 的工具，不是 shell 命令。桌面版从侧栏 **「插件」→「插件市场」** 安装；或者让 DSH 里的 agent 执行下面几条。下面写的是 agent 的工具调用，不是终端命令。
-
-让 agent 执行：
-
-```
-plugin_manager install_bundle github:3xzn/dsh-inquiry
-```
-
-或指向本地目录：
+解压安装包，在 DSH 标准模式中让 Agent 安装包含 `package.json` 和 `cordis.patch.yml` 的本地目录。下面是 Agent 工具调用，路径请换成实际位置。
 
 ```
 plugin_manager install_bundle /绝对路径/dsh-inquiry
@@ -124,10 +113,10 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 ## 数据
 
-- 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite、WAL、`user_version = 4`）。
+- 库：`$DSH_HOME/storages/dsh-inquiry/learn.db`（SQLite、WAL、`user_version = 6`）。
 - 产物：`$DSH_HOME/storages/dsh-inquiry/artifacts/`，模式被要求把值得长期留的东西写在这里。
 - 库留在这台机器上，记的是他的原话与 agent 的回复。任何能访问这个目录的人都能读到它；它不加密。
-- 插件本身不出网。会话仍会发给 DSH 配置的模型提供方，适用的是那家的保留政策。
+- 界面经同源路由读写。插件没有独立的外部上传服务。会话仍会发给 DSH 配置的模型提供方，适用的是那家的保留政策。
 - 删掉这个目录等于不可逆地清空学习记忆，下次使用时插件会重建一个空库；只删单条用 `inquiry_forget`，它会把删掉的 id 与被清理的引用数报出来。
 - 库是 WAL 模式。备份要拷整个目录（含 `-wal`、`-shm`）；只拷 `learn.db` 可能丢掉最近的写入。
 
@@ -146,26 +135,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 ## 测试
 
-```
-npm test
-```
-
-不装依赖，纯 Node：`test/client-entry.mjs`（宿主到底会不会把客户端 bundle 发出来的接线：包名行、`./client` 导出、包根是宿主半边；动作栏与学习视图的会话闸门、只认 he_asked、追问链与问题集标签）、`test/contract.mjs`（语言检查的三条规则，纯函数）、`test/selfcheck.mjs`（记忆层，含契约读取、`contract_checks`、follows 边、问题集与笔记落盘）、`test/wirecheck.mjs`（预设半边对桩宿主，含语言检查、插件任务轮跳过、消息绑定、反思频率、疑问来源规则、问题集与笔记导出）、`test/actions.mjs`（动作栏路由：消息→线、线级确认、消息级认可、owner 校验、POST 写入的 handler 路由、视图数据入口与 set 过滤）、`test/views.mjs`（视图模型：四轴、四档、计数、过滤、截断、追问链与参考渲染）、`test/standard-drift.mjs`（预设的插件清单与每个插件包对照已装的 `standard.patch.yml` 与 `node_modules`；用 `DSH_INSTALL_DIR` 指向 DSH 安装目录或 `app.asar`，不设时打印 SKIP）。`test/fold-fixture.html` 用宿主的真实标记在浏览器里跑折叠逻辑：`div[data-chat-flow]`、`turn-trigger` 行、助手固定回复，并带一个 meow 无操作的反例。七个常跑套件全量 438 项（`node test/counts.mjs` 跑完并核对本页的徽章与这行数字，对不上就红；`test/standard-drift.mjs` 在本机装有 DSH 时另加 7 项）。
+`node test/counts.mjs` 运行八组检查，全量 613 项，另按本机 DSH 安装情况比对预设插件清单。浏览器和已安装宿主的隔离测试见 [1.0 验收记录](docs/RELEASE-1.0.md)。
 
 ## 状态
 
-0.7.3（2026-12-11）先对齐 DSH 0.2.3：`dsh-tool-office` 包改名为 `dsh-tool-document`，标准清单新增 `tool-cordis`；预设清单跟着改，漂移自检也从「比 id」升级为「比每个插件包存不存在」——0.7.2 只比 id，改名漏过去，整个求索模式在真机上起不来。再补疑问这一层：`source_kind` 让从陈述里提炼的疑问不进动作栏，`events.follows` 存显式追问边（不推断），问题集把一组疑问存成命名集合，`inquiry_note` 把视图写成 artifacts 里可重建的 Markdown 笔记。schema v5 是加列加表；线上 v4 库用 `VACUUM INTO` 备份后迁移，老疑问一律标 `unknown`。仓库仍是私有的，公开要等折叠与其余记忆功能再被用上几次之后。每个版本改了什么看 [CHANGELOG.md](CHANGELOG.md)，下一步看 [docs/ROADMAP.md](docs/ROADMAP.md)。
-
-项目名改过三次：`dsh-teach`（教）→ `dsh-learning-memory`（学习记忆）→ `dsh-inquiry` / 问学。2026-12-05 只把 Agent 预设的显示名改成「求索模式」，项目名仍是问学。包名、预设 id、工具前缀与存储路径仍是 `dsh-inquiry` / `inquiry` / `inquiry_*`，没有跟着改；英文名仍是 Inquiry。没有兼容层，旧预设 id 下建立的会话升级后不能续用。
-
-- [docs/INTENT.md](docs/INTENT.md) — 蓝图：主旨、取舍与没有统一判据的地方（正本）
-- [docs/DESIGN.md](docs/DESIGN.md) — 内容表与理解线背后的实现取舍
-- [docs/DETAIL.md](docs/DETAIL.md) — 数据模型、工具、排程、边界
-- [docs/ROADMAP.md](docs/ROADMAP.md) — 下一步
-- [docs/DEMO.md](docs/DEMO.md) — 脱敏的两会话演示：第二次首轮注入了什么、回答的起手式怎么变
-- [CHANGELOG.md](CHANGELOG.md) — 每个版本改了什么
-- [CONTRIBUTING.md](CONTRIBUTING.md)
-- [SECURITY.md](SECURITY.md)
+1.0.0 面向个人使用，中文优先。实测覆盖临时学习库、模拟教学会话、真实宿主组件与浏览器。模型记录质量、真人长期学习效果和第三方课程插件共用仍需实测。见 [更新记录](CHANGELOG.md)、[后续计划](docs/ROADMAP.md) 和 [早期会话摘录](docs/DEMO.md)。
 
 ## 参与
 
