@@ -93,6 +93,8 @@ try {
   check('two prompt sections registered', sections.length === 2, sections.map((section) => section.name).join(','))
   check('protocol section registered', protocolSection !== undefined)
   check('contract section registered', contractSection !== undefined && typeof contractSection.text === 'function')
+  check('no closed taxonomy',protocolSection.text.includes('理解对象开放') && protocolSection.text.includes('只是两个例子'))
+  check('learner attempts and offered explanations differ',protocolSection.text.includes('提示前') && protocolSection.text.includes('实际反应'))
   check('protocol names the project', protocolSection.text.includes('【问学 · 学习协议】'))
   check('protocol takes up courses, levels, progress and exams', protocolSection.text.includes('课程、等级、进度、考试') && protocolSection.text.includes('由他定'))
   check('protocol drops the old blanket prohibitions', !protocolSection.text.includes('不排封闭课程') && !protocolSection.text.includes('不评理解等级'))
@@ -225,6 +227,10 @@ try {
   const noteText = existsSync(note.path) ? readFileSync(note.path, 'utf8') : ''
   check('note carries generation time and source ids', noteText.includes('生成：') && noteText.includes('## 来源 id') && noteText.includes('δ 不能依赖 x'))
 
+  const snap=await noter.execute({title:'范围',depth:'genesis',domain:'数学分析',object:'一致连续',k:3},exec)
+  const source=readFileSync(snap.path,'utf8')
+  check('note records reproducible options',source.includes('"k":3') && source.includes('"object":"一致连续"') && source.includes('"domain":"数学分析"'))
+  check('note records all source types',source.includes(question.id) && source.includes(ground.id) && source.includes(revised.id))
   // —— 删除路径 ——
   check('forget schema lists all kinds', forgetter.parameters.properties.kind.enum.join(',') === 'event,portrait,method,material,line,ground,all')
   const doomed = await recorder.execute({ kind: 'portrait', portraitKind: 'state', content: '这条马上要删。' }, exec)
@@ -387,6 +393,22 @@ try {
   await handler({ agent: bindAgent, messages: [bindTask], signal: { aborted: false } }, () => enter([bindTask]))
   const inherited = await recorder.execute({ kind: 'event', eventKind: 'answer', result: '反思补记。' }, { agent: bindAgent })
   check('reflection answer inherits the previous message id', inherited.messageId === 'msg-bind', inherited.messageId)
+
+  const oldGuess=await recorder.execute({kind:'event',eventKind:'question',sourceKind:'reconstructed',question:'他想问锚定吗？'},exec)
+  const revisedQ=await recorder.execute({kind:'event',eventKind:'question',sourceKind:'he_asked',question:'为什么在此处停下？',supersedes:oldGuess.id},exec)
+  const shared=openMemory({homeDir:home})
+  check('question correction reaches memory',shared.read('event',revisedQ.id).supersedes===oldGuess.id)
+  shared.setLineStatusForMessage('sess-bind','msg-bind',bindLine.id,'rejected')
+  shared.close()
+  const retry=userMessage('没有跟上')
+  const afterFeedback=await handler({agent:bindAgent,messages:[retry]},()=>enter([retry]))
+  check('next turn sees last disputed step',afterFeedback.messages.some(m=>m.content[0].text.includes('本人标记不理解')))
+  eventHandler(bindSession,{type:'assistant/message',data:{turn:2,step:1,message:{...bindReply,id:'msg-again'}}})
+  await handler({agent:bindAgent,messages:[bindTask]},()=>enter([bindTask]))
+  const unbound=await recorder.execute({kind:'event',eventKind:'answer',result:'两轮都可能'}, {agent:bindAgent})
+  check('reflection across two replies does not silently choose latest',unbound.messageId==='')
+  const attributed=await recorder.execute({kind:'event',eventKind:'answer',messageId:'msg-bind',result:'第一轮的解释'}, {agent:bindAgent})
+  check('reflection can target the earlier reply',attributed.messageId==='msg-bind')
 
   // —— 检索检查：外部事实的锚点 + 这一轮没有检索调用 → 记一条 norm ——
   const searchAgent = makeAgent({ id: 'sess-search' })

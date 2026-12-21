@@ -121,7 +121,22 @@ export function checkReply(text, options = {}) {
     }
   }
 
-  return checks
+  // 单独调用仍可用作纯文本诊断。预设只回放明确要求的条目。
+  if (options.contract === undefined) return checks
+  const clauses = textOf(options.contract).split(/[。；;，,\n]/)
+  const enabled = new Set()
+  for (const clause of clauses) {
+    if (/标题/.test(clause)) {
+      if (/中文标题|标题.*中文|不.*英|无需.*英|别.*英/.test(clause)) enabled.delete('heading_latin')
+      else if (/标题.{0,12}(英文|英语|拉丁)|英文标题/.test(clause)) enabled.add('heading_latin')
+    }
+    if (/标识符|行内代码/.test(clause)) {
+      if (/不要.*英文|可以.*中文|无需.*英文/.test(clause)) enabled.delete('terms_ascii')
+      else if (/ASCII|纯英文|用英文|不用中文|不要中文/i.test(clause)) enabled.add('terms_ascii')
+    }
+    if (/(不要|避免|禁止|不必|不再).*(英.*(复述|重复)|(复述|重复).*英)/.test(clause)) enabled.add('english_repeat')
+  }
+  return checks.filter(c => enabled.has(c.rule))
 }
 
 export const CONTRACT_RULES = ['heading_latin', 'terms_ascii', 'english_repeat']

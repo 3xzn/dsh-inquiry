@@ -1,0 +1,102 @@
+// Optional smoke test against an installed DSH distribution. No live profile, model or real session.
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { registerHooks } from 'node:module'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import assert from 'node:assert/strict'
+import { openMemory } from '../memory.js'
+
+const exe = process.env.DSH_EXE
+if (!exe || !existsSync(exe)) throw new Error('Set DSH_EXE to the installed desktop executable')
+if (!process.versions.electron) {
+  const result = spawnSync(exe, [process.argv[1]], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE:'1' }, encoding:'utf8', timeout:30000,
+  })
+  process.stdout.write(result.stdout || '')
+  process.stderr.write(result.stderr || '')
+  if (result.error) throw result.error
+  assert.equal(result.status,0)
+  assert.match(result.stdout,/PASS installed/)
+} else {
+  const base = join(dirname(exe),'resources','app.asar','node_modules','@deepseek-ai')
+  const entry = name => pathToFileURL(join(base,name,'lib','index.js')).href
+  const version = JSON.parse(readFileSync(join(base,'dsh-llm','package.json'),'utf8')).version
+  const hook = registerHooks({resolve(specifier,context,next) {
+    return specifier === '@deepseek-ai/dsh-llm' ? {shortCircuit:true,url:entry('dsh-llm')} : next(specifier,context)
+  }})
+  const {Context} = await import(entry('cordis'))
+  const ctx = new Context()
+  const homeDir = mkdtempSync(join(tmpdir(),'inquiry-installed-'))
+  const plugins = []
+  const mount = (plugin,config={}) => plugins.push(ctx.plugin(plugin,config))
+  const waitFor = async (fn,label) => {
+    for(let i=0;i<100;i++) {
+      if(fn()) return
+      await delay(20)
+    }
+    throw new Error('Failed to mount '+label)
+  }
+  try {
+    ctx.provide('sessionProjections')
+    ctx.set('sessionProjections',{ register:async()=>({}) })
+    mount((await import(entry('dsh-system-prompt'))).default)
+    mount((await import(entry('dsh-tools'))).default)
+    mount(await import(entry('dsh-tool-registry-native')))
+    await waitFor(()=>ctx.tools && ctx.systemPrompt, 'DSH services')
+    mount(await import('../host.js'),{homeDir})
+    mount(await import('../preset.js'),{homeDir, reflect:false, dream:false})
+    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===12,'inquiry')
+    const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
+    const makeSession=id=>({id,header:{id,origin:'user',agentPreset:'inquiry'}})
+    const lesson=makeSession('installed-test')
+    const enter=(session,text)=>{
+      const message=createUserMessage({source:{kind:'user'},content:[{type:'text',text}]})
+      return ctx.serial('agent/pre-step',{agent:{session},messages:[message]},async()=>({kind:'enter',messages:[message]}))
+    }
+    const first=await enter(lesson,'为什么这里需要停顿？')
+    assert.equal(first.messages.length,3)
+    let coursePosition=0
+    const tools = ctx.tools
+    const course=tools.register({name:'example_course',description:'模拟课程，仅供本地集成测试',
+      parameters:{type:'object',properties:{},additionalProperties:false},
+      output:{schema:{type:'object',required:['position'],additionalProperties:false,properties:{position:{type:'integer'}}},
+        render:(_,v)=>[{type:'text',text:String(v.position)}]},
+      execute:async()=>({position:++coursePosition})})
+    assert.equal((await tools.get('example_course').execute({})).position,1)
+    const run = (name,args) => tools.get(name).execute(args,{agent:{session:{header:{id:'installed-test'}}}})
+    const q = await run('inquiry_record',{kind:'event',eventKind:'question',sourceKind:'he_asked',question:'为什么这里需要停顿？',object:'节奏',objectType:'听感'})
+    const a = await run('inquiry_record',{kind:'event',eventKind:'answer',result:'留出换气的空间'})
+    const g = await run('inquiry_ground',{content:'长句之后的换气需要时间'})
+    const line=await run('inquiry_line',{action:'add',questionId:q.id,answerEventId:a.id,grounds:[{id:g.id}],connection:'适当留白才来得及换气',result:'此处需要短暂停顿'})
+    const reply=createAssistantMessage({content:[{type:'text',text:'停顿给换气留出了时间。'}]})
+    await ctx.parallel('session/event',lesson,{type:'assistant/message',data:{turn:1,message:reply}})
+    const reader=openMemory({homeDir})
+    try {
+      assert.equal(reader.linesForMessage(lesson.id,reply.id)[0].id,line.id)
+      reader.setLineStatusForMessage(lesson.id,reply.id,line.id,'rejected')
+    } finally {reader.close()}
+    const next=await enter(makeSession('returning'),'继续上次的节奏问题')
+    assert.match(next.messages[0].content[0].text,/本人标记不理解/)
+    assert.match(next.messages[0].content[0].text,/为什么这里需要停顿/)
+    const view=await run('inquiry_view',{depth:'genesis',object:'节奏'})
+    assert.match(view.text,/适当留白/)
+    assert.match(view.text,/听感/)
+    const note=await run('inquiry_note',{depth:'argument',object:'节奏',k:2})
+    assert.match(readFileSync(note.path,'utf8'),/长句之后/)
+    const check=openMemory({homeDir})
+    try {
+      assert.equal(check.viewRows().lines.length,1)
+    } finally { check.close() }
+    assert.equal(coursePosition,1)
+    course()
+    console.log('PASS two-session handoff, feedback and isolated course fixture')
+    console.log('PASS installed DSH libraries '+version+', 12 tools, two-way library and export')
+  } finally {
+    for (const plugin of plugins.reverse()) await plugin.dispose()
+    hook.deregister()
+    rmSync(homeDir,{recursive:true,force:true})
+  }
+}

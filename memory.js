@@ -1467,9 +1467,10 @@ export function openMemory(options = {}) {
   function detectTopic(text) {
     const t = String(text ?? '')
     const known = new Set()
-    for (const r of all('methods')) for (const d of r.domains) known.add(d)
-    for (const r of all('portrait')) if (r.topic) known.add(r.topic)
-    for (const r of all('events')) for (const d of r.domains) known.add(d)
+    for (const r of db.prepare('SELECT domains FROM events UNION SELECT domains FROM methods').all()) {
+      for (const d of parseJson(r.domains, [])) known.add(d)
+    }
+    for (const r of db.prepare("SELECT DISTINCT topic FROM portrait WHERE topic<>''").all()) known.add(r.topic)
     let best = ''
     for (const d of known) {
       if (d && t.includes(d) && d.length > best.length) best = d
@@ -1566,7 +1567,8 @@ export function openMemory(options = {}) {
   }
 
   /** 某条助手消息上未通过的检查事实；只读，供下一轮注入一行。 */
-  function latestContractFailures(sessionId, messageId) {    const sid = String(sessionId ?? '').trim()
+  function latestContractFailures(sessionId, messageId) {
+    const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     if (sid === '' || mid === '') return []
     return db.prepare(`
@@ -1704,6 +1706,20 @@ export function openMemory(options = {}) {
       }
       return { line: byId('understandings', id) }
     })
+  }
+
+  function feedbackDigest(sid, mid) {
+    const verdict = messageFeedbackFor(sid,mid)?.verdict
+    const parts = []
+    if (verdict) parts.push(verdict === 'accepted' ? '认可上一条回复' : '不认可上一条回复')
+    const lines = linesForMessage(sid, mid).filter(l => l.sourceKind === 'he_asked')
+    const adopted = new Set(lines.filter(l => l.status === 'confirmed').map(l => l.questionId))
+    for (const l of lines) {
+      if (l.status !== 'rejected' || adopted.has(l.questionId)) continue
+      parts.push('本人标记不理解：' + truncate(l.question,100) + '｜' + truncate(l.open || l.connection || l.result,120))
+      if (parts.length >= 4) break
+    }
+    return parts.length ? '【上一条回复的反馈】' + parts.join('；') + '。只在相关时接着讲，尊重当前意向。' : ''
   }
 
   function actionView(sessionId, messageId) {
@@ -1880,12 +1896,27 @@ export function openMemory(options = {}) {
     const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
     let path = join(dir, `${stamp}-${safe}.md`)
     let suffix = 1
-    while (existsSync(path)) {
-      path = join(dir, `${stamp}-${safe}-${suffix}.md`)
-      suffix++
+    while (true) {
+      try {
+        writeFileSync(path, String(content ?? ''), { encoding: 'utf8', flag: 'wx' })
+        break
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error
+        path = join(dir, `${stamp}-${safe}-${++suffix}.md`)
+      }
     }
-    writeFileSync(path, String(content ?? ''), 'utf8')
     return { path, bytes: Buffer.byteLength(String(content ?? ''), 'utf8') }
+  }
+
+  // 折起的面板只需要当前会话条数。不要随每次进入会话加载全库正文。
+  function viewSummary(sessionId) {
+    const counts = db.prepare(`
+      SELECT COUNT(*) AS lines FROM understandings u JOIN events a ON a.id=u.answer_event_id
+      JOIN events q ON q.id=u.question_id
+      WHERE (a.session_id=? OR q.session_id=?) AND u.status<>'superseded'
+        AND u.question_id NOT IN (SELECT supersedes FROM events WHERE supersedes<>'')
+    `).get(sessionId, sessionId)
+    return { counts, groups: [], entries: [], summary: true }
   }
 
   /**
@@ -1901,7 +1932,7 @@ export function openMemory(options = {}) {
     // 追问链要读疑问本身，包括还没回答、还没建线的那条；line 只是挂在疑问上的成果。
     const questions = db.prepare(`
       SELECT id, at, session_id AS sessionId, question, object, object_type AS objectType,
-             quote, intent, domains, follows, source_kind AS sourceKind, needs_review AS needsReview
+             quote, intent, domains, follows, supersedes, source_kind AS sourceKind, needs_review AS needsReview
       FROM events WHERE kind = 'question' ORDER BY at ASC, rowid ASC
     `).all()
     const answers = db.prepare(`
@@ -1916,7 +1947,7 @@ export function openMemory(options = {}) {
       FROM understandings u
       JOIN events a ON a.id = u.answer_event_id
       LEFT JOIN events q ON q.id = u.question_id
-      ORDER BY u.at DESC
+      ORDER BY u.at DESC, u.rowid DESC
     `).all()
     const grounds = db.prepare(`
       SELECT ug.line_id AS lineId, ug.role, g.id, g.kind, g.content, g.source, g.status
@@ -2041,6 +2072,7 @@ export function openMemory(options = {}) {
     messageFeedbackFor,
     setMessageFeedback,
     setLineStatusForMessage,
+    feedbackDigest,
     actionView,
     listQuestionSets,
     readQuestionSet,
@@ -2049,6 +2081,7 @@ export function openMemory(options = {}) {
     removeQuestionSet,
     writeNote,
     viewRows,
+    viewSummary,
     buildInjection,
     stats,
     close,

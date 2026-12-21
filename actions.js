@@ -87,6 +87,9 @@ export function createActionRoute(source) {
         if (request.method !== 'GET') return fail(405, '只支持 GET')
         const sessionId = String(url.searchParams.get('sessionId') ?? '').trim()
         if (sessionId !== '' && mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
+        if (sessionId && url.searchParams.get('summary') === '1') {
+          return json({ ok:true, inquiry:true, view:mem().viewSummary(sessionId) })
+        }
         const kRaw = url.searchParams.get('k')
         const scope = url.searchParams.get('scope') === 'all' ? '' : sessionId
         const view = buildView(mem().viewRows(), {

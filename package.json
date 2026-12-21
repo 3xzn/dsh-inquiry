@@ -26,6 +26,7 @@
   },
   "files": [
     "preset.js",
+    "protocol.js",
     "host.js",
     "memory.js",
     "recall.js",

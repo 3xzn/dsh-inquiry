@@ -11,7 +11,7 @@ export function wantsRecall(text) {
 
 export function createRecall(db, { toRow, truncate, iso, tokenize, scoreText }) {
   function collect(domain) {
-    const questions = db.prepare("SELECT * FROM events WHERE kind='question' ORDER BY at DESC, rowid DESC")
+    const questions = db.prepare("SELECT * FROM events WHERE kind='question' AND id NOT IN (SELECT supersedes FROM events WHERE supersedes<>'') ORDER BY at DESC, rowid DESC")
       .all().map(toRow).filter(q => !domain || q.domains.includes(domain))
     const byId = new Map(questions.map(q => [q.id, q]))
     const answers = new Set(db.prepare("SELECT answer_to FROM events WHERE kind='answer' AND answer_to<>''")

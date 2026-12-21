@@ -154,6 +154,7 @@ check('local list writes down the whitelist', WHITELIST.every((id) => !local.inc
 
 const standard = readStandard()
 if (standard === null) {
+  if(process.env.DSH_INSTALL_DIR) throw new Error('DSH_INSTALL_DIR was specified but standard.patch.yml could not be read')
   console.log('  SKIP  没有找到已装的 DSH（设 DSH_INSTALL_DIR 指向安装目录或 app.asar）；跳过漂移比对')
 } else {
   const ids = pluginsOf(standard.source)

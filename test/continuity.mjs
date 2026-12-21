@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {buildView} from '../view.js'
 import { openMemory } from '../memory.js'
 import { createHarness } from './harness.mjs'
 
@@ -34,6 +35,9 @@ try {
   check('rejection stays actionable',rejected.ids.includes(line.id) && rejected.text.includes('本人标记不理解】1'))
   check('trace finds ground content',m.trace({query:g.content}).ids.includes(line.id))
   check('trace finds ground source',m.trace({query:g.source}).text.includes(g.content))
+  check('feedback digest shows the exact gap', m.feedbackDigest('first','reply').includes(q.question))
+  m.setMessageFeedback('first','reply','accepted')
+  check('message verdict and disputed step coexist', m.feedbackDigest('first','reply').includes('认可上一条回复') && m.feedbackDigest('first','reply').includes('不理解'))
   const guessed=event({kind:'question',sourceKind:'reconstructed',question:'试探性的猜想'})
   check('unverified questions are labelled',m.openQuestions().text.includes('从陈述里提炼'))
   const noCase=m.recordMethod({content:'低音',form:'听一次'})
@@ -56,6 +60,12 @@ try {
   feedback('confirmed')
   m.recordGround({content:'实际为减七和弦',supersedes:g.id})
   check('revised basis prompts review even if confirmed',m.openQuestions().text.includes('根据待复核】1'))
+  const correction=event({kind:'question',question:'我想问的是节拍',sourceKind:'he_asked',supersedes:guessed.id})
+  check('corrected question replaces guess without deleting it',!m.openQuestions().ids.includes(guessed.id) && m.read('event',guessed.id).question===guessed.question)
+  check('viewer hides retired guesses',!buildView(m.viewRows()).entries.some(e=>e.id===guessed.id))
+  const later=m.recordEvent({kind:'answer',sessionId:'later',result:'后来补的回答'})
+  m.recordLine({questionId:correction.id,answerEventId:later.id,result:'换气'})
+  check('cross-session answer appears in both contexts',['first','later'].every(sessionId=>buildView(m.viewRows(),{axis:'followup',sessionId}).entries.some(e=>e.id===correction.id && e.result==='换气')))
   const follow=event({kind:'question',sourceKind:'he_asked',question:'后来呢？',follows:guessed.id})
   const set=m.createQuestionSet({name:'尝试',questionIds:[guessed.id,follow.id]})
   m.forget('event',guessed.id)

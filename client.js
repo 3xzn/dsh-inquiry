@@ -1105,7 +1105,7 @@
       var alive = true
       setLoading(true)
       setFailure('')
-      fetch(viewQueryUrl(currentQuery), { credentials: 'same-origin' })
+      fetch(viewQueryUrl(currentQuery) + (open ? '' : '&summary=1'), { credentials: 'same-origin' })
         .then(function (response) {
           return response.json().catch(function () { return {} }).then(function (data) {
             return { status: response.status, ok: response.ok, data: data }
@@ -1196,7 +1196,7 @@
     var gateFailed = status === 'unknown' && failure !== ''
     if (sessionId === '' || (status !== 'inquiry' && !gateFailed && !open)) return null
 
-    var loaded = view !== null && viewKey === currentQueryKey
+    var loaded = view !== null && (!open || !view.summary) && viewKey === currentQueryKey
     var currentView = loaded ? view : null
     var counts = currentView && currentView.counts ? currentView.counts : null
     var groups = currentView && Array.isArray(currentView.groups) ? currentView.groups : []
@@ -1433,10 +1433,10 @@
       }
       var entries = Array.isArray(group.entries) ? group.entries : []
       var subtitle = safeText(group.subtitle)
-      var ambiguous = axis === 'followup' && subtitle !== '' && !/^\d+\s*问$/.test(subtitle)
+      var ambiguous = axis === 'followup' && /歧义|未接上/.test(subtitle)
       return React.createElement('section', { key: 'group-' + key, className: 'dsh-inquiry-viewer-group', 'data-group': key }, [
         React.createElement('div', { key: 'head', className: 'dsh-inquiry-viewer-group-head' }, [
-          React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, safeText(group.title) || safeText(group.label) || key),
+          React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, axis === 'followup' && entries[0] && entries[0].question === group.title ? '追问记录' : safeText(group.title) || safeText(group.label) || key),
           subtitle !== '' ? React.createElement('span', {
             key: 'subtitle',
             className: 'dsh-inquiry-viewer-group-sub' + (ambiguous ? ' is-warning' : ''),

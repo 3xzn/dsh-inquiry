@@ -91,4 +91,9 @@ console.log('contract rules:', CONTRACT_RULES.join(', '))
   check('whitespace returns no checks', checkReply('   \n').length === 0)
 }
 
+check('Chinese heading requested', !checkReply('# 中文标题', {contract:'标题全中文'}).length)
+check('unrelated portrait', !checkReply('# 中文标题', {contract:'称我为小张'}).length)
+check('English heading requested', checkReply('# 中文标题', {contract:'标题用英文'})[0]?.pass===0)
+check('English negated', !checkReply('# 中文标题', {contract:'不要英文标题'}).length)
+check('ASCII only when requested', checkReply('`file_文件`', {contract:'标识符用 ASCII'})[0]?.pass===0)
 done()

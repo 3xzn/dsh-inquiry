@@ -74,7 +74,7 @@ export function buildView(rows, options = {}) {
   for (const row of rows.lines ?? []) {
     const answerId = text(row.answerId)
     const questionId = text(row.questionId)
-    if (answerId === '' || questionId === '') continue
+    if (row.status === 'superseded' || answerId === '' || questionId === '') continue
     if (!answerLineQuestions.has(answerId)) answerLineQuestions.set(answerId, new Set())
     answerLineQuestions.get(answerId).add(questionId)
   }
@@ -98,8 +98,13 @@ export function buildView(rows, options = {}) {
   }))
   const questionById = new Map(allQuestions.map((question) => [question.id, question]))
 
-  let questions = allQuestions
-  if (sessionId !== '') questions = questions.filter((question) => question.sessionId === sessionId)
+  // 显式选定问题集可回看原问题。普通回看使用当前表述。
+  const replaced = new Set(setId ? [] : (rows.questions ?? []).map(q => q.supersedes).filter(Boolean))
+  let questions = allQuestions.filter(q => !replaced.has(q.id))
+  if (sessionId !== '') {
+    const related = new Set((rows.lines ?? []).filter(l => l.sessionId === sessionId && l.status !== 'superseded').map(l => l.questionId))
+    questions = questions.filter(q => q.sessionId === sessionId || related.has(q.id))
+  }
   if (domain !== '') questions = questions.filter((question) => question.domains.includes(domain))
   if (setQuestions !== null) questions = questions.filter((question) => setQuestions.has(question.id))
   if (object !== '') questions = questions.filter((question) => question.object === object)
@@ -155,8 +160,8 @@ export function buildView(rows, options = {}) {
   })
 
   // 被取代的线不再进入视图；它的历史仍在库里，用 inquiry_read 看。
-  all = all.filter((line) => line.status !== 'superseded')
-  if (sessionId !== '') all = all.filter((line) => line.sessionId === sessionId)
+  all = all.filter((line) => line.status !== 'superseded' && !replaced.has(line.questionId))
+  if (sessionId !== '') all = all.filter(line => line.sessionId === sessionId || questionById.get(line.questionId)?.sessionId === sessionId)
   if (domain !== '') all = all.filter((line) => line.domains.includes(domain))
   if (setQuestions !== null) all = all.filter((line) => line.questionId !== '' && setQuestions.has(line.questionId))
   if (object !== '') all = all.filter((line) => line.object === object)

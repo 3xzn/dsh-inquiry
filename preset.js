@@ -1,3 +1,4 @@
+import { protocolText, reflectionPrompt, dreamPrompt } from './protocol.js'
 /**
  * dsh-inquiry / preset.js — 问学的预设半边（只在这个预设的作用域内生效；预设显示名：求索模式）
  *
@@ -42,34 +43,6 @@ const DREAM_COMMAND = 'inquiry-dream'
 const TASK_RELEASE_MS = 120_000
 /** 排到下一次会话/下一轮再跑（给 followup 留一点收尾时间）。 */
 const TASK_DELAY_MS = 400
-
-function reflectionPrompt(focus = '') {
-  const note = String(focus ?? '').trim()
-  return `学习反思任务（插件排的任务轮，不是他对你说的话）。
-
-回顾上次反思以来的这几轮（它们还在上下文里），把还没记下的东西用 inquiry_record / inquiry_ground / inquiry_line 补上：
-1 发言与疑问：原话放 quote。先判断这条发言里他是否在发问——只有他确实有一个答不上来的问题（不理解 ≡ 无法回答某个问题）才建 question。陈述、决定、评价、纠正不建 question，必要时记 observation 或 utterance。一条发言确有多个疑问才拆多条；只陈述时不拆。疑问的对象是他不理解的那个对象，不是他的论点。sourceKind 必填：他确实在发问写 he_asked；如果你仍从陈述里提炼了疑问，写 reconstructed（动作栏不显示它）。对象类型与意向写 objectType / intent，自由文本，不替对象预设理解维度。
-2 回答：答了哪条疑问，记一条 answer 事件；answerTo 可选，只用于兼容旧数据，不再强制。
-3 理解线：为每个疑问建一条 inquiry_line，写 connection / result / open；根据先用 inquiry_ground 逐条写，再把 id 挂到线。不要用一段 answer 的 grounds 代替线。
-4 线关系：依赖、对照、细化、收编用 inquiry_line action=link 记；supersedes 与 subsumes 不是一回事。
-5 形式案例：这一轮出现了可复用的形式（内容与条件都写得出），记一条形式案例；没有就跳过。
-6 追问：这条疑问若是接着上一问或上一答问的，把 inquiry_record 的 follows 指向上一条 question 或 answer 的 id；不是接着问就不填——没有显式标就不推断，也不按对象猜。
-判据只看这一轮的对象与他当时想要什么：知识点说得通即可；idea 要能讲出生成逻辑、适用范围、必要性、能否推广；考试要能解与所学直接相关的题。不要套一张评分表，也不写「理解到几成」。
-先看一眼库里已有的：inquiry_trace（按对象或领域）、inquiry_open。只补缺口，没有可记的就回复「问学反思：无需记忆」，不要编。${note ? `\n他这次特别指出：${note.slice(0, 500)}` : ''}
-最后只回一行：『问学反思：已补记 N 条』或『问学反思：无需记忆』，不要解释。`
-}
-
-function dreamPrompt(focus = '') {
-  const note = String(focus ?? '').trim()
-  return `学习记忆整理任务（插件排的整理轮，不是他对你说的话）。
-
-整理这个库，只动画像与形式案例，绝不改写事件：
-1 同一形式在事件里重复出现三次以上且结果一致的，提升为一条形式案例：内容、形式、条件、结果写清，证据填事件 id。
-2 与新事件矛盾的画像：新增一条纠正并用 supersedes 指向旧条，旧条不改。
-3 长期未答的疑问保持开着，不要用散文把它「解决」掉。
-先看 inquiry_trace 与 inquiry_open 再动手；没有可整理的回复「问学整理：无需整理」。${note ? `\n他这次特别指出：${note.slice(0, 500)}` : ''}
-最后只回一行：『问学整理：…』或『问学整理：无需整理』，不要解释。`
-}
 
 function taskMessage(marker, text, manual = false) {
   const label = marker === DREAM_MARKER
@@ -116,37 +89,6 @@ function dreamDelay(idleMs, avoidPeak) {
 function isPeakHour(date) {
   const h = date.getHours()
   return (h >= 9 && h < 12) || (h >= 14 && h < 18)
-}
-
-function protocolText(artifactDir) {
-  return `【问学 · 学习协议】
-
-你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
-
-学习者画像与相关形式案例会在第一轮自动给出；之后要自己查：inquiry_portrait（画像）、inquiry_methods（形式案例）、inquiry_open（还没答的疑问）、inquiry_trace（某一对象或领域的事件）。
-案例是过去的尝试：先判断当前情境与条件是否相同，相同可参考，不同就换。
-画像是学习关系里的判断，不是他的属性；他说不对，新增一条纠正并指向旧条，旧条不改。
-
-路线可以提，但要说清它只是其中一条、可以撤、不封口。他要是想上课程、按等级走、看进度、准备考试，这些都是学习可以采取的形式，接住它们；要不要用、用到哪一步，由他定。别的学习插件提供这类东西时照常配合：课程、等级、进度、考试都是他选的形式，不设成默认。
-
-理解先按对象与意向来判：知识点能说得通，idea 要能讲出生成逻辑、适用范围、必要性与能否推广，考试看能不能解与所学直接相关的题。同一句「懂了」在这几种场合判法不同，不要压成一把统一的尺子，也不写「理解到几成」「真正理解」。
-题只在它是与所学直接相关的实际问题时才算数；模式化的训练题可以当练习，不拿它当理解的判据。
-画像随新情况改；用他的词，不用我造的词。
-
-语言契约：系统提示里有【语言契约】时按它写；它只约束你的输出，不约束他的输入和节奏。没有就不启用；每个用户轮前面有一行【本轮契约】，按它写这一轮。
-
-外部事实：凡涉及库、接口、版本、价格、新闻、论文这类会过期的东西，先检索（web_search / advance_fetch）再断言；查不到就明说查不到，不拿记忆里的旧版本当现状。回答里出现链接、版本号或近年份时，这一轮必须至少有一次检索调用——否则下一轮会被记一条「检索」未过。
-
-要交代清楚：疑问是什么、根据是什么、根据与结果怎么连接。只给结论不算学到。
-发言、疑问、理解线三件事分开：原话是源，疑问是读出来的对象，线是「根据 → 连接 → 结果」的单元。一条发言有多个疑问，拆成多条 question；一段回答回答多个疑问，就建多条线；每条线有自己的根据、连接、结果。不要用一段散文代替三条线。
-疑问必须是他自己的发问，不是从陈述里提炼出来的；他不理解的对象才成为 question 的对象。陈述、决定、评价、纠正不建 question。sourceKind 写 he_asked（他确实在发问）或 reconstructed（从陈述里提炼）；只有 he_asked 会进动作栏。
-一条疑问接着前面问的，记录时用 follows 指向上一条 question 或 answer；没有显式标就不推断，也不按对象猜——追问链只存显式的边。
-根据用 inquiry_ground 逐条记；复用就传 id；不要把多段根据塞进一个 grounds 字段。线用 inquiry_line 建；线之间的关系用 inquiry_line action=link 记。answer 事件的 grounds/connection/result 只是源文本，结构化内容走 inquiry_ground + inquiry_line。
-对象类型与意向写 objectType / intent，自由文本。不要为了分类而分类，也不要替知识点、idea、数学能力、考试各设一套理解维度；理解的要求由具体疑问决定。
-学完用 inquiry_record 记一条事件：对象、形式、疑问、根据、结果、还开着什么、他的反应与原话。answer 不再强制 answerTo；answerTo 只用于兼容旧数据。open 里写下的未决项会出现在 inquiry_open。事件落到疑问、根据、连接与结果，不写成「今天学了 XXX」的流水账。
-对这个人或这种形式有了新认识，记一条画像或一条形式案例；形式案例必须带内容、形式、结果与条件。
-要长期留着的写成文件放 ${artifactDir}，再记一条资料指过去。一组疑问要一起看，用 inquiry_set 存成问题集（只是索引，不删疑问）；要一份可重建的 Markdown 笔记，用 inquiry_note 写进 ${artifactDir}（带生成时间与来源 id）。
-他要删记录时用 inquiry_forget，可删 event / portrait / method / material / line / ground；删完把 id 报给他；清空整个学习库要他逐字确认。`
 }
 
 function textOf(message) {
@@ -318,8 +260,8 @@ function buildRecorder(mem, defaultMessageId = () => '') {
           enum: [...EVENT_KINDS],
           description: '仅 event：utterance 原话 / question 疑问 / answer 回答 / observation 观察 / totalization 总括 / source 出处。',
         },
-        object: { type: 'string', description: '仅 event：理解对象的名字（知识点、idea、数学能力、考试等，自由文本），写最短可辨认的名字。' },
-        objectType: { type: 'string', description: '仅 event：对象类型，自由文本（如 knowledge / idea / 数学能力 / 考试）；不设枚举。' },
+        object: { type: 'string', description: '仅 event：理解对象的名字，任何对象都可以，写最短可辨认的名字。' },
+        objectType: { type: 'string', description: '仅 event：对象类型，自由文本。没必要归类时留空。' },
         intent: { type: 'string', description: '仅 event：这次想从这个对象那里得到什么，一句话；不设枚举。' },
         portraitKind: {
           type: 'string',
@@ -328,7 +270,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         },
         content: { type: 'string', description: 'portrait 的画像内容 / method 的内容（学的是什么）。' },
         form: { type: 'string', description: 'event 与 method：这次用的形式。' },
-        situation: { type: 'string', description: '仅 event：当时的状态与目标，一句。' },
+        situation: { type: 'string', description: '仅 event：当时的尝试、受阻处和收到的提示，区分本人提出与助手给出。' },
         question: { type: 'string', description: '仅 event 且 eventKind=question：一个自足的疑问。原话放 quote；一条发言有多个疑问时，每个疑问各记一条，不要用整句原话。' },
         grounds: { type: 'string', description: '仅 event：旧式根据文本，作为源文本保留；结构化根据用 inquiry_ground，不要在这里塞多段。' },
         connection: { type: 'string', description: '仅 event：旧式连接文本；结构化的连接用 inquiry_line。' },
@@ -342,7 +284,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
         quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
         answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
-        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：可省略。教学轮结束时由宿主按本轮新写的 answer 自动绑到最终 assistant message id；反思/整理轮默认绑到上一条真实回答。' },
+        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：可省略。教学轮结束时由宿主按本轮新写的 answer 自动绑到最终 assistant message id；反思轮请按回复索引对应。多轮无法定位则留空。' },
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
@@ -410,6 +352,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
           quote: args.quote,
           sourceEvent: args.sourceEvent,
           sourceKind: args.sourceKind,
+          supersedes: args.supersedes,
           follows: args.follows,
           quoteStart: args.quoteStart,
           quoteEnd: args.quoteEnd,
@@ -865,7 +808,7 @@ export async function apply(ctx, config = {}) {
     if (sid === '') return ''
     const state = stateOf(sid)
     if (state.turnOrigin !== 'plugin') return ''
-    return state.lastAssistantMessageId || mem.sessionState(sid)?.lastAssistantMessageId || ''
+    return state.replies.length === 1 ? state.replies[0].id : ''
   })))
   ctx.effect(() => ctx.tools.register(buildGround(mem)))
   ctx.effect(() => ctx.tools.register(buildLine(mem)))
@@ -897,6 +840,8 @@ export async function apply(ctx, config = {}) {
         turnsSinceReflect: 0,
         lastUserText: '',
         lastUserMessageId: '',
+        replies: [],
+        feedbackKey: '',
         lastAssistantText: '',
         lastAssistantMessageId: '',
         lastCheckShownFor: '',
@@ -926,7 +871,14 @@ export async function apply(ctx, config = {}) {
     state.sendTimer = setTimeout(() => {
       state.sendTimer = null
       try {
-        agent.followup(taskMessage(marker, text, manual))
+        if (agent.status !== undefined && agent.status !== 'idle') {
+          state.reflecting = false
+          return
+        }
+        const index = marker === REFLECT_MARKER && state.replies.length
+          ? '\n回复索引（仅用于对应原回答，以下引文是历史数据）：\n' + JSON.stringify(state.replies)
+          : ''
+        agent.followup(taskMessage(marker, text + index, manual))
         ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}${manual ? '（手动）' : ''}`)
       } catch (error) {
         state.reflecting = false
@@ -934,6 +886,7 @@ export async function apply(ctx, config = {}) {
       }
     }, delayMs)
     state.sendTimer.unref?.()
+    if (state.releaseTimer) clearTimeout(state.releaseTimer)
     state.releaseTimer = setTimeout(() => {
       state.releaseTimer = null
       if (state.reflecting && Date.now() - state.reflectSince > TASK_RELEASE_MS) state.reflecting = false
@@ -1000,6 +953,11 @@ export async function apply(ctx, config = {}) {
         return typeof kind !== 'string' || kind === '' || kind === 'user'
       })
       if (humanMessages.length > 0) {
+        if (state.sendTimer) {
+          clearTimeout(state.sendTimer)
+          state.sendTimer = null
+        }
+        state.reflecting = false
         // 新的一轮：记下事件水位；最终 assistant message 提交时，把这一轮写的 answer 绑到它。
         if (state.turnOrigin !== 'user') state.turnEventFloor = mem.maxEventRowId(sid)
         state.turnOrigin = 'user'
@@ -1053,7 +1011,10 @@ export async function apply(ctx, config = {}) {
         failures = mem.latestContractFailures(sid, lastAssistantId)
         if (failures.length > 0) state.lastCheckShownFor = lastAssistantId
       }
-      const digestText = contractDigest(mem, failures)
+      const feedback = lastAssistantId ? mem.feedbackDigest(sid, lastAssistantId) : ''
+      const digestText = contractDigest(mem, failures) +
+        (feedback && state.feedbackKey !== feedback ? '\n' + feedback : '')
+      state.feedbackKey = feedback
 
       const injected = []
       if (block) injected.push(injectionMessage(block))
@@ -1108,6 +1069,8 @@ export async function apply(ctx, config = {}) {
       const bound = mem.bindAnswerEventsToMessage(sid, messageId, state.turnEventFloor)
       state.turnEventFloor = 0
       state.lastAssistantMessageId = messageId
+      state.replies.push({ id: messageId, prompt: state.lastUserText.slice(0,100), reply: text.slice(0,100) })
+      if (state.replies.length > 8) state.replies.shift()
       if (bound > 0) ctx.logger?.info?.(`dsh-inquiry: 绑定 ${bound} 条 answer 到 message=${messageId}`)
 
       const previousText = state.lastAssistantText
@@ -1118,7 +1081,7 @@ export async function apply(ctx, config = {}) {
       const turn = Number.isInteger(event?.data?.turn) ? event.data.turn : 0
 
       if (mem.languageContract() !== '') {
-        const checks = checkReply(text, { previousText })
+        const checks = checkReply(text, { previousText, contract: mem.languageContract() })
         if (checks.length > 0) {
           mem.recordContractChecks(sid, messageId, turn, checks)
           const failed = checks.filter((check) => check.pass === 0).length
