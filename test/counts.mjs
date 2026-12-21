@@ -3,7 +3,7 @@
  * 测试数与文档的对账。
  *
  * 套件自己打印 `<名字>: <N> checks, all passed`（见 test/harness.mjs）。
- * 这里把七个常跑套件跑一遍、汇总，再对两语 README 的四处数字：徽章与正文。
+ * 这里把常跑套件跑一遍、汇总，再对两语 README 的四处数字：徽章与正文。
  * 对不上就退出 1，并写出「哪一处写的是多少、实际是多少」。
  *
  * `standard-drift` 要本机装了 DSH 才能比，数目随机器而变，所以只跑、不计入总数。
@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const SUITES = ['client-entry', 'contract', 'selfcheck', 'wirecheck', 'actions', 'views', 'migration-v4']
+const SUITES = ['client-entry', 'contract', 'selfcheck', 'wirecheck', 'actions', 'views', 'migration-v4', 'continuity']
 
 function run(file) {
   try {
@@ -42,7 +42,7 @@ console.log(`\n  ${SUITES.length} 个套件，共 ${total} 项`)
 
 const drift = run('standard-drift.mjs')
 const driftCount = drift.out.match(/^standard-drift: (\d+) checks, all passed$/m)
-console.log(driftCount === null
+console.log(/SKIP/.test(drift.out) || driftCount === null
   ? '  standard-drift: 跳过（本机没找到 DSH；不计入总数）'
   : `  standard-drift: ${driftCount[1]} 项（要本机装 DSH；不计入总数）`)
 

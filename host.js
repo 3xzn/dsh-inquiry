@@ -152,7 +152,7 @@ export async function apply(ctx, config = {}) {
 
   register({
     name: 'inquiry_open',
-    description: '只读学习记忆：分成四组——未答的疑问、旧回答未确认、新线未确认、旧未决文本。旧回答不进入「未答」。',
+    description: '只读学习记忆：分列本人标记不理解、仍有疑问、根据待复核、未答、旧回答或新线未确认和旧未决文本。推测须先核对。',
     parameters: {
       type: 'object',
       additionalProperties: false,

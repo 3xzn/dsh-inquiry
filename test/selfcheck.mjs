@@ -57,10 +57,10 @@ function throws(fn) {
   const mem = openMemory({ homeDir: home })
   const tables = mem.stats().rows.map((r) => r.table)
   const all = tableNames(home)
-  check('migration: eleven tables present', tables.length === 11 && tables.every((t) => all.has(t)), tables.join(','))
+  check('migration: fourteen tables present', tables.length === 14 && tables.every((t) => all.has(t)), tables.join(','))
   check('migration: old entries kept as entries_v1', all.has('entries_v1'))
   check('migration: old sessions kept as sessions_v1', all.has('sessions_v1'))
-  check('migration: version is 5', mem.stats().version === 5)
+  check('migration: version is 6', mem.stats().version === 6)
   mem.close()
 }
 {
@@ -457,7 +457,7 @@ try {
     check('forget refuses an event with a line', refuseEventWithLine)
 
     const wiped = v4.forgetAll('DELETE-ALL')
-    check('forgetAll reports every table', Object.keys(wiped.tables).length === 13, JSON.stringify(wiped.tables))
+    check('forgetAll reports every table', Object.keys(wiped.tables).length === 14, JSON.stringify(wiped.tables))
     check('forgetAll leaves v4 empty', v4.stats().rows.every((row) => row.count === 0))
     v4.close()
   }
@@ -523,7 +523,7 @@ try {
   mem.close()
   const reopened = openMemory({ homeDir: home })
   check('reopen keeps events', reopened.stats().rows.find((r) => r.table === 'events').count === 4)
-  check('reopen keeps version', reopened.stats().version === 5)
+  check('reopen keeps version', reopened.stats().version === 6)
   reopened.close()
 
   // 清空：另开一个库，免得毁掉上面的断言

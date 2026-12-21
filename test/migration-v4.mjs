@@ -98,7 +98,7 @@ try {
   console.log('  migration:', JSON.stringify(mem.migration))
   console.log('  counts:', JSON.stringify(counts))
 
-  check('version is 5', stats.version === 5, String(stats.version))
+  check('version is 6', stats.version === 6, String(stats.version))
   check('migration reports from 3', mem.migration?.from === 3, JSON.stringify(mem.migration))
   check('legacy lines = 1', mem.migration?.legacyLines === 1, JSON.stringify(mem.migration))
   check('legacy questions = 1', mem.migration?.legacyQuestions === 1, JSON.stringify(mem.migration))

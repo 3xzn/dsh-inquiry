@@ -1,3 +1,4 @@
+import { createRecall, provenance } from './recall.js'
 /**
  * dsh-inquiry / memory.js — v5
  *
@@ -29,7 +30,7 @@ export const RECORD_KINDS = ['event', 'portrait', 'method', 'material']
 export const EVENT_KINDS = ['utterance', 'question', 'answer', 'observation', 'totalization', 'source']
 export const PORTRAIT_KINDS = ['self', 'observation', 'boundary', 'goal', 'state', 'language']
 
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 const MAX_TEXT = 4000
 const GROUND_STATUS = ['active', 'refuted', 'superseded']
 const LINE_STATUS = ['proposed', 'open', 'confirmed', 'rejected', 'superseded']
@@ -198,6 +199,16 @@ CREATE TABLE IF NOT EXISTS line_links (
 CREATE INDEX IF NOT EXISTS idx_ll_from ON line_links(from_line);
 CREATE INDEX IF NOT EXISTS idx_ll_to   ON line_links(to_line);
 
+-- 自述与撤回单独留痕。撤回恢复原有 open/proposed，旧版状态不伪造时间。
+CREATE TABLE IF NOT EXISTS line_feedback (
+  seq INTEGER PRIMARY KEY,
+  line_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  previous TEXT NOT NULL,
+  status TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lf_line ON line_feedback(line_id, seq);
+
 -- 0.6.1：语言契约的检查事实。0.6.0 建表但不写。
 CREATE TABLE IF NOT EXISTS contract_checks (
   id            TEXT PRIMARY KEY,
@@ -361,7 +372,7 @@ function backupBeforeMigration(db, dbPath, from) {
 }
 
 /**
- * v3/v4 → v5 迁移。返回本次迁移的事实（已是最新则返回 null）。
+ * v3/v4/v5 → v6 迁移。返回本次迁移的事实（已是最新则返回 null）。
  * 关键点：v3 的 sessions 不能改名；只有 userVersion < 3 才走 v1 的 rename。
  */
 function migrate(db, dbPath, userVersion) {
@@ -410,6 +421,12 @@ function migrate(db, dbPath, userVersion) {
     ensureColumn(db, 'portrait', 'status', "TEXT NOT NULL DEFAULT 'active'")
     ensureColumn(db, 'sessions', 'last_assistant_message_id', "TEXT NOT NULL DEFAULT ''")
 
+    // v5 已有来源和理解线，升级时不能重跑历史导入。
+    if (from === 5) {
+      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
+      db.exec('COMMIT')
+      return result
+    }
     // 老疑问的来历没记过：标成 unknown（保留、不删、也不进动作栏），新记录由记录者标 he_asked。
     db.exec("UPDATE events SET source_kind = 'unknown' WHERE kind = 'question' AND source_kind = ''")
 
@@ -442,7 +459,7 @@ function migrate(db, dbPath, userVersion) {
     `)
     const findLegacy = db.prepare(`
       SELECT id FROM understandings
-      WHERE legacy = 1 AND answer_event_id = ? AND question_id = ?
+      WHERE answer_event_id = ? AND question_id = ?
     `)
     const markReview = db.prepare('UPDATE events SET needs_review = 1 WHERE id = ?')
     for (const answer of answers) {
@@ -489,12 +506,22 @@ export function openMemory(options = {}) {
   const dbPath = join(homeDir, 'learn.db')
   mkdirSync(dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath)
+  const version = db.prepare('PRAGMA user_version').get().user_version
+  if (version > SCHEMA_VERSION) {
+    db.close()
+    throw new Error(`学习库版本 v${version} 高于当前支持的 v${SCHEMA_VERSION}，请先升级问学。`)
+  }
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA busy_timeout = 5000')
 
-  const userVersion = Number(db.prepare('SELECT user_version AS v FROM pragma_user_version').get()?.v ?? 0)
-  const migration = migrate(db, dbPath, userVersion)
-  if (!migration) db.exec(SCHEMA)
+  let migration
+  try {
+    migration = migrate(db, dbPath, version)
+    if (!migration) db.exec(SCHEMA)
+  } catch (error) {
+    db.close()
+    throw error
+  }
   // follows 索引不能写进 SCHEMA：老库的 events 表先建、后补列，索引会在补列之前执行。
   db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
 
@@ -1021,7 +1048,23 @@ export function openMemory(options = {}) {
    * 删疑问不会连带删回答；回答的 answer_to 指向空 id，读的时候看得出来。
    * 线/根据有替代关系时拒绝删除，免得把「谁取代了谁」删成悬空。
    */
+  function transaction(work) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = work()
+      db.exec('COMMIT')
+      return result
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
   function forget(kind, id) {
+    return transaction(() => removeRecord(kind, id))
+  }
+
+  function removeRecord(kind, id) {
     const table = TABLE_OF[kind]
     if (!table) throw new Error('kind 只能是 event / portrait / method / material / line / ground / all')
     const key = String(id ?? '').trim()
@@ -1038,6 +1081,7 @@ export function openMemory(options = {}) {
         throw new Error(`这条线已被 ${successor.id} 取代；先删除新线，或保留这条。`)
       }
       let referencesCleared = 0
+      db.prepare('DELETE FROM line_feedback WHERE line_id = ?').run(key)
       referencesCleared += Number(db.prepare('DELETE FROM understanding_grounds WHERE line_id = ?').run(key).changes ?? 0)
       referencesCleared += Number(db.prepare('DELETE FROM line_links WHERE from_line = ? OR to_line = ?').run(key, key).changes ?? 0)
       db.prepare('DELETE FROM understandings WHERE id = ?').run(key)
@@ -1079,6 +1123,9 @@ export function openMemory(options = {}) {
 
     let referencesCleared = 0
     if (kind === 'event') {
+      referencesCleared += db.prepare('DELETE FROM question_set_items WHERE question_id = ?').run(key).changes
+      referencesCleared += db.prepare("UPDATE events SET follows = '' WHERE follows = ?").run(key).changes
+      referencesCleared += db.prepare("UPDATE events SET supersedes = '' WHERE supersedes = ?").run(key).changes
       referencesCleared += Number(db.prepare("UPDATE events SET answer_to = '' WHERE answer_to = ?").run(key).changes ?? 0)
     } else if (kind === 'portrait') {
       referencesCleared += Number(db.prepare("UPDATE portrait SET supersedes = '' WHERE supersedes = ?").run(key).changes ?? 0)
@@ -1096,10 +1143,14 @@ export function openMemory(options = {}) {
       throw new Error('清空学习库要逐字确认：confirm 传 DELETE-ALL')
     }
     const tables = [
-      'events', 'portrait', 'methods', 'materials', 'sessions',
+      'line_feedback', 'events', 'portrait', 'methods', 'materials', 'sessions',
       'understandings', 'grounds', 'understanding_grounds', 'line_links',
       'contract_checks', 'message_feedback', 'question_sets', 'question_set_items',
     ]
+    return transaction(() => clearTables(tables))
+  }
+
+  function clearTables(tables) {
     const counts = {}
     let deleted = 0
     for (const table of tables) {
@@ -1113,7 +1164,7 @@ export function openMemory(options = {}) {
   function eventLine(e) {
     const head = `[${iso(e.at)}] ${e.kind}${e.object ? ` · ${e.object}` : ''}`
     const body = e.kind === 'question'
-      ? e.question
+      ? provenance(e.source_kind) + e.question
       : (e.result || e.grounds || e.question || e.quote || e.response)
     return `- ${head}（id=${e.id}）：${truncate(body, 220)}`
   }
@@ -1171,9 +1222,9 @@ export function openMemory(options = {}) {
   }
 
   function methodCases({ text = '', domains = [], k = 5 } = {}) {
-    const rows = activeRows('methods')
+    const rows = activeRows('methods').filter(m => m.conditions && m.effect)
     if (rows.length === 0) {
-      return { text: '【形式案例 · 按条件取用】\n还没有形式案例；按内容与人现定形式。', ids: [] }
+      return { text: '【形式案例 · 按条件取用】\n还没有形式案例；缺条件或效果的尝试只供手动查询。按内容与人现定形式。', ids: [] }
     }
     const tokens = tokenize(text)
     const wanted = new Set(normalizeDomains(domains))
@@ -1217,59 +1268,7 @@ export function openMemory(options = {}) {
     return { text: picked.map((m) => methodLine(m, false)).join('\n'), ids: picked.map((m) => m.id) }
   }
 
-  function openQuestions({ domain = '', k = 10 } = {}) {
-    const questions = db.prepare("SELECT * FROM events WHERE kind = 'question' ORDER BY at DESC").all().map(toRow)
-    const allLines = db.prepare('SELECT * FROM understandings ORDER BY at DESC').all()
-    const answerTargets = new Set(
-      db.prepare("SELECT answer_to FROM events WHERE kind = 'answer' AND answer_to <> ''").all().map((row) => row.answer_to),
-    )
-    const linesByQuestion = new Map()
-    for (const line of allLines) {
-      if (!linesByQuestion.has(line.question_id)) linesByQuestion.set(line.question_id, [])
-      linesByQuestion.get(line.question_id).push(line)
-    }
-    const inDomain = (event) => domain === '' || (Array.isArray(event?.domains) && event.domains.includes(domain))
-
-    const unanswered = questions.filter((q) =>
-      inDomain(q) && !answerTargets.has(q.id) && !linesByQuestion.has(q.id))
-    const legacy = questions.filter((q) =>
-      inDomain(q) && linesByQuestion.has(q.id) && linesByQuestion.get(q.id).every((line) => line.legacy === 1))
-    const newLines = allLines.filter((line) => {
-      if (line.legacy !== 0 || line.status === 'superseded') return false
-      if (!(line.status === 'proposed' || line.status === 'open' || line.open !== '')) return false
-      return inDomain(byId('events', line.question_id))
-    })
-    const openNotes = db.prepare("SELECT * FROM events WHERE kind <> 'question' AND open <> '' ORDER BY at DESC")
-      .all().map(toRow).filter(inDomain)
-
-    const qLine = (q) => `- [${iso(q.at)}]${q.object ? ` ${q.object}：` : ' '}${truncate(q.question || q.quote, 240)}（id=${q.id}）`
-    const lineLine = (line) => {
-      const q = byId('events', line.question_id)
-      const head = q ? `${q.object ? `${q.object}：` : ''}${truncate(q.question || q.quote, 160)}` : line.question_id
-      return `- [${iso(line.at)}] ${line.status}${line.legacy ? ' legacy' : ''}｜${head}｜${truncate(line.connection || line.result || line.open, 200)}（id=${line.id}）`
-    }
-    const noteLine = (event) => `- [${iso(event.at)}]${event.object ? ` ${event.object}：` : ' '}${truncate(event.open, 240)}（id=${event.id}，open 字段）`
-
-    const groups = [
-      { title: '未答', rows: unanswered, render: qLine },
-      { title: '旧回答 · 未确认', rows: legacy, render: qLine },
-      { title: '新线 · 未确认', rows: newLines, render: lineLine },
-      { title: '旧未决文本', rows: openNotes, render: noteLine },
-    ]
-    const total = groups.reduce((sum, group) => sum + group.rows.length, 0)
-    if (total === 0) return { text: '没有未答的疑问。', ids: [] }
-
-    const text = groups.map((group) => {
-      const head = `【${group.title}】${group.rows.length}`
-      if (group.rows.length === 0) return `${head}\n（无）`
-      const shown = group.rows.slice(0, Math.max(1, k))
-      const more = group.rows.length > shown.length ? `\n（只列前 ${shown.length} 条，共 ${group.rows.length} 条）` : ''
-      return `${head}\n${shown.map(group.render).join('\n')}${more}`
-    }).join('\n\n')
-
-    const ids = groups.flatMap((group) => group.rows.map((row) => row.id))
-    return { text, ids }
-  }
+  const { openQuestions, resume } = createRecall(db, { toRow, truncate, iso, tokenize, scoreText })
 
   function trace({ object = '', domain = '', link = '', query = '', k = 10 } = {}) {
     const allEvents = all('events')
@@ -1311,8 +1310,16 @@ export function openMemory(options = {}) {
         allLines.some((line) => touchedLines.has(line.id) && (line.question_id === event.id || line.answer_event_id === event.id)))
     }
 
+    const matches = new Map()
     if (query !== '') {
       const tokens = tokenize(query)
+      for (const g of db.prepare(`
+        SELECT ug.line_id, g.content, g.source, g.status FROM understanding_grounds ug
+        JOIN grounds g ON g.id=ug.ground_id
+      `).all()) {
+        const score = scoreText(g, tokens, ['content', 'source'])
+        if (score > (matches.get(g.line_id)?.score ?? 0)) matches.set(g.line_id, { ...g, score })
+      }
       eventRows = eventRows
         .map((event) => ({
           event,
@@ -1322,7 +1329,7 @@ export function openMemory(options = {}) {
         .sort((a, b) => b.score - a.score)
         .map((row) => row.event)
       lineRows = lineRows
-        .map((line) => ({ line, score: scoreText(line, tokens, ['connection', 'result', 'open', 'note']) }))
+        .map((line) => ({ line, score: scoreText(line, tokens, ['connection', 'result', 'open', 'note']) + (matches.get(line.id)?.score ?? 0) }))
         .filter((row) => row.score > 0)
         .sort((a, b) => b.score - a.score)
         .map((row) => row.line)
@@ -1330,8 +1337,10 @@ export function openMemory(options = {}) {
 
     const lineSummary = (line) => {
       const question = questionOf(line)
-      const head = question ? truncate(question.question || question.quote, 180) : line.question_id
-      return `- [${iso(line.at)}] 线 ${line.status}${line.legacy ? ' legacy' : ''}｜${head}｜${truncate(line.connection || line.result || line.open, 180)}（id=${line.id}）`
+      const head = question ? provenance(question.source_kind) + truncate(question.question || question.quote, 180) : line.question_id
+      const match = matches.get(line.id)
+      const extra = match ? `｜据（${match.status}）${truncate(match.content,120)}` : ''
+      return `- [${iso(line.at)}] 线 ${line.status}${line.legacy ? ' legacy' : ''}｜${head}｜${truncate(line.connection || line.result || line.open, 180)}${extra}（id=${line.id}）`
     }
     const rows = [
       ...eventRows.map((event) => ({ at: event.at, text: eventLine(event), id: event.id })),
@@ -1346,6 +1355,7 @@ export function openMemory(options = {}) {
     const answer = row.answer_event_id ? byId('events', row.answer_event_id) : null
     const grounds = lineGrounds(row.id)
     const links = lineLinks(row.id)
+    const feedback = db.prepare('SELECT at, previous, status FROM line_feedback WHERE line_id = ? ORDER BY seq').all(row.id)
     const lines = [
       `理解线 ${row.id}`,
       `时间：${iso(row.at)}｜状态：${row.status}${row.legacy ? '｜legacy' : ''}`,
@@ -1360,6 +1370,7 @@ export function openMemory(options = {}) {
       links.length
         ? `线关系：\n${links.map((link) => `- ${link.from_line === row.id ? '→' : '←'} ${link.from_line === row.id ? link.to_line : link.from_line}（${link.kind}）`).join('\n')}`
         : '',
+      ...feedback.map(f => `本人反馈 [${iso(f.at)}] ${f.previous} → ${f.status}`),
       row.supersedes ? `取代：${row.supersedes}` : '',
       row.note ? `备注：${row.note}` : '',
     ]
@@ -1631,6 +1642,7 @@ export function openMemory(options = {}) {
       open: row.open,
       questionId: row.question_id,
       answerEventId: row.answer_event_id,
+      grounds: lineGrounds(row.id).map(({ id, content, status, source }) => ({ id, content, status, source })),
       sourceKind: String(row.sourceKind ?? ''),
       question: String(row.question ?? '').trim() || String(row.object ?? '').trim() || String(row.quote ?? '').trim(),
     }))
@@ -1673,16 +1685,25 @@ export function openMemory(options = {}) {
     const id = String(lineId ?? '').trim()
     if (sid === '' || mid === '' || id === '') throw new Error('sessionId/messageId/lineId 不能为空')
     const status = String(statusInput ?? '').trim()
-    if (!['confirmed', 'rejected'].includes(status)) throw new Error('status 必须是 confirmed 或 rejected')
-    const row = db.prepare(`
-      SELECT u.id, u.status FROM understandings u
-      JOIN events a ON a.id = u.answer_event_id
-      WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
-    `).get(id, sid, mid)
-    if (!row) throw new Error('这条理解线不属于这条消息')
-    if (row.status === 'superseded') throw new Error('这条线已被取代，不能再确认')
-    db.prepare('UPDATE understandings SET status = ? WHERE id = ?').run(status, id)
-    return { line: byId('understandings', id) }
+    if (!['confirmed', 'rejected', 'proposed'].includes(status)) throw new Error('无效的理解反馈')
+    return transaction(() => {
+      const row = db.prepare(`
+        SELECT u.id, u.status FROM understandings u
+        JOIN events a ON a.id = u.answer_event_id
+        WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
+      `).get(id, sid, mid)
+      if (!row) throw new Error('这条理解线不属于这条消息')
+      if (row.status === 'superseded') throw new Error('这条线已被取代，不能再确认')
+      const initial = db.prepare('SELECT previous FROM line_feedback WHERE line_id = ? ORDER BY seq LIMIT 1').get(id)
+      const restoreOpen = row.status === 'open' || initial?.previous === 'open'
+      const next = status === 'proposed' && restoreOpen ? 'open' : status
+      if (next !== row.status) {
+        db.prepare('INSERT INTO line_feedback(line_id, at, previous, status) VALUES (?, ?, ?, ?)')
+          .run(id, now(), row.status, next)
+        db.prepare('UPDATE understandings SET status = ? WHERE id = ?').run(next, id)
+      }
+      return { line: byId('understandings', id) }
+    })
   }
 
   function actionView(sessionId, messageId) {
@@ -1890,7 +1911,7 @@ export function openMemory(options = {}) {
     const lines = db.prepare(`
       SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText,
              u.question_id AS questionId, u.answer_event_id AS answerId,
-             q.question, q.quote, q.object, q.object_type AS objectType, q.intent, q.domains,
+             q.question, q.quote, q.object, q.object_type AS objectType, q.intent, q.domains, q.source_kind AS sourceKind,
              a.session_id AS sessionId, a.message_id AS messageId
       FROM understandings u
       JOIN events a ON a.id = u.answer_event_id
@@ -1925,20 +1946,26 @@ export function openMemory(options = {}) {
     if (state && state.lastMessageKey === key) return null
     const topic = detectTopic(text)
     const first = !state || state.firstInjectedAt === null
+    const recalled = resume(text, topic)
     if (first) {
       const p = portraitView({ topic })
       const m = methodCases({ text })
       saveSession(sid, { workspace: cwd, topic, firstInjectedAt: now(), lastMessageKey: key })
       return {
-        text: `${p.text}\n\n${m.text}`,
+        text: [p.text, m.text, recalled?.text].filter(Boolean).join('\n\n'),
         sections: [
           { name: '学习者画像', text: p.text },
           { name: '形式案例', text: m.text },
+          ...(recalled ? [{ name: '接续候选', text: recalled.text }] : []),
         ],
-        ids: [...p.ids, ...m.ids],
+        ids: [...p.ids, ...m.ids, ...(recalled?.ids ?? [])],
         kind: 'first',
         topic,
       }
+    }
+    if (recalled) {
+      saveSession(sid, { topic: topic || state.topic, lastMessageKey: key })
+      return { ...recalled, sections: [{ name: '接续候选', text: recalled.text }], kind: 'resume', topic }
     }
     if (topic !== '' && topic !== state.topic) {
       const m = methodCases({ text, domains: [topic] })
@@ -1960,9 +1987,9 @@ export function openMemory(options = {}) {
 
   function stats() {
     const tables = [
-      'events', 'portrait', 'methods', 'materials', 'sessions',
+      'line_feedback', 'events', 'portrait', 'methods', 'materials', 'sessions',
       'understandings', 'grounds', 'understanding_grounds', 'line_links',
-      'contract_checks', 'message_feedback',
+      'contract_checks', 'message_feedback', 'question_sets', 'question_set_items',
     ]
     const rows = tables.map((table) => ({
       table,

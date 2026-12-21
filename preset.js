@@ -283,7 +283,7 @@ function injectionMessage(block) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: boundContextSummary(`话题切到「${block.topic}」：补一次形式案例（不是规则）`),
+      summary: block.kind === 'resume' ? '接续候选 · 按当下意向核对' : boundContextSummary(`话题切到「${block.topic}」：补一次形式案例（不是规则）`),
     },
   })
 }

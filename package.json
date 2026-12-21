@@ -28,6 +28,7 @@
     "preset.js",
     "host.js",
     "memory.js",
+    "recall.js",
     "contract.js",
     "actions.js",
     "view.js",

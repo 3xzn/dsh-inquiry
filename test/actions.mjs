@@ -98,7 +98,7 @@ try {
   } catch {
     threw = true
   }
-  check('only confirmed/rejected are accepted', threw)
+  check('superseded cannot be set through user feedback', threw)
 
   const accepted = mem.setMessageFeedback('s1', 'msg-1', 'accepted')
   check('message feedback writes accepted', accepted?.verdict === 'accepted')

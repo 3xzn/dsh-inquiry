@@ -432,6 +432,7 @@ try {
     content: '虚拟内存·页表',
     form: '先给一次缺页的完整路径，再让他填每一步',
     effect: '能把路径背全',
+    conditions: '先走过一次实例',
     domains: ['操作系统'],
   }, exec)
   const out4 = await handler({ agent, messages: [shift], signal: { aborted: false } }, () => enter([shift]))
