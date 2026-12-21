@@ -124,8 +124,15 @@
     extra.setAttribute('data-chat-flow-kind', 'assistant-step')
     extra.textContent = '流式追加的一行'
     rows('2')[0].parentElement.appendChild(extra)
-    await flush()
+    for (var attempt = 0; attempt < 20 && !extra.hasAttribute('data-dsh-inquiry-folded'); attempt++) await flush()
     check('late rows join the folded turn', extra.getAttribute('data-dsh-inquiry-folded') === 'true')
+
+    var steering = document.createElement('div')
+    steering.setAttribute('data-chat-turn','2')
+    steering.setAttribute('data-chat-flow-kind','steering')
+    extra.parentElement.appendChild(steering)
+    for (var i = 0; i < 20 && extra.hasAttribute('data-dsh-inquiry-folded'); i++) await flush()
+    check('late steering restores entire turn', !rows('2').some(function(r){return r.hasAttribute('data-dsh-inquiry-folded')}))
 
     dispose()
     await flush()

@@ -32,6 +32,7 @@ export function createRecall(db, { toRow, truncate, iso, tokenize, scoreText }) 
       if (line.status === 'confirmed' && !line.stale) confirmed.add(line.question_id)
     }
     const reason = l => {
+      if (l.status === 'rejected' && confirmed.has(l.question_id)) return ''
       if (l.stale) return '根据待复核'
       if (l.open || l.status === 'open') return '仍有疑问'
       if (l.status === 'rejected' && !confirmed.has(l.question_id)) return '本人标记不理解'

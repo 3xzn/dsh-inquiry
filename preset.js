@@ -766,6 +766,8 @@ function buildNote(mem, artifactDir) {
       additionalProperties: false,
       properties: {
         title: { type: 'string', description: '笔记名（也是文件名前缀）。可省略，默认带时间。' },
+        object: { type: 'string', description: '只取这个对象，完整名称匹配。' },
+        filter: { type: 'string', enum: ['pending'], description: '待继续：未答、不理解、未决或根据待复核。' },
         axis: { type: 'string', enum: ['time', 'qa', 'followup', 'topic'], description: '主轴，默认 qa。' },
         depth: { type: 'string', enum: ['map', 'index', 'argument', 'genesis'], description: '深度，默认 index。' },
         domain: { type: 'string', description: '只按领域标签过滤。可省略。' },
@@ -789,47 +791,37 @@ function buildNote(mem, artifactDir) {
       render: (_args, value) => [{ type: 'text', text: `笔记已写入 ${value.path}（${value.bytes} 字节，${value.lines} 条）` }],
     },
     execute: async (args) => {
-      const view = buildView(mem.viewRows(), {
-        axis: args?.axis,
-        depth: args?.depth,
-        domain: args?.domain,
-        sessionId: args?.sessionId,
-        setId: args?.set,
-        k: args?.k,
-      })
-      const title = String(args?.title ?? '').trim() || `问学笔记 ${stamp(view.generatedAt)}`
-      const lineIds = []
-      const questionIds = []
-      for (const entry of view.entries) {
-        if (entry.kind === 'question') {
-          if (!questionIds.includes(entry.id)) questionIds.push(entry.id)
-          if (entry.lineId !== '' && !lineIds.includes(entry.lineId)) lineIds.push(entry.lineId)
-        } else {
-          if (!lineIds.includes(entry.id)) lineIds.push(entry.id)
-          if (entry.questionId && !questionIds.includes(entry.questionId)) questionIds.push(entry.questionId)
-        }
+      const options = {
+        axis: args?.axis, depth: args?.depth, object: args?.object, filter: args?.filter,
+        domain: args?.domain, sessionId: args?.sessionId, set: args?.set, k: args?.k,
       }
-      const scope = []
-      if (view.scope.sessionId !== '') scope.push(`会话 ${view.scope.sessionId}`)
-      if (view.scope.domain !== '') scope.push(`领域 ${view.scope.domain}`)
-      if (view.scope.setId !== '') scope.push(`问题集 ${view.scope.setId}`)
-      const shortList = (ids) => (ids.length <= 20 ? ids.join('、') : `${ids.slice(0, 20).join('、')}…（共 ${ids.length} 条）`)
+      const view = buildView(mem.viewRows(), { ...options, setId: options.set })
+      const title = String(args?.title ?? '').trim() || `问学笔记 ${stamp(view.generatedAt)}`
+      const entries = view.entries.flatMap(e => [e, ...(e.alternatives ?? [])])
+      const ids = items => [...new Set(items.filter(Boolean))]
+      const lineIds = ids(entries.map(e => e.kind === 'question' ? e.lineId : e.id))
+      const questionIds = ids(entries.map(e => e.questionId))
+      const groundIds = ids(entries.flatMap(e => (e.grounds ?? []).map(g => g.id)))
+      const scope = Object.values(view.scope).filter(Boolean)
+      const shortList = values => values.join('、')
       const header = [
         `# ${title}`,
         '',
         `> 生成：${stamp(view.generatedAt)} ｜ 读法：${view.axis} · ${view.depth} ｜ 范围：${scope.length > 0 ? scope.join('；') : '全部'}`,
-        `> 重建：用 inquiry_note 传同一组参数（axis=${view.axis} depth=${view.depth}${view.scope.setId !== '' ? ` set=${view.scope.setId}` : ''}${view.scope.sessionId !== '' ? ` sessionId=${view.scope.sessionId}` : ''}）`,
+        '> 当时的快照。用 inquiry_note 重新生成时，结果随当前学习库变化。',
+        '> 参数 ' + JSON.stringify({ ...options, axis: view.axis, depth: view.depth, k: options.k ?? 60 }),
         '',
       ].join('\n')
       const footer = [
         '',
         '## 来源 id',
+        `- 根据 ${groundIds.length}：${shortList(groundIds) || '（无）'}`,
         `- 理解线 ${lineIds.length}：${lineIds.length > 0 ? shortList(lineIds) : '（无）'}`,
         `- 疑问 ${questionIds.length}：${questionIds.length > 0 ? shortList(questionIds) : '（无）'}`,
         '',
       ].join('\n')
       const written = mem.writeNote({ name: title, content: `${header}\n${renderView(view)}\n${footer}` })
-      return { ok: true, path: written.path, bytes: written.bytes, lines: view.entries.length }
+      return { ok: true, path: written.path, bytes: written.bytes, lines: lineIds.length }
     },
   }
 }

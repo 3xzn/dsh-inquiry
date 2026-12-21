@@ -11,21 +11,9 @@
 export const VIEW_AXES = ['time', 'qa', 'followup', 'topic']
 export const VIEW_DEPTHS = ['map', 'index', 'argument', 'genesis']
 
-export const AXIS_LABELS = { time: '时间', qa: '问答', followup: '追问', topic: '主题' }
-export const DEPTH_LABELS = { map: '地图', index: '索引', argument: '论证', genesis: '发生' }
-
-const STATUS_LABELS = {
-  proposed: '待确认',
-  confirmed: '已理解',
-  rejected: '不理解',
-  superseded: '已取代',
-  open: '未决',
-  unanswered: '未答',
-}
-
-function text(value) {
-  return String(value ?? '').trim()
-}
+import { buildChains } from './view-chains.js'
+import { text, dayKey, clock } from './view-format.js'
+export { AXIS_LABELS, DEPTH_LABELS, renderView } from './view-format.js'
 
 function domainsOf(line) {
   const raw = text(line.domains)
@@ -36,24 +24,6 @@ function domainsOf(line) {
   } catch {
     return []
   }
-}
-
-function pad(value) {
-  return String(value).padStart(2, '0')
-}
-
-function dayKey(at) {
-  const date = new Date(Number(at) || 0)
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function clock(at) {
-  const date = new Date(Number(at) || 0)
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function stamp(at) {
-  return `${dayKey(at)} ${clock(at)}`
 }
 
 function questionOf(line) {
@@ -75,7 +45,9 @@ function setList(rows) {
 /**
  * 把原始行整理成视图模型。
  * @param {{sessions: object[], lines: object[], grounds: object[], links: object[]}} rows
- * @param {{axis?: string, depth?: string, domain?: string, sessionId?: string, k?: number, now?: number}} options
+ * @param {{axis?: string, depth?: string, domain?: string, sessionId?: string, setId?: string,
+ *   object?: string, filter?: string, k?: number, now?: number}} options
+ *   object：按对象精确匹配（===）；filter：只有 'pending' 生效，默认不筛。
  */
 export function buildView(rows, options = {}) {
   const axis = VIEW_AXES.includes(options.axis) ? options.axis : 'qa'
@@ -83,22 +55,34 @@ export function buildView(rows, options = {}) {
   const domain = text(options.domain)
   const sessionId = text(options.sessionId)
   const setId = text(options.setId)
+  const object = text(options.object)
+  const filter = text(options.filter) === 'pending' ? 'pending' : ''
   const k = Number.isFinite(Number(options.k)) ? Math.max(1, Math.min(200, Math.floor(Number(options.k)))) : 60
   const now = Number(options.now) || Date.now()
 
   const sessions = new Map()
   for (const row of rows.sessions ?? []) sessions.set(String(row.id), row)
 
-  // 追问边可以指向上一问或上一答；指到答时，先翻回它答的那一问。
+  // 追问边可以指向上一问或上一答。指向答时：答有 answerTo 就用它；没有 answerTo
+  // 才看显式挂在这个答上的线（line.answerId → line.questionId）。一个答挂着多问
+  // 就是歧义：不猜父问，保留原 follows 与全部候选。
   const answerToQuestion = new Map()
   for (const row of rows.answers ?? []) {
     if (text(row.questionId) !== '') answerToQuestion.set(String(row.id), String(row.questionId))
+  }
+  const answerLineQuestions = new Map()
+  for (const row of rows.lines ?? []) {
+    const answerId = text(row.answerId)
+    const questionId = text(row.questionId)
+    if (answerId === '' || questionId === '') continue
+    if (!answerLineQuestions.has(answerId)) answerLineQuestions.set(answerId, new Set())
+    answerLineQuestions.get(answerId).add(questionId)
   }
   const setQuestions = setId === ''
     ? null
     : new Set((rows.setItems ?? []).filter((item) => String(item.setId) === setId).map((item) => String(item.questionId)))
 
-  let questions = (rows.questions ?? []).map((row) => ({
+  const allQuestions = (rows.questions ?? []).map((row) => ({
     id: String(row.id),
     at: Number(row.at) || 0,
     sessionId: String(row.sessionId ?? ''),
@@ -112,9 +96,13 @@ export function buildView(rows, options = {}) {
     sourceKind: text(row.sourceKind),
     needsReview: Number(row.needsReview) === 1,
   }))
+  const questionById = new Map(allQuestions.map((question) => [question.id, question]))
+
+  let questions = allQuestions
   if (sessionId !== '') questions = questions.filter((question) => question.sessionId === sessionId)
   if (domain !== '') questions = questions.filter((question) => question.domains.includes(domain))
   if (setQuestions !== null) questions = questions.filter((question) => setQuestions.has(question.id))
+  if (object !== '') questions = questions.filter((question) => question.object === object)
 
   const groundsByLine = new Map()
   for (const row of rows.grounds ?? []) {
@@ -138,6 +126,8 @@ export function buildView(rows, options = {}) {
 
   let all = (rows.lines ?? []).map((row) => {
     const session = sessions.get(String(row.sessionId)) ?? {}
+    const questionId = text(row.questionId)
+    const question = questionById.get(questionId)
     return {
       id: String(row.id),
       at: Number(row.at) || 0,
@@ -147,15 +137,18 @@ export function buildView(rows, options = {}) {
       result: text(row.result),
       question: questionOf(row),
       quote: text(row.quote),
-      object: text(row.object),
+      object: text(row.object) || question?.object || '',
       objectType: text(row.objectType),
       intent: text(row.intent),
+      situation: text(row.situation),
+      response: text(row.response),
       domains: domainsOf(row),
       sessionId: String(row.sessionId),
       sessionTopic: text(session.topic),
       messageId: text(row.messageId),
-      questionId: text(row.questionId),
+      questionId,
       answerId: text(row.answerId),
+      sourceKind: text(row.sourceKind) || question?.sourceKind || '',
       grounds: groundsByLine.get(String(row.id)) ?? [],
       links: linksByLine.get(String(row.id)) ?? [],
     }
@@ -166,24 +159,65 @@ export function buildView(rows, options = {}) {
   if (sessionId !== '') all = all.filter((line) => line.sessionId === sessionId)
   if (domain !== '') all = all.filter((line) => line.domains.includes(domain))
   if (setQuestions !== null) all = all.filter((line) => line.questionId !== '' && setQuestions.has(line.questionId))
+  if (object !== '') all = all.filter((line) => line.object === object)
 
-  const lineById = new Map(all.map((line) => [line.id, line]))
+  // 待处理（pending）的五种情况：未答 / 明确不懂（rejected）/ 仍有 open 文本 /
+  // status=open / 挂着失效根据（refuted 或 superseded）。旧拒绝如果同一疑问上已经
+  // 有 confirmed 的替代解释，不算待处理。默认不筛。
+  const linesByQuestionAll = new Map()
+  for (const line of all) {
+    if (!linesByQuestionAll.has(line.questionId)) linesByQuestionAll.set(line.questionId, [])
+    linesByQuestionAll.get(line.questionId).push(line)
+  }
+  const hasConfirmedAlternative = (line) => line.questionId !== ''
+    && (linesByQuestionAll.get(line.questionId) ?? []).some((other) => other.id !== line.id && other.status === 'confirmed' && other.grounds.every(g => g.status === 'active'))
+  for (const line of all) {
+    // 同问已有 confirmed 的替代解释时，那条旧拒绝整体退出 pending（不再算旧的未懂）。
+    if (line.status === 'rejected' && hasConfirmedAlternative(line)) {
+      line.pendingReasons = []
+      line.pending = false
+      continue
+    }
+    const reasons = []
+    if (line.status === 'rejected') reasons.push('rejected')
+    if (line.status === 'open') reasons.push('status-open')
+    if (line.openText !== '') reasons.push('open-text')
+    if (line.grounds.some((ground) => ground.status === 'refuted' || ground.status === 'superseded')) reasons.push('ground')
+    line.pendingReasons = reasons
+    line.pending = reasons.length > 0
+  }
+  const questionIsPending = (question) => {
+    const lines = linesByQuestionAll.get(question.id) ?? []
+    return lines.length === 0 || lines.some((line) => line.pending)
+  }
+  const viewQuestions = filter === 'pending' ? questions.filter(questionIsPending) : questions
+  const viewLines = filter === 'pending' ? all.filter((line) => line.pending) : all
+
+  const lineById = new Map(viewLines.map((line) => [line.id, line]))
   const lineByQuestion = new Map()
-  for (const line of all) if (line.questionId !== '') lineByQuestion.set(line.questionId, line)
+  for (const line of viewLines) if (line.questionId !== '') lineByQuestion.set(line.questionId, line)
+  const linesByQuestion = new Map()
+  for (const line of viewLines) {
+    if (line.questionId === '') continue
+    if (!linesByQuestion.has(line.questionId)) linesByQuestion.set(line.questionId, [])
+    linesByQuestion.get(line.questionId).push(line)
+  }
+  const unansweredQuestions = viewQuestions.filter((question) => !lineByQuestion.has(question.id))
 
   const counts = {
-    sessions: new Set(all.map((line) => line.sessionId)).size,
-    lines: all.length,
-    questions: new Set(all.map((line) => line.questionId || line.id)).size,
-    questionEvents: questions.length,
+    sessions: new Set([...viewLines, ...viewQuestions].map(item => item.sessionId)).size,
+    lines: viewLines.length,
+    questions: new Set(viewLines.map((line) => line.questionId || line.id)).size,
+    questionEvents: viewQuestions.length,
     chains: 0,
-    unanswered: questions.filter((question) => !lineByQuestion.has(question.id)).length,
-    grounds: new Set(all.flatMap((line) => line.grounds.map((ground) => ground.id))).size,
-    openQuestions: all.filter((line) => line.questionId === '' && line.status === 'proposed').length,
-    openItems: all.filter((line) => line.openText !== '').length,
-    confirmed: all.filter((line) => line.status === 'confirmed').length,
-    rejected: all.filter((line) => line.status === 'rejected').length,
+    unanswered: unansweredQuestions.length,
+    grounds: new Set(viewLines.flatMap((line) => line.grounds.map((ground) => ground.id))).size,
+    openQuestions: viewLines.filter((line) => line.questionId === '' && line.status === 'proposed').length,
+    openItems: viewLines.filter((line) => line.openText !== '').length,
+    confirmed: viewLines.filter((line) => line.status === 'confirmed').length,
+    rejected: viewLines.filter((line) => line.status === 'rejected').length,
   }
+  const scope = { domain, sessionId, setId, object, filter }
 
   const entry = (line) => {
     const base = {
@@ -197,6 +231,10 @@ export function buildView(rows, options = {}) {
       question: line.question,
       result: resultOf(line),
       status: line.status,
+      questionId: line.questionId,
+      sourceKind: line.sourceKind,
+      pending: line.pending === true,
+      pendingReasons: line.pendingReasons ?? [],
     }
     if (depth === 'index') return base
     const more = {
@@ -211,6 +249,8 @@ export function buildView(rows, options = {}) {
       ...more,
       quote: line.quote,
       intent: line.intent,
+      situation: line.situation,
+      response: line.response,
       objectType: line.objectType,
       messageId: line.messageId,
       questionId: line.questionId,
@@ -227,10 +267,51 @@ export function buildView(rows, options = {}) {
     }
   }
 
+  // qa 轴里没建线的疑问也要出现（kind:'question' / status:'unanswered'）。
+  // 仍按四档给字段：index 不带 grounds/connection，argument 与 genesis 才展开。
+  const questionEntryForQa = (question) => {
+    const base = {
+      id: question.id,
+      kind: 'question',
+      at: question.at,
+      date: dayKey(question.at),
+      time: clock(question.at),
+      sessionTopic: text(sessions.get(question.sessionId)?.topic),
+      sessionId: question.sessionId,
+      object: question.object,
+      question: question.question || question.object || '（这条疑问没写正文）',
+      result: '',
+      status: 'unanswered',
+      questionId: question.id,
+      sourceKind: question.sourceKind,
+      lineId: '',
+      level: 0,
+      pending: true,
+      pendingReasons: ['unanswered'],
+    }
+    if (depth === 'index') return base
+    const more = { ...base, connection: '', grounds: [], open: '', domains: question.domains }
+    if (depth === 'argument') return more
+    return {
+      ...more,
+      quote: question.quote,
+      intent: question.intent,
+      objectType: question.objectType,
+      messageId: '',
+      answerId: '',
+      links: [],
+      follows: question.follows,
+      followsVia: '',
+      followsAmbiguous: false,
+      followsCandidates: [],
+      needsReview: question.needsReview,
+    }
+  }
+
   let groups = []
   if (depth === 'map') {
     const byDomain = new Map()
-    for (const line of all) {
+    for (const line of viewLines) {
       const keys = line.domains.length > 0 ? line.domains : ['未标领域']
       for (const key of keys) {
         if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, sessions: new Set(), objects: new Set() })
@@ -254,7 +335,7 @@ export function buildView(rows, options = {}) {
       axis,
       depth,
       generatedAt: now,
-      scope: { domain, sessionId, setId },
+      scope,
       counts,
       groups,
       entries: [],
@@ -265,148 +346,53 @@ export function buildView(rows, options = {}) {
         topic: text(row.topic),
         workspace: text(row.workspace),
         lastAt: Number(row.updatedAt) || 0,
-        lines: all.filter((line) => line.sessionId === String(row.id)).length,
+        lines: viewLines.filter((line) => line.sessionId === String(row.id)).length,
       })).filter((row) => row.lines > 0),
     }
   }
 
   // 追问轴读的是疑问之间的 follows 边，不是按 object 聚合（0.7.0 的「追问」名不副实）。
   if (axis === 'followup') {
-    const byId = new Map(questions.map((question) => [question.id, question]))
-    const parentOf = (question) => {
-      if (question.follows === '') return ''
-      if (byId.has(question.follows)) return question.follows
-      const viaAnswer = answerToQuestion.get(question.follows)
-      return viaAnswer !== undefined && byId.has(viaAnswer) ? viaAnswer : ''
-    }
-    const children = new Map()
-    const roots = []
-    for (const question of questions) {
-      const parent = parentOf(question)
-      if (parent === '' || parent === question.id) {
-        roots.push(question)
-        continue
-      }
-      if (!children.has(parent)) children.set(parent, [])
-      children.get(parent).push(question)
-    }
-    const entryOf = (question, level) => {
-      const line = lineByQuestion.get(question.id) ?? null
-      return {
-        id: question.id,
-        kind: 'question',
-        at: question.at,
-        date: dayKey(question.at),
-        time: clock(question.at),
-        sessionId: question.sessionId,
-        sessionTopic: text(sessions.get(question.sessionId)?.topic),
-        object: question.object,
-        question: question.question || question.object || '（这条疑问没写正文）',
-        result: line ? resultOf(line) : '',
-        status: line ? line.status : 'unanswered',
-        lineId: line ? line.id : '',
-        level,
-        follows: question.follows,
-        sourceKind: question.sourceKind,
-        needsReview: question.needsReview,
-        domains: question.domains,
-        connection: line ? line.connection : '',
-        grounds: line ? line.grounds : [],
-        open: line ? line.openText : '',
-        quote: question.quote,
-        intent: question.intent,
-        objectType: question.objectType,
-        answerId: line ? line.answerId : '',
-        messageId: line ? line.messageId : '',
-        links: [],
-      }
-    }
-    const seen = new Set()
-    const chainGroups = []
-    const walk = (question, level, out) => {
-      if (seen.has(question.id) || out.length >= k) return
-      seen.add(question.id)
-      out.push(entryOf(question, level))
-      for (const child of (children.get(question.id) ?? []).sort((a, b) => a.at - b.at)) {
-        walk(child, level + 1, out)
-      }
-    }
-    for (const root of roots.sort((a, b) => b.at - a.at)) {
-      if (seen.has(root.id)) continue
-      const entries = []
-      walk(root, 0, entries)
-      if (entries.length === 0) continue
-      chainGroups.push({
-        key: root.id,
-        title: root.question || root.object || '（未写疑问）',
-        subtitle: entries.length > 1 ? `${entries.length} 问` : (root.follows === '' ? '未标追问' : ''),
-        at: entries[entries.length - 1].at,
-        entries,
-      })
-    }
-    // 环、或指向库外的边：这些疑问上面的遍历走不到，各自成组，不丢。
-    for (const question of questions) {
-      if (seen.has(question.id)) continue
-      seen.add(question.id)
-      chainGroups.push({
-        key: question.id,
-        title: question.question || question.object || '（未写疑问）',
-        subtitle: '追问边未接上',
-        at: question.at,
-        entries: [entryOf(question, 0)],
-      })
-    }
-    chainGroups.sort((a, b) => b.at - a.at)
-    let used = 0
-    let truncated = false
-    const kept = []
-    for (const group of chainGroups) {
-      const room = k - used
-      if (room <= 0) {
-        truncated = true
-        break
-      }
-      if (group.entries.length > room) {
-        group.entries = group.entries.slice(0, room)
-        truncated = true
-      }
-      used += group.entries.length
-      kept.push(group)
-    }
-    counts.chains = kept.length
-    return {
-      axis,
-      depth,
-      generatedAt: now,
-      scope: { domain, sessionId, setId },
-      counts,
-      groups: kept,
-      entries: kept.flatMap((group) => group.entries),
-      truncated,
-      sets: setList(rows),
-      sessions: [],
-    }
+    return buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, axis, depth, now, rows, setList, resultOf })
   }
 
-  const sorted = [...all].sort((a, b) => b.at - a.at)
+  const sorted = [...viewLines].sort((a, b) => b.at - a.at)
   const byKey = new Map()
-  const push = (key, title, line, extra = {}) => {
-    if (!byKey.has(key)) byKey.set(key, { key, title, ...extra, lines: [] })
-    byKey.get(key).lines.push(line)
+  const push = (key, title, item, extra = {}) => {
+    if (!byKey.has(key)) byKey.set(key, { key, title, ...extra, entries: [] })
+    byKey.get(key).entries.push(item)
   }
 
   if (axis === 'time') {
-    for (const line of sorted) push(dayKey(line.at), dayKey(line.at), line)
+    for (const line of sorted) push(dayKey(line.at), dayKey(line.at), entry(line))
   } else if (axis === 'qa') {
+    // 有线的一行一条，与原来一样按回复分组；未答的疑问没线可挂，单独成组。
+    const items = []
     for (const line of sorted) {
-      const key = line.answerId || line.id
-      const title = `${clock(line.at)} · ${line.sessionTopic || '未标主题'}`
-      push(key, title, line, { subtitle: line.object })
+      items.push({
+        at: line.at,
+        key: line.answerId || line.id,
+        title: `${clock(line.at)} · ${line.sessionTopic || '未标主题'}`,
+        subtitle: line.object,
+        item: entry(line),
+      })
     }
+    for (const question of unansweredQuestions) {
+      const topic = text(sessions.get(question.sessionId)?.topic)
+      items.push({
+        at: question.at,
+        key: question.id,
+        title: `${clock(question.at)} · ${topic || '未标主题'}`,
+        subtitle: question.object,
+        item: questionEntryForQa(question),
+      })
+    }
+    items.sort((a, b) => b.at - a.at)
+    for (const row of items) push(row.key, row.title, row.item, { subtitle: row.subtitle })
   } else {
     for (const line of sorted) {
       const key = line.domains[0] || '未标领域'
-      push(key, key, line)
+      push(key, key, entry(line))
     }
   }
 
@@ -419,13 +405,11 @@ export function buildView(rows, options = {}) {
       byKey.delete(key)
       continue
     }
-    if (group.lines.length > room) {
-      group.lines = group.lines.slice(0, room)
+    if (group.entries.length > room) {
+      group.entries = group.entries.slice(0, room)
       truncated = true
     }
-    used += group.lines.length
-    group.entries = group.lines.map(entry)
-    delete group.lines
+    used += group.entries.length
   }
 
   groups = [...byKey.values()]
@@ -433,7 +417,7 @@ export function buildView(rows, options = {}) {
     axis,
     depth,
     generatedAt: now,
-    scope: { domain, sessionId, setId },
+    scope,
     counts,
     groups,
     entries: groups.flatMap((group) => group.entries),
@@ -441,108 +425,4 @@ export function buildView(rows, options = {}) {
     sets: setList(rows),
     sessions: [],
   }
-}
-
-/**
- * 参考渲染：Markdown。它不是唯一的查看器，只是第一套可替换的参考实现。
- * 换查看器时保持 buildView 的输出不变即可。
- */
-export function renderView(view) {
-  const lines = []
-  lines.push(view.depth === 'map'
-    ? `问学 · ${DEPTH_LABELS[view.depth]}`
-    : `问学 · ${AXIS_LABELS[view.axis]} · ${DEPTH_LABELS[view.depth]}`)
-  const scope = []
-  if (view.scope.domain !== '') scope.push(`领域：${view.scope.domain}`)
-  if (view.scope.sessionId !== '') scope.push(`会话：${view.scope.sessionId}`)
-  if (view.scope.setId !== undefined && view.scope.setId !== '') scope.push(`问题集：${view.scope.setId}`)
-  lines.push(`范围：${scope.length > 0 ? scope.join('｜') : '全部会话与领域'}`)
-  lines.push(
-    `计数：会话 ${view.counts.sessions} · 线 ${view.counts.lines} · 根据 ${view.counts.grounds}`
-    + ` · 待确认 ${view.counts.lines - view.counts.confirmed - view.counts.rejected}`
-    + ` · 已理解 ${view.counts.confirmed} · 不理解 ${view.counts.rejected}`
-    + ` · 未决项 ${view.counts.openItems}`
-    + ` · 疑问 ${view.counts.questionEvents ?? 0} · 未答 ${view.counts.unanswered ?? 0}`
-    + (view.axis === 'followup' ? ` · 链 ${view.counts.chains ?? 0}` : ''),
-  )
-  lines.push(`生成：${stamp(view.generatedAt)}`)
-
-  if (view.depth === 'map') {
-    lines.push('', '## 领域')
-    if (view.groups.length === 0) lines.push('- （还没有理解线）')
-    for (const group of view.groups) {
-      lines.push(`- ${group.label}：${group.count} 条 · ${group.sessions} 个会话 · ${group.objects.length > 0 ? group.objects.join('、') : '未标对象'}`)
-    }
-    if (view.sessions.length > 0) {
-      lines.push('', '## 会话')
-      for (const session of view.sessions) {
-        lines.push(`- ${session.topic || '未标主题'}（${session.id.slice(0, 14)}）：${session.lines} 条 · 最后 ${stamp(session.lastAt)}`)
-      }
-    }
-    return lines.join('\n')
-  }
-
-  if (view.axis === 'followup') {
-    lines.push('', '## 追问链')
-    if (view.groups.length === 0) lines.push('- （这个范围里还没有疑问）')
-    for (const group of view.groups) {
-      lines.push('', `### ${group.title}${group.subtitle ? ` · ${group.subtitle}` : ''}`)
-      for (const item of group.entries) {
-        const indent = '  '.repeat(item.level ?? 0)
-        lines.push(`${indent}- 问：${item.question}`)
-        lines.push(`${indent}  果：${item.result || '（还没写结果）'}`)
-        if (view.depth !== 'index') {
-          if (item.connection !== '') lines.push(`${indent}  连：${item.connection}`)
-          for (const ground of item.grounds ?? []) {
-            lines.push(`${indent}  据：[${ground.kind}] ${ground.content}${ground.source ? `（${ground.source}）` : ''}`)
-          }
-          if (item.open !== '') lines.push(`${indent}  未决：${item.open}`)
-        }
-        if (view.depth === 'genesis') {
-          if (item.quote !== '') lines.push(`${indent}  原话：${item.quote}`)
-          lines.push(`${indent}  追问边：${item.follows || '（未标）'}｜id：${item.id}｜line ${item.lineId || '（无）'}`)
-        }
-        if (item.needsReview) lines.push(`${indent}  ! 待复核：这条疑问可能是从陈述里提炼的`)
-        lines.push(`${indent}  态：${STATUS_LABELS[item.status] ?? item.status}`)
-      }
-    }
-    if (view.truncated) lines.push('', `（已截断：只显示前 ${view.entries.length} 条）`)
-    return lines.join('\n')
-  }
-
-  for (const group of view.groups) {
-    lines.push('', `## ${group.title}${group.subtitle ? ` · ${group.subtitle}` : ''}`)
-    for (const item of group.entries) {
-      const head = view.axis === 'time'
-        ? `${item.time} · ${item.sessionTopic || '未标主题'} · ${item.object || '未标对象'}`
-        : (item.object || item.question)
-      lines.push(`- ${head}`)
-      lines.push(`  问：${item.question}`)
-      if (view.depth !== 'genesis' || item.result !== '') lines.push(`  果：${item.result || '（还没写结果）'}`)
-      if (view.depth !== 'index') {
-        if (item.connection !== '') lines.push(`  连：${item.connection}`)
-        if (item.grounds.length > 0) {
-          lines.push('  据：')
-          for (const ground of item.grounds) {
-            lines.push(`  - [${ground.kind}] ${ground.content}${ground.source ? `（${ground.source}）` : ''}`)
-          }
-        }
-        if (item.open !== '') lines.push(`  未决：${item.open}`)
-      }
-      if (view.depth === 'genesis') {
-        if (item.quote !== '') lines.push(`  原话：${item.quote}`)
-        if (item.intent !== '') lines.push(`  意向：${item.intent}`)
-        if (item.objectType !== '') lines.push(`  类型：${item.objectType}`)
-        if (item.domains.length > 0) lines.push(`  领域：${item.domains.join('、')}`)
-        for (const link of item.links) {
-          lines.push(`  关系：${link.kind} → ${link.toQuestion || link.toLine}${link.note ? `（${link.note}）` : ''}`)
-        }
-        lines.push(`  id：line ${item.id}｜answer ${item.answerId}｜message ${item.messageId || '（未绑定）'}`)
-      }
-      lines.push(`  态：${STATUS_LABELS[item.status] ?? item.status}`)
-    }
-  }
-  if (view.groups.length === 0) lines.push('', '- （这个范围里还没有理解线）')
-  if (view.truncated) lines.push('', `（已截断：只显示前 ${view.entries.length} 条）`)
-  return lines.join('\n')
 }

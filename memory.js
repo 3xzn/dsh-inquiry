@@ -1912,7 +1912,7 @@ export function openMemory(options = {}) {
       SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText,
              u.question_id AS questionId, u.answer_event_id AS answerId,
              q.question, q.quote, q.object, q.object_type AS objectType, q.intent, q.domains, q.source_kind AS sourceKind,
-             a.session_id AS sessionId, a.message_id AS messageId
+             a.session_id AS sessionId, a.message_id AS messageId, a.situation, a.response
       FROM understandings u
       JOIN events a ON a.id = u.answer_event_id
       LEFT JOIN events q ON q.id = u.question_id

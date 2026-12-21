@@ -138,6 +138,10 @@ try {
   check('GET view returns the view model', response.status === 200 && data.ok === true && data.view.counts.lines >= 1 && data.view.groups.length >= 1, JSON.stringify(data && data.view && data.view.counts))
   check('view carries the axis and depth', data.view.axis === 'qa' && data.view.depth === 'index')
 
+  for (const option of ['object=none','filter=pending']) {
+    const filtered = await body(await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&${option}`), owner))
+    check('host applies ' + option, filtered.view.counts.lines===0)
+  }
   response = await route.resource(req(`${ACTION_PATH}/view?sessionId=nope&axis=qa`), owner)
   check('view for an unknown session is a 404', response.status === 404)
 

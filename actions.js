@@ -95,6 +95,8 @@ export function createActionRoute(source) {
           domain: url.searchParams.get('domain') ?? undefined,
           setId: url.searchParams.get('set') ?? undefined,
           sessionId: scope,
+          object: url.searchParams.get('object'),
+          filter: url.searchParams.get('filter'),
           k: kRaw === null ? undefined : Number(kRaw),
         })
         return json({ ok: true, inquiry: sessionId !== '', view })

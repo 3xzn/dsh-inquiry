@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { flush, mountSlot, isElement, walk, textOf, has, buttonByText, clickButton, pendingCall } from './client-runtime.mjs'
+import { checkViewer } from './client-viewer.mjs'
 /**
  * 发布前的接线检查：客户端半边到底会不会被宿主发出来。
  *
@@ -121,137 +123,139 @@ check('viewer registers in the composer dock', slotDefs.some((definition) => def
 const actionIndex = slotDefs.findIndex((definition) => definition.id === 'dsh-inquiry-actions')
 check('action component is registered', actionIndex >= 0)
 
-/**
- * 按 hook 顺序预置 useState：view, known, open, busy, failure, pos, tick。
- * 组件拿到的 React 是 factory 里那一份，所以重跑一次 client.js、把 ReactRef 指到
- * 带预置状态的 stub 上，再调组件。
- */
-function renderWith(states, props = { sessionId: 'sess-1', messageId: 'msg-1' }, slotId = 'dsh-inquiry-actions') {
-  let index = 0
-  const react = {
-    createElement: (type, properties, children) => ({ type, props: properties, children }),
-    useState: (value) => {
-      const preset = index < states.length ? states[index] : value
-      index++
-      return [preset, () => {}]
-    },
-    useEffect: () => {},
-    useRef: () => ({ current: '' }),
+// ---------------------------------------------------------------------------
+// Action bar semantics
+// ---------------------------------------------------------------------------
+
+const ACCEPTED = { verdict: 'accepted' }
+function actionView(lines, feedback = null) { return { ok: true, lines, feedback } }
+function actionLine(status = 'open', extra = {}) {
+  return {
+    id: 'l1', at: 1, question: '为什么 δ 不依赖 x？', connection: 'δ 只依赖 ε',
+    result: '因为 ε 是唯一约束', open: '还没验证边界', status, sourceKind: 'he_asked',
+    grounds: [
+      { id: 'g1', kind: 'premise', content: '叶子深度 h ≤ log n', source: '回答 §1', status: 'active' },
+      { id: 'g2', kind: 'derivation', content: '旧推导已经失效', source: '回答 §2', status: 'superseded' },
+    ],
+    ...extra,
   }
-  let capturedFactory = null
-  const windowStub = {
-    document: documentStub,
-    setTimeout,
-    clearTimeout,
-    __ModuleLoader__: { load: (definition) => { capturedFactory = definition } },
-  }
-  vm.runInNewContext(readFileSync(join(root, 'client.js'), 'utf8'), { ...sandbox, window: windowStub })
-  if (capturedFactory === null) throw new Error('client factory was not registered')
-  const definition = capturedFactory.factory((name) => (name === 'react' ? react : {}))
-  const registry = []
-  const components = []
-  definition.apply({
-    slots: {
-      inject: (name, callback) => { callback(); return () => {} },
-      register: (slotDefinition, component) => {
-        registry.push(slotDefinition)
-        components.push(component)
-        return () => {}
-      },
-    },
-  })
-  const at = registry.findIndex((slotDefinition) => slotDefinition.id === slotId)
-  return components[at](props)
 }
 
-const lineStates = [
-  { lines: [{ id: 'l1', question: '为什么 δ 不依赖 x？', connection: 'δ 只依赖 ε', status: 'open', sourceKind: 'he_asked' }], feedback: { verdict: 'accepted' } },
-  'inquiry', false, '', '', null, 0,
-]
-let rendered = null
-let renderError = null
-try {
-  rendered = renderWith(lineStates)
-} catch (error) {
-  renderError = error
+{
+  const rt = mountSlot('dsh-inquiry-actions', { sessionId: 'sess-1', messageId: 'msg-1' })
+  check('action: nothing renders before the gate answers', rt.tree === null)
+  const gate = rt.fetchCalls[0]
+  check('action: gate GET carries session and message', gate.method === 'GET' && gate.url.includes('/api/dsh-inquiry/action?sessionId=sess-1&messageId=msg-1'))
+  rt.resolve(gate, 200, actionView([actionLine()], ACCEPTED)); await flush()
+  check('action: renders without a global React', rt.tree !== null)
+  check('action: message pair stays 认可/不认可', has(rt.tree, '认可') && has(rt.tree, '不认可'))
+  check('action: line summary says 理解与否', has(rt.tree, '理解与否'))
+  check('action: line details are hidden by default', !has(rt.tree, '因为 ε 是唯一约束') && !has(rt.tree, '叶子深度 h ≤ log n'))
+
+  clickButton(rt, '理解与否')
+  let get = pendingCall(rt, 'GET', '/api/dsh-inquiry/action')
+  check('action: opening the panel refetches', rt.fetchCalls.filter((call) => call.method === 'GET').length === 2 && !!get)
+  rt.resolve(get, 200, actionView([actionLine()], ACCEPTED)); await flush()
+  const dialog = walk(rt.tree).find((node) => node.props.role === 'dialog')
+  check('action: panel dialog opens for lines', !!dialog && has(dialog, '为什么 δ 不依赖 x'))
+  clickButton(rt, '结果 · 未决 · 根据')
+  check('action: line details reveal result/open/grounds', has(rt.tree, '结果：因为 ε 是唯一约束') && has(rt.tree, '未决：还没验证边界') && has(rt.tree, '叶子深度 h ≤ log n'))
+  check('action: details show ground source and invalid warning', has(rt.tree, '来源：回答 §1') && has(rt.tree, '已失效') && has(rt.tree, '已被取代'))
+  clickButton(rt, '收起细节')
+  check('action: details fold back', !has(rt.tree, '叶子深度 h ≤ log n'))
+
+  clickButton(rt, '理解')
+  let post = pendingCall(rt, 'POST', '/api/dsh-inquiry/line')
+  check('action: 理解 posts confirmed for the line', post && post.body.status === 'confirmed' && post.body.lineId === 'l1' && post.body.sessionId === 'sess-1' && post.body.messageId === 'msg-1')
+  rt.resolve(post, 200, actionView([actionLine('confirmed')], ACCEPTED)); await flush()
+  check('action: confirmed shows 已理解 and a pressed 理解 button', has(rt.tree, '已理解') && buttonByText(rt.tree, '理解').props['aria-pressed'] === 'true')
+  check('action: a successful write announces refresh', rt.eventsSeen.includes('dsh-inquiry:refresh'))
+  get = pendingCall(rt, 'GET', '/api/dsh-inquiry/action')
+  check('action: a successful write refetches its own view', !!get)
+  rt.resolve(get, 200, actionView([actionLine('confirmed')], ACCEPTED)); await flush()
+
+  clickButton(rt, '理解')
+  post = pendingCall(rt, 'POST', '/api/dsh-inquiry/line')
+  check('action: clicking a selected 理解 posts proposed (withdraw)', post.body.status === 'proposed')
+  rt.resolve(post, 200, actionView([actionLine('proposed')], ACCEPTED)); await flush()
+  check('action: withdrawal returns to 待确认', has(rt.tree, '待确认') && buttonByText(rt.tree, '理解').props['aria-pressed'] === 'false')
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine('proposed')], ACCEPTED)); await flush()
+
+  clickButton(rt, '不理解')
+  post = pendingCall(rt, 'POST', '/api/dsh-inquiry/line')
+  check('action: 不理解 posts rejected for the line', post.body.status === 'rejected')
+  rt.resolve(post, 200, actionView([actionLine('rejected')], ACCEPTED)); await flush()
+  check('action: rejected is visibly pressed and labelled 不理解', buttonByText(rt.tree, '不理解').props['aria-pressed'] === 'true' && has(rt.tree, '已失效') === false)
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine('rejected')], ACCEPTED)); await flush()
+  clickButton(rt, '不理解')
+  post = pendingCall(rt, 'POST', '/api/dsh-inquiry/line')
+  check('action: clicking a selected 不理解 also posts proposed', post.body.status === 'proposed')
+  rt.resolve(post, 200, actionView([actionLine('proposed')], ACCEPTED)); await flush()
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine('proposed')], ACCEPTED)); await flush()
+
+  clickButton(rt, '不认可')
+  let messagePost = pendingCall(rt, 'POST', '/api/dsh-inquiry/message')
+  check('action: 不认可 posts verdict rejected to the message route', messagePost && messagePost.body.verdict === 'rejected' && messagePost.body.sessionId === 'sess-1' && messagePost.body.messageId === 'msg-1')
+  rt.resolve(messagePost, 200, actionView([actionLine('proposed')], { verdict: 'rejected' })); await flush()
+  check('action: message verdict stays separate from line status', buttonByText(rt.tree, '理解').props['aria-pressed'] === 'false' && buttonByText(rt.tree, '不认可').props['aria-pressed'] === 'true')
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine('proposed')], { verdict: 'rejected' })); await flush()
+  clickButton(rt, '不认可')
+  messagePost = pendingCall(rt, 'POST', '/api/dsh-inquiry/message')
+  check('action: clicking a selected 不认可 clears the verdict', messagePost.body.verdict === '')
+  rt.resolve(messagePost, 200, actionView([actionLine('proposed')], null)); await flush()
+  check('action: a cleared verdict returns to neutral', buttonByText(rt.tree, '不认可').props['aria-pressed'] === 'false' && buttonByText(rt.tree, '认可').props['aria-pressed'] === 'false')
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine('proposed')], null)); await flush()
 }
-check('action bar renders without a global React', renderError === null && rendered !== null, String(renderError))
-const flat = JSON.stringify(rendered)
-check('action bar renders the message-level pair', flat.includes('认可') && flat.includes('不认可'), flat.slice(0, 120))
 
-// 0.6.3 为了让按钮先渲染去掉了会话闸门，结果标准模式也长出「认可/不认可」。
-// 现在必须：未知（还没确认）与别的模式都不渲染，只有问学会话渲染。
-check('unknown session renders nothing', renderWith(['unknown', 'unknown', false, '', '', null, 0]) === null)
-check('another preset renders nothing', renderWith([null, 'other', false, '', '', null, 0]) === null)
-const inquiryBar = renderWith(lineStates)
-check('inquiry session renders the bar', inquiryBar !== null)
-const inquiryFlat = JSON.stringify(inquiryBar)
-check('line label is 理解与否', inquiryFlat.includes('理解与否'), inquiryFlat.slice(0, 160))
-check('inquiry bar keeps 认可/不认可', inquiryFlat.includes('认可') && inquiryFlat.includes('不认可'))
-
-// 0.7.3：从陈述里提炼的疑问（reconstructed）与老数据（unknown）不进动作栏；
-// 没有 he_asked 的线，只剩消息级认可/不认可，不出现「理解与否」。
-const reconstructedBar = renderWith([
-  { lines: [{ id: 'l2', question: '要不要重做视图？', status: 'open', sourceKind: 'reconstructed' }], feedback: null },
-  'inquiry', false, '', '', null, 0,
-])
-check('reconstructed line is not offered as 理解与否', JSON.stringify(reconstructedBar).includes('理解与否') === false)
-const legacyBar = renderWith([
-  { lines: [{ id: 'l3', question: '旧疑问', status: 'open', sourceKind: 'unknown' }], feedback: null },
-  'inquiry', false, '', '', null, 0,
-])
-check('legacy unknown line is not offered as 理解与否', JSON.stringify(legacyBar).includes('理解与否') === false)
-
-// 参考查看器：同样的会话闸门；打开后按视图模型的分组画条目。
-const viewerStates = [
-  'inquiry', 'qa', 'index', 'session', '',
-  {
-    axis: 'qa', depth: 'index',
-    counts: { lines: 3, grounds: 2, confirmed: 0, rejected: 0, openItems: 1 },
-    groups: [{ key: 'g1', title: '23:35 · 数学分析', entries: [{ id: 'l1', question: '4n 是怎么来的？', result: '安全上界', object: '线段树', status: 'proposed' }] }],
-    sets: [{ id: 'set-1', name: '线段树', count: 2 }],
-  },
-  true, '',
-]
-const viewerBar = renderWith(viewerStates, { sessionId: 'sess-1' }, 'dsh-inquiry-viewer')
-check('viewer renders when the session is inquiry', viewerBar !== null)
-const viewerFlat = JSON.stringify(viewerBar)
-check('viewer offers the four axes', ['时间', '问答', '追问', '主题'].every((label) => viewerFlat.includes(label)), viewerFlat.slice(0, 200))
-check('viewer offers the four depths', ['地图', '索引', '论证', '发生'].every((label) => viewerFlat.includes(label)))
-check('viewer renders the model entries', viewerFlat.includes('4n 是怎么来的') && viewerFlat.includes('安全上界'))
-check('viewer shows question sets when present', viewerFlat.includes('问题集') && viewerFlat.includes('线段树 · 2'))
-check('viewer hides outside inquiry sessions', renderWith(['other', 'qa', 'index', 'session', '', null, false, ''], { sessionId: 'sess-1' }, 'dsh-inquiry-viewer') === null)
-
-// 追问链的条目：带 level 的缩进与「未答」状态也要能画。
-const chainStates = [
-  'inquiry', 'followup', 'index', 'session', '',
-  {
-    axis: 'followup', depth: 'index',
-    counts: { lines: 1, questionEvents: 2, unanswered: 1, chains: 1, grounds: 0, confirmed: 0, rejected: 0, openItems: 0 },
-    groups: [{ key: 'q1', title: 'δ 为什么不能依赖 x？', subtitle: '2 问', entries: [
-      { id: 'q1', kind: 'question', level: 0, question: 'δ 为什么不能依赖 x？', result: 'δ 只依赖 ε', object: '一致连续', status: 'proposed' },
-      { id: 'q2', kind: 'question', level: 1, question: '那 ε 是谁给的？', result: '', object: '一致连续', status: 'unanswered' },
-    ] }],
-  },
-  true, '',
-]
-const chainFlat = JSON.stringify(renderWith(chainStates, { sessionId: 'sess-1' }, 'dsh-inquiry-viewer'))
-check('viewer renders a follow-up chain with levels', chainFlat.includes('δ 为什么不能依赖 x') && chainFlat.includes('那 ε 是谁给的') && chainFlat.includes('未答'))
-
-// 真机崩溃的回归：换档后、新模型回来前，view 还是上一档的形状（地图的组没有 entries）。
-// 组件必须按「载入中」画，不能拿新档去读旧模型。
-const staleStates = [
-  'inquiry', 'qa', 'index', 'session', '',
-  { axis: 'qa', depth: 'map', counts: { lines: 2, grounds: 0, confirmed: 0, rejected: 0, openItems: 0 }, groups: [{ key: 'g', title: '数学分析', count: 2, sessions: 1, objects: ['线段树'] }] },
-  true, '',
-]
-let staleError = null
-let staleRendered = null
-try {
-  staleRendered = renderWith(staleStates, { sessionId: 'sess-1' }, 'dsh-inquiry-viewer')
-} catch (error) {
-  staleError = error
+{
+  const rt = mountSlot('dsh-inquiry-actions', { sessionId: 'sess-1', messageId: 'msg-2' })
+  rt.resolve(rt.fetchCalls[0], 200, actionView([
+    actionLine('open', { id: 'l2', sourceKind: 'reconstructed', question: '重构的疑问' }),
+    actionLine('open', { id: 'l3', sourceKind: 'unknown', question: '旧疑问' }),
+  ], null)); await flush()
+  check('action: reconstructed and unknown lines are not offered for 理解与否', !has(rt.tree, '理解与否') && has(rt.tree, '认可') && has(rt.tree, '不认可'))
 }
-check('a stale map model does not crash the index depth', staleError === null && JSON.stringify(staleRendered).includes('载入中'), String(staleError))
 
+{
+  const rt = mountSlot('dsh-inquiry-actions', { sessionId: 'plain-session', messageId: 'msg-x' })
+  rt.resolve(rt.fetchCalls[0], 404, { ok: false, error: '不是问学会话' }); await flush()
+  check('action: another preset renders nothing', rt.tree === null)
+}
+
+{
+  const rt = mountSlot('dsh-inquiry-actions', { sessionId: 'sess-1', messageId: 'msg-3' })
+  rt.resolve(rt.fetchCalls[0], 500, { ok: false, error: 'boom' }); await flush()
+  check('action: a failed gate stays hidden', rt.tree === null)
+  rt.emit('dsh-inquiry:refresh', {})
+  check('action: the refresh event retries a failed gate', rt.fetchCalls.filter((call) => call.method === 'GET').length === 2)
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine()], null)); await flush()
+  check('action: the gate recovers after a failed read', has(rt.tree, '理解与否'))
+
+  clickButton(rt, '理解与否')
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine()], null)); await flush()
+  clickButton(rt, '理解')
+  const failedPost = pendingCall(rt, 'POST', '/api/dsh-inquiry/line')
+  rt.resolve(failedPost, 400, { ok: false, error: 'bad status' }); await flush()
+  check('action: a failed write says 没有保存 and keeps the old line view', has(rt.tree, '没有保存') && has(rt.tree, '为什么 δ 不依赖 x'))
+  rt.emit('dsh-inquiry:refresh', {})
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 500, { ok: false, error: 'boom' }); await flush()
+  check('action: a failed reread hides stale lines and offers 重新读取', has(rt.tree, '读取失败') && has(rt.tree, '重新读取') && !has(rt.tree, '为什么 δ 不依赖 x'))
+  clickButton(rt, '重新读取')
+  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/action'), 200, actionView([actionLine()], null)); await flush()
+  check('action: 重新读取 restores the lines', has(rt.tree, '为什么 δ 不依赖 x') && !has(rt.tree, '读取失败'))
+}
+
+{
+  const rt = mountSlot('dsh-inquiry-actions', { sessionId: 'old-s', messageId: 'old-m' })
+  const oldCall = rt.fetchCalls[0]
+  rt.update({ sessionId: 'new-s', messageId: 'new-m' })
+  check('action: switching message drops old state before the new answer', rt.tree === null)
+  const newCall = rt.fetchCalls[1]
+  check('action: the new message is fetched with its own ids', newCall.url.includes('sessionId=new-s') && newCall.url.includes('messageId=new-m'))
+  rt.resolve(newCall, 200, actionView([actionLine('proposed', { id: 'new-line' })], ACCEPTED)); await flush()
+  rt.resolve(oldCall, 200, actionView([actionLine('proposed', { id: 'old-line' })], { verdict: 'rejected' })); await flush()
+  check('action: a late answer from the old message is ignored', buttonByText(rt.tree, '认可').props['aria-pressed'] === 'true' && buttonByText(rt.tree, '不认可').props['aria-pressed'] === 'false')
+}
+
+await checkViewer(check)
 done()

@@ -33,13 +33,9 @@ export function boundContextSummary(text) {
   return text.length <= 120 ? text : text.slice(0, 119) + '…'
 }
 `)
-cpSync(join(packageRoot, 'preset.js'), join(root, 'preset.js'))
-cpSync(join(packageRoot, 'memory.js'), join(root, 'memory.js'))
-cpSync(join(packageRoot, 'contract.js'), join(root, 'contract.js'))
-cpSync(join(packageRoot, 'actions.js'), join(root, 'actions.js'))
-cpSync(join(packageRoot, 'view.js'), join(root, 'view.js'))
-cpSync(join(packageRoot, 'host.js'), join(root, 'host.js'))
-
+for (const file of JSON.parse(readFileSync(join(packageRoot,'package.json'),'utf8')).files) {
+  if (file.endsWith('.js')) cpSync(join(packageRoot,file), join(root,file))
+}
 const home = join(root, 'data')
 const disposers = []
 const sections = []

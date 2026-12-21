@@ -32,6 +32,8 @@
     "contract.js",
     "actions.js",
     "view.js",
+    "view-chains.js",
+    "view-format.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

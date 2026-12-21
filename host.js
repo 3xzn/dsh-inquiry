@@ -129,6 +129,8 @@ export async function apply(ctx, config = {}) {
       type: 'object',
       additionalProperties: false,
       properties: {
+        object: { type: 'string', description: '只取这个对象，完整名称匹配。' },
+        filter: { type: 'string', enum: ['pending'], description: '待继续：未答、不理解、未决或根据待复核。' },
         axis: { type: 'string', enum: VIEW_AXES, description: '主轴，默认 qa。' },
         depth: { type: 'string', enum: VIEW_DEPTHS, description: '深度，默认 index。' },
         domain: { type: 'string', description: '只按领域标签过滤。可省略。' },
@@ -140,6 +142,7 @@ export async function apply(ctx, config = {}) {
     output,
     execute: async (args) => ({
       text: renderView(buildView(open().viewRows(), {
+        object: args.object, filter: args.filter,
         axis: args.axis,
         depth: args.depth,
         domain: args.domain,

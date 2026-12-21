@@ -1,3 +1,4 @@
+import { checkFilters } from './view-filters.mjs'
 /**
  * 使用层视图模型自检（0.7.0 第一刀）。
  * 用临时库造真实形状的线，验证：四条主轴、四档深度、计数、过滤、截断、参考渲染。
@@ -102,7 +103,9 @@ try {
   check('viewRows returns grounds and links', base.grounds.length === 2 && base.links.length === 1)
 
   const qa = buildView(base, { axis: 'qa', depth: 'index' })
-  check('qa groups by answer', qa.groups.length === 2, JSON.stringify(qa.groups.map((group) => group.key)))
+  check('qa groups by answer, and an unanswered question gets its own group',
+    qa.groups.length === 3 && qa.groups.some((group) => group.entries.some((item) => item.id === q4.id && item.kind === 'question' && item.status === 'unanswered')),
+    JSON.stringify(qa.groups.map((group) => group.key)))
   check('the same reply carries two questions', qa.groups.some((group) => group.entries.length === 2))
   check('counts: 3 lines, 2 sessions, 2 grounds', qa.counts.lines === 3 && qa.counts.sessions === 2 && qa.counts.grounds === 2, JSON.stringify(qa.counts))
   check('counts: one confirmed and one open item', qa.counts.confirmed === 0 && qa.counts.openItems === 2, JSON.stringify(qa.counts))
@@ -163,6 +166,192 @@ try {
   check('empty library renders a placeholder', empty.includes('还没有理解线'))
 
   check('axes and depths match the decision', VIEW_AXES.join(',') === 'time,qa,followup,topic' && VIEW_DEPTHS.join(',') === 'map,index,argument,genesis')
+
+  // ---------------------------------------------------------------------------
+  // 使用层缺陷回归（同一批修复）：
+  //   追问边经显式线映射 / 歧义；同问多线的 alternatives；长链截断不造假根；
+  //   qa 未答；sourceKind/questionId 各档保留；根据修订状态；自述；object/pending。
+  // ---------------------------------------------------------------------------
+
+  // 1) 同问多线：主线优先 confirmed，再取最新；其余进 alternatives。
+  mem.setLineStatusForMessage('s1', 'msg-1', l1.id, 'confirmed')
+  const aLine = mem.recordEvent({ sessionId: 's1', kind: 'answer', result: '用显式线回转父问的回答' })
+  const l5 = mem.recordLine({
+    questionId: q1.id,
+    answerEventId: aLine.id,
+    connection: '第二条解释的连接（更新）',
+    result: '第二条解释的结果',
+  })
+  const multi = buildView(rows(), { axis: 'followup', depth: 'index' })
+  const q1Main = multi.entries.find((item) => item.id === q1.id)
+  check('followup main line prefers confirmed over a newer line', q1Main.lineId === l1.id && q1Main.status === 'confirmed'
+    && q1Main.alternatives.length === 1 && q1Main.alternatives[0].lineId === l5.id,
+  JSON.stringify({ main: q1Main.lineId, l1: l1.id, alt: q1Main.alternatives.map((item) => item.lineId), l5: l5.id }))
+  const alt = q1Main.alternatives[0]
+  check('followup alternative has the same fields as its entry, including lineId',
+    Object.keys(alt).sort().join(',') === Object.keys(q1Main).sort().join(',')
+      && alt.lineId === l5.id && alt.questionId === q1.id && alt.level === q1Main.level && alt.result === '第二条解释的结果',
+    JSON.stringify({ altKeys: Object.keys(alt), entryKeys: Object.keys(q1Main) }))
+  check('followup reference Markdown shows every alternative line',
+    renderView(multi).includes('附线') && renderView(multi).includes(l5.id) && renderView(multi).includes('第二条解释的结果'))
+
+  // 2) follows 指向 answer 且该 answer 没有 answerTo：经显式线映射回唯一父问。
+  const qVia = mem.recordEvent({
+    sessionId: 's1',
+    kind: 'question',
+    sourceKind: 'he_asked',
+    follows: aLine.id,
+    object: '显式线映射对象',
+    question: '只靠一条显式线就能接上的追问？',
+    quote: '那接着呢',
+    domains: ['数学分析'],
+  })
+  check('the baseline answer really has no answerTo (the line mapping path is exercised)',
+    rows().answers.find((answer) => answer.id === a1.id).questionId === '')
+  const mapped = buildView(rows(), { axis: 'followup', depth: 'argument' })
+  const via = mapped.entries.find((item) => item.id === qVia.id)
+  check('follows -> answer with no answerTo resolves through one explicit line',
+    via !== undefined && via.followsVia === 'lines' && via.followsParent === q1.id && via.level === 1,
+    JSON.stringify(via && { via: via.followsVia, parent: via.followsParent, level: via.level }))
+  const q1Chain = mapped.groups.find((group) => group.key === q1.id)
+  check('the line-mapped follow-up sits under the resolved question',
+    q1Chain !== undefined && q1Chain.entries.some((item) => item.id === qVia.id && item.level === 1))
+
+  // answerTo 优先于显式线（两者不一致时也不能改口）。
+  const aBoth = mem.recordEvent({ sessionId: 's1', kind: 'answer', answerTo: q1.id, result: 'answerTo 指明 q1' })
+  mem.recordLine({ questionId: q2.id, answerEventId: aBoth.id, connection: '故意挂到 q2 的线', result: '显式线指向 q2' })
+  const qByAnswerTo = mem.recordEvent({
+    sessionId: 's1',
+    kind: 'question',
+    sourceKind: 'he_asked',
+    follows: aBoth.id,
+    object: 'answerTo 优先对象',
+    question: 'answerTo 与显式线不一致时听谁的？',
+    quote: '那这条归谁',
+    domains: ['数学分析'],
+  })
+  const mappedByAnswer = buildView(rows(), { axis: 'followup', depth: 'index' })
+  const byAnswerTo = mappedByAnswer.entries.find((item) => item.id === qByAnswerTo.id)
+  check('answerTo wins when an answer also has an explicit line to another question',
+    byAnswerTo !== undefined && byAnswerTo.followsVia === 'answerTo' && byAnswerTo.followsParent === q1.id,
+    JSON.stringify(byAnswerTo && { via: byAnswerTo.followsVia, parent: byAnswerTo.followsParent }))
+
+  // 3) 一个 answer 挂着多条疑问：歧义，不猜；保留 follows 与候选。
+  const qAmb = mem.recordEvent({
+    sessionId: 's1',
+    kind: 'question',
+    sourceKind: 'he_asked',
+    follows: a1.id,
+    object: '歧义对象',
+    question: '一个回答回答了两问，这条追问算谁的？',
+    quote: '那这又是问谁',
+    domains: ['数学分析'],
+  })
+  const ambView = buildView(rows(), { axis: 'followup', depth: 'genesis' })
+  const ambEntry = ambView.entries.find((item) => item.id === qAmb.id)
+  check('an answer linked to several questions marks the follow-up ambiguous and keeps its source',
+    ambEntry !== undefined && ambEntry.level === 0 && ambEntry.follows === a1.id
+      && ambEntry.followsAmbiguous === true && ambEntry.followsVia === 'ambiguous'
+      && ambEntry.followsCandidates.includes(q1.id) && ambEntry.followsCandidates.includes(q2.id)
+      && ambEntry.followsParent === '',
+    JSON.stringify(ambEntry && { follows: ambEntry.follows, via: ambEntry.followsVia, candidates: ambEntry.followsCandidates }))
+  const ambGroup = ambView.groups.find((group) => group.key === qAmb.id)
+  check('an ambiguous follow-up is its own labelled group', ambGroup !== undefined && ambGroup.ambiguous === true
+    && ambGroup.subtitle.includes('歧义') && ambGroup.followsCandidates.length === 2)
+  const q1AmbChain = ambView.groups.find((group) => group.key === q1.id)
+  check('an ambiguous follow-up is not attached to a guessed parent',
+    q1AmbChain !== undefined && q1AmbChain.entries.every((item) => item.id !== qAmb.id)
+      && ambView.entries.filter((item) => item.id === qAmb.id).length === 1)
+  check('followup Markdown states the ambiguity and keeps the follows id',
+    renderView(ambView).includes('歧义') && renderView(ambView).includes(a1.id))
+  const ambOnly = buildView(rows(), { axis: 'followup', object: '歧义对象' })
+  check('object filter narrows followup questions exactly and keeps ambiguity candidates',
+    ambOnly.entries.length === 1 && ambOnly.entries[0].id === qAmb.id && ambOnly.counts.lines === 0
+      && ambOnly.entries[0].followsCandidates.length === 2)
+
+  // 4) 长链截断：尾巴不能变成假根。
+  const chainQuestions = Array.from({ length: 6 }, (_, i) => ({
+    id: `qc-${i}`,
+    at: 1000 + i * 100,
+    sessionId: 's-chain',
+    question: `长链第 ${i} 问？`,
+    object: '长链对象',
+    objectType: '',
+    quote: '',
+    intent: '',
+    domains: JSON.stringify(['长链']),
+    follows: i === 0 ? '' : `qc-${i - 1}`,
+    sourceKind: 'he_asked',
+    needsReview: 0,
+  }))
+  const chainRows = {
+    sessions: [{ id: 's-chain', workspace: 'demo', topic: '长链', updatedAt: 1600 }],
+    questions: chainQuestions,
+    lines: [],
+    grounds: [],
+    links: [],
+  }
+  const longAll = buildView(chainRows, { axis: 'followup', depth: 'index', k: 10 })
+  check('a long follow-up chain is one chain without truncation',
+    longAll.groups.length === 1 && longAll.entries.length === 6 && longAll.truncated === false,
+    JSON.stringify({ groups: longAll.groups.length, entries: longAll.entries.length }))
+  const longCut = buildView(chainRows, { axis: 'followup', depth: 'index', k: 2 })
+  check('truncation keeps the chain head and makes no fake root out of the tail',
+    longCut.groups.length === 1 && longCut.entries.map((item) => item.id).join(',') === 'qc-0,qc-1'
+      && longCut.truncated === true && longCut.counts.chains === 1
+      && longCut.groups.every((group) => !group.subtitle.includes('未接上')),
+    JSON.stringify({ groups: longCut.groups.map((group) => ({ key: group.key, subtitle: group.subtitle })), ids: longCut.entries.map((item) => item.id) }))
+  check('the truncated tail is absent from entries',
+    longCut.entries.every((item) => ['qc-0', 'qc-1'].includes(item.id)))
+
+  // 5) 同问多线的主线顺序（纯合成行，at 可控：confirmed 最旧也要当主线；否则取最新）。
+  const orderQuestions = [
+    { id: 'qo-confirmed', at: 100, sessionId: 's-order', question: '同问多线：confirmed 优先', object: '主线对象', domains: '[]', follows: '', sourceKind: 'he_asked', needsReview: 0 },
+    { id: 'qo-latest', at: 200, sessionId: 's-order', question: '同问多线：无 confirmed 取最新', object: '主线对象', domains: '[]', follows: '', sourceKind: 'he_asked', needsReview: 0 },
+  ]
+  const mkLine = (id, questionId, at, status) => ({
+    id,
+    at,
+    status,
+    openText: '',
+    connection: `连接 ${id}`,
+    result: `结果 ${id}`,
+    question: orderQuestions.find((question) => question.id === questionId).question,
+    quote: '',
+    object: '主线对象',
+    objectType: '',
+    intent: '',
+    domains: '[]',
+    sessionId: 's-order',
+    messageId: '',
+    questionId,
+    answerId: 'ao',
+    sourceKind: 'he_asked',
+  })
+  const orderLines = [
+    mkLine('lo-confirmed', 'qo-confirmed', 10, 'confirmed'),
+    mkLine('lo-new1', 'qo-confirmed', 30, 'proposed'),
+    mkLine('lo-new2', 'qo-confirmed', 20, 'proposed'),
+    mkLine('lo-old', 'qo-latest', 10, 'proposed'),
+    mkLine('lo-latest', 'qo-latest', 20, 'proposed'),
+  ]
+  const orderView = buildView({
+    sessions: [{ id: 's-order', topic: '主线顺序' }],
+    questions: orderQuestions,
+    lines: orderLines,
+    grounds: [],
+    links: [],
+  }, { axis: 'followup', depth: 'index' })
+  const confirmedMain = orderView.entries.find((item) => item.id === 'qo-confirmed')
+  const latestMain = orderView.entries.find((item) => item.id === 'qo-latest')
+  check('confirmed beats recency for the main line; alternatives run newest first',
+    confirmedMain.lineId === 'lo-confirmed'
+      && confirmedMain.alternatives.map((item) => item.lineId).join(',') === 'lo-new1,lo-new2'
+      && latestMain.lineId === 'lo-latest'
+      && latestMain.alternatives.map((item) => item.lineId).join(',') === 'lo-old',
+    JSON.stringify({ confirmed: confirmedMain.lineId, alts: confirmedMain.alternatives.map((item) => item.lineId), latest: latestMain.lineId }))
+
+  checkFilters({ mem, rows, check, base, q1, l1, q4, rendered })
 } finally {
   mem.close()
   rmSync(dir, { recursive: true, force: true })
