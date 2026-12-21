@@ -39,17 +39,16 @@ function viewerView(depth, entry, extra = {}) {
 }
 
 {
-  const rt = mountSlot('dsh-inquiry-viewer', { sessionId: 'sess-1' })
-  check('viewer: hidden before the gate answers', rt.tree === null)
+  const rt = mountSlot('dsh-inquiry-viewer', {})
   const gate = rt.fetchCalls[0]
-  check('viewer: gate GET starts at qa/index/session', gate.method === 'GET' && gate.url.includes('/api/dsh-inquiry/view?sessionId=sess-1') && gate.url.includes('axis=qa') && gate.url.includes('depth=index') && gate.url.includes('scope=session') && gate.url.includes('k=120'))
+  const sessionOptions=[{id:'sess-1',topic:'数学分析',lastAt:NOW},{id:'sess-2',topic:'音乐',lastAt:NOW}]
+  check('viewer: independent page renders before data arrives',has(rt.tree,'学习视图') && has(rt.tree,'载入中'))
+  check('viewer: initial request is global without an active session',gate.method==='GET' && gate.url.includes('scope=all') && !gate.url.includes('sessionId=') && !gate.url.includes('summary=') && gate.url.includes('sessions=1'))
   const indexView = viewerView('index', FULL_ENTRY, { sets: [{ id: 'set-1', name: '线段树', count: 2 }] })
-  rt.resolve(gate, 200, { ok: true, inquiry: true, view: indexView }); await flush()
-  check('viewer: gate shows the entry button with its line count', has(rt.tree, '学习视图 · 1'))
-  clickButton(rt, '学习视图 · 1')
-  let call = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  check('viewer: opening the panel refetches the current view', !!call)
-  rt.resolve(call, 200, { ok: true, view: indexView }); await flush()
+  rt.resolve(gate, 200, { ok: true, sessionOptions, view: indexView }); await flush()
+  check('viewer: no modal or composer launcher', !walk(rt.tree).some(el=>el.props.role==='dialog' || el.props.className==='dsh-inquiry-view-btn'))
+  check('viewer: all sessions available',has(rt.tree,'全部会话') && has(rt.tree,'音乐') && has(rt.tree,'数学分析'))
+  let call
   check('viewer: open panel offers four axes and four depths', ['时间', '问答', '追问', '主题', '地图', '索引', '论证', '发生'].every((label) => has(rt.tree, label)))
   check('viewer: temporary filters are visibly separate from perspective', has(rt.tree, '视角') && has(rt.tree, '临时筛选') && has(rt.tree, '待继续'))
   check('viewer: shows sets and count footer', has(rt.tree, '问题集') && has(rt.tree, '线段树 · 2') && has(rt.tree, '未答 0'))
@@ -85,44 +84,44 @@ function viewerView(depth, entry, extra = {}) {
   rt.resolve(call, 200, { ok: true, view: viewerView('genesis', FULL_ENTRY) }); await flush()
   check('viewer: the retry restores the content', has(rt.tree, '原话只在发生档出现') && !has(rt.tree, '读取学习视图失败'))
 
-  rt.emit('keydown', { key: 'Escape' })
-  check('viewer: Escape closes the dialog', !walk(rt.tree).some((node) => node.props.role === 'dialog') && has(rt.tree, '学习视图'))
-
-  rt.emit('dsh-inquiry:refresh', {})
+  rt.emit('keydown',{key:'Escape'})
+  check('viewer: no page-level Escape trap',has(rt.tree,'原话只在发生档出现'))
+  const choose=id=>walk(rt.tree).find(n=>n.type==='select').props.onChange({target:{value:id}})
+  choose('sess-1')
   const oldSessionCall = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  rt.update({ sessionId: 'sess-2' })
-  check('viewer: a session switch drops the old view before data arrives', rt.tree === null)
+  choose('sess-2')
+  check('viewer: a session switch drops the old view before data arrives', !has(rt.tree,'原话只在发生档出现') && has(rt.tree,'载入中'))
   const newGate = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  check('viewer: the new session is requested with a fresh qa/index/session view', newGate && newGate.url.includes('sessionId=sess-2') && newGate.url.includes('axis=qa') && newGate.url.includes('depth=index') && newGate.url.includes('scope=session') && !newGate.url.includes('filter=pending') && !newGate.url.includes('object='))
-  rt.resolve(newGate, 200, { ok: true, view: viewerView('index', baseEntry({ question: '新会话的问题' }), { scope: { domain: '', sessionId: 'sess-2', setId: '', object: '', filter: '' } }) }); await flush()
-  check('viewer: the new session shows its own view', has(rt.tree, '学习视图 · 1') && !has(rt.tree, '4n 是怎么来的'))
-  rt.resolve(oldSessionCall, 200, { ok: true, view: viewerView('index', baseEntry({ question: '旧会话的问题' })) }); await flush()
-  check('viewer: a late answer from the old session is ignored', !has(rt.tree, '旧会话的问题') && has(rt.tree, '学习视图 · 1'))
+  check('viewer: selecting a session preserves perspective',newGate.url.includes('sessionId=sess-2') && newGate.url.includes('depth=genesis') && newGate.url.includes('scope=session'))
+  rt.resolve(newGate, 200, {ok:true,view:viewerView('genesis',baseEntry({question:'新会话的问题'}))}); await flush()
+  check('viewer: the new session shows its own view',has(rt.tree,'新会话的问题') && !has(rt.tree,'4n 是怎么来的'))
+  rt.resolve(oldSessionCall, 200, {ok:true,view:viewerView('genesis',baseEntry({question:'旧会话的问题'}))}); await flush()
+  check('viewer: stale replies are ignored',!has(rt.tree,'旧会话的问题') && has(rt.tree,'新会话的问题'))
+  choose('')
+  check('viewer: returning to all sessions drops id',!pendingCall(rt,'GET','/api/dsh-inquiry/view').url.includes('sessionId='))
 }
 
 {
-  const rt = mountSlot('dsh-inquiry-viewer', { sessionId: 'plain-session' })
-  rt.resolve(rt.fetchCalls[0], 404, { ok: false, error: '不是问学会话' }); await flush()
-  check('viewer: hides outside inquiry sessions', rt.tree === null)
-}
-
-{
-  const rt = mountSlot('dsh-inquiry-viewer', { sessionId: 'flaky-session' })
-  rt.resolve(rt.fetchCalls[0], 500, { ok: false, error: 'boom' }); await flush()
-  check('viewer: a failed gate leaves a visible retry entry', rt.tree !== null && has(rt.tree, '读取失败') && has(rt.tree, '重试'))
-  clickButton(rt, '学习视图 · 读取失败，点此重试')
+  const rt = mountSlot('dsh-inquiry-viewer', {})
+  rt.resolve(rt.fetchCalls[0], 404, { ok: false }); await flush()
+  check('viewer: an unavailable host keeps the page and retry visible',has(rt.tree,'读取学习视图失败') && has(rt.tree,'重试'))
+  clickButton(rt,'重试')
   const retry = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  check('viewer: opening the failed gate retries the read', !!retry && has(rt.tree, '载入中'))
-  rt.resolve(retry, 200, { ok: true, view: viewerView('index', baseEntry()) }); await flush()
-  check('viewer: the gate retry recovers into the normal dialog', has(rt.tree, '4n 是怎么来的') && has(rt.tree, '临时筛选'))
+  check('viewer: retry issues a request', !!retry && has(rt.tree, '载入中'))
+  rt.resolve(retry,200,{ok:true,view:viewerView('index',null,{groups:[], entries:[]})}); await flush()
+  check('viewer: empty library explains how to start',has(rt.tree,'求索模式'))
+  const legacy=pendingCall(rt,'GET','?scope=all&depth=map')
+  check('viewer: older host supplies the session list via map',!!legacy)
+  rt.resolve(legacy,200,{ok:true,view:{sessions:[{id:'legacy',topic:'旧会话',lastAt:NOW}]}});await flush()
+  check('viewer: old session option available after client-only hot reload',has(rt.tree,'旧会话'))
+  clickButton(rt,'刷新')
+  check('viewer: manual refresh is available',!!pendingCall(rt,'GET','/api/dsh-inquiry/view'))
 }
 
 {
-  const rt = mountSlot('dsh-inquiry-viewer', { sessionId: 'sess-1' })
+  const rt = mountSlot('dsh-inquiry-viewer', {})
   const indexView = viewerView('index', baseEntry())
-  rt.resolve(rt.fetchCalls[0], 200, { ok: true, view: indexView }); await flush()
-  clickButton(rt, '学习视图 · 1')
-  rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/view'), 200, { ok: true, view: indexView }); await flush()
+  rt.resolve(rt.fetchCalls[0], 200, { ok:true, view:indexView }); await flush()
 
   clickButton(rt, '待继续')
   let call = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')

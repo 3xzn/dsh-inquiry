@@ -92,7 +92,8 @@ export function createActionRoute(source) {
         }
         const kRaw = url.searchParams.get('k')
         const scope = url.searchParams.get('scope') === 'all' ? '' : sessionId
-        const view = buildView(mem().viewRows(), {
+        const rows = mem().viewRows()
+        const view = buildView(rows, {
           axis: url.searchParams.get('axis') ?? undefined,
           depth: url.searchParams.get('depth') ?? undefined,
           domain: url.searchParams.get('domain') ?? undefined,
@@ -102,7 +103,15 @@ export function createActionRoute(source) {
           filter: url.searchParams.get('filter'),
           k: kRaw === null ? undefined : Number(kRaw),
         })
-        return json({ ok: true, inquiry: sessionId !== '', view })
+        // 主页面没有会话上下文。复用已读取的行，范围选项不随当前筛选消失。
+        const result = { ok: true, inquiry: sessionId !== '', view }
+        if (url.searchParams.get('sessions') === '1') {
+          const ids = new Set(rows.questions.map(row => row.sessionId))
+          for (const line of rows.lines) ids.add(line.sessionId)
+          result.sessionOptions = rows.sessions.filter(row => ids.has(row.id))
+            .map(row => ({ id: row.id, topic: row.topic, lastAt: row.updatedAt }))
+        }
+        return json(result)
       }
 
       return fail(404, '未知动作')

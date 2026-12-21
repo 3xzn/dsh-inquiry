@@ -183,7 +183,8 @@ function mountSlot(slotId, props) {
       register: (slotDefinition, component) => { registry.push(slotDefinition); components.push(component); return () => {} },
     },
   })
-  const at = registry.findIndex((slotDefinition) => slotDefinition.id === slotId)
+  const at = registry.findIndex((slotDefinition) => slotDefinition.name === 'main' ? slotDefinition.key === slotId :
+    slotDefinition.name !== 'sidebar.panellist' && slotDefinition.id === slotId)
   if (at < 0) throw new Error('slot not registered: ' + slotId)
   runtime.mount(components[at], props)
   return runtime

@@ -115,8 +115,11 @@ check('client apply registers the composer dock', registrations.includes('conver
 check('client apply registers the action slot', registrations.includes('conversation.chat.assistant-actions'))
 check('action slot id is stable', slotDefs.some((definition) => definition.id === 'dsh-inquiry-actions'),
   JSON.stringify(slotDefs.map((definition) => definition.id)))
-check('viewer registers in the composer dock', slotDefs.some((definition) => definition.id === 'dsh-inquiry-viewer'),
-  JSON.stringify(slotDefs.map((definition) => definition.id)))
+const sidebar = slotDefs.find(d => d.name === 'sidebar.panellist')
+check('sidebar offers a named learning page', sidebar && sidebar.id === 'dsh-inquiry-viewer' && sidebar.label() === '学习视图')
+check('the sidebar icon honors the host size', sidebar && slotComponents[slotDefs.indexOf(sidebar)]({size:16}).props.width===16)
+check('main renders the matching panel key', sidebar && slotDefs.some(d => d.name === 'main' && d.key === sidebar.id))
+check('composer only keeps the invisible folding dock',slotDefs.filter(d => d.name==='conversation.composer.dock').map(d=>d.id).join()==='dsh-inquiry')
 
 // 动作栏组件定义在 factory 外面，必须拿到 factory 里 require 的 React——
 // 0.6.2 真机上它引用了一个不存在的全局 React，整个槽直接崩掉（slot.crashed）。

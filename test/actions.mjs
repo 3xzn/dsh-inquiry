@@ -138,6 +138,11 @@ try {
   check('GET view returns the view model', response.status === 200 && data.ok === true && data.view.counts.lines >= 1 && data.view.groups.length >= 1, JSON.stringify(data && data.view && data.view.counts))
   check('view carries the axis and depth', data.view.axis === 'qa' && data.view.depth === 'index')
 
+  const library = await body(await route.resource(req(`${ACTION_PATH}/view?sessions=1&scope=all&object=absent`), owner))
+  check('global panel keeps sessions across filters and excludes empty sessions',library.sessionOptions.length===1 &&
+    library.sessionOptions[0].id==='s1' && library.sessionOptions[0].topic==='数学分析' && !('workspace' in library.sessionOptions[0]))
+  check('no session list in the regular response',!('sessionOptions' in data))
+  check('global panel retains owner check',(await route.resource(req(`${ACTION_PATH}/view?sessions=1`),guest)).status===403)
   const summary = await body(await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&summary=1`), owner))
   check('closed viewer avoids sending full content',summary.view.summary && summary.view.counts.lines===1 && !JSON.stringify(summary).includes(question.question))
   for (const option of ['object=none','filter=pending']) {

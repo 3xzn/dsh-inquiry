@@ -17,14 +17,22 @@ const react = require('esbuild').buildSync({
     import React from 'react'
     import {createRoot} from 'react-dom/client'
     const slots={}
+    const h=React.createElement
     window.__ModuleLoader__={load({factory}){
       factory(()=>React).apply({slots:{
-        inject(k,f){return f()}, register({id},fn){slots[id]=fn;return ()=>{}}
+        inject(k,f){return f()}, register(def,fn){slots[def.name]={...def,fn};return ()=>{}}
       }})
-      const props={sessionId:'session',messageId:'reply'}
-      for (const id of ['dsh-inquiry-actions','dsh-inquiry-viewer']) {
-        createRoot(document.querySelector('#'+id)).render(React.createElement(slots[id],props))
-      }
+      const entry=slots['sidebar.panellist']
+      const main=slots.main
+      if (main.key!==entry.id || slots['conversation.composer.dock'].id!=='dsh-inquiry') throw Error('invalid slot wiring')
+      const root=createRoot(document.querySelector('#main'))
+      const chat=()=>root.render(h('div',null,
+        h(slots['conversation.chat.assistant-actions'].fn,{sessionId:'session',messageId:'reply'}),
+        h('div',{className:'dock'},h(slots['conversation.composer.dock'].fn))))
+      createRoot(document.querySelector('nav')).render(h('div',null,
+        h('button',{onClick:()=>root.render(h(main.fn))},h(entry.fn,{size:18}),entry.label()),
+        h('button',{onClick:chat},'返回会话')))
+      chat()
     }}` }, bundle:true, write:false, platform:'browser',
 }).outputFiles[0].contents
 const homeDir=mkdtempSync(join(tmpdir(),'inquiry-browser-'))
@@ -44,7 +52,14 @@ const server=createServer(async (req,res)=>{
   if(url.pathname==='/client.js') return res.end(readFileSync(new URL('../client.js',import.meta.url)))
   if(url.pathname==='/test/fold-fixture.html') return res.end(readFileSync(new URL('./fold-fixture.html',import.meta.url)))
   if(url.pathname!=='/') return res.writeHead(204).end()
-  res.end('<!doctype html><meta charset="utf-8"><style>body{margin:12vh 10vw;font:16px sans-serif;color-scheme:light dark}*{box-sizing:border-box}</style><div id="dsh-inquiry-actions"></div><div id="dsh-inquiry-viewer"></div><script src="/react.js"></script><script src="/client.js"></script>')
+  res.end(`<!doctype html><meta charset="utf-8"><style>
+  body{margin:0;font:16px sans-serif;display:flex;height:100vh;color-scheme:light dark;color:CanvasText;background:Canvas}
+  *{box-sizing:border-box}nav{width:226px;background:rgba(128,128,128,.06);padding:20px 12px}
+  nav button{background:none;border:none;padding:12px;font:inherit;display:flex;align-items:center;gap:8px}
+  #main{min-width:0;flex:1;height:100%;overflow:hidden}
+  .dock{transform:translateZ(0);contain:paint;position:fixed;height:128px;bottom:0;overflow:hidden}
+  @media(max-width:600px){body{flex-direction:column}nav{width:100%;padding:0}nav div{display:flex}#main{min-height:0}}
+  </style><nav></nav><div id="main"></div><script src="/react.js"></script><script src="/client.js"></script>`)
 })
 let browser
 try {
@@ -83,8 +98,11 @@ try {
   assert.equal(m.read('line',l.id).status,'proposed')
   await page.keyboard.press('Escape')
   console.log('PASS feedback and undo')
-  await page.locator('.dsh-inquiry-view-btn').click()
+  await click('学习视图')
   await seen(q.question)
+  await page.getByLabel('会话范围').selectOption('session')
+  await seen('问答 · 索引 · 音乐')
+  assert.equal(await page.locator('.dock .dsh-inquiry-viewer, .dsh-inquiry-view-overlay').count(),0)
   await click('论证')
   await seen(g.content)
   await click('发生')
@@ -92,7 +110,7 @@ try {
   await seen(a.situation)
   async function capture(name){
     if(process.env.INQUIRY_SHOTS) await page.screenshot({path:join(process.env.INQUIRY_SHOTS,name+'.png')})
-    assert.equal(await page.locator('.dsh-inquiry-viewer').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true)
+    assert.equal(await page.locator('.dsh-inquiry-viewer').evaluate(el=>el.scrollWidth<=el.clientWidth+2 && el.clientHeight>innerHeight*.8 && el.clientWidth>innerWidth*.7),true)
   }
   await capture('desktop')
   await click('追问')
@@ -103,12 +121,22 @@ try {
   await click('待继续')
   await page.locator('.dsh-inquiry-entry').filter({hasText:q.question}).waitFor({state:'detached'})
   await seen('换掉低音')
-  await page.keyboard.press('Escape')
+  await click('返回会话')
   await page.locator('.dsh-inquiry-viewer').waitFor({state:'detached'})
-  await page.locator('.dsh-inquiry-view-btn').click()
+  await seen('理解与否')
+  await click('学习视图')
   await seen('换掉低音')
+  assert.equal(await page.getByLabel('会话范围').inputValue(),'')
+  for(let i=0;i<25;i++)event({kind:'question',question:'第 '+i+' 个额外问题',sourceKind:'he_asked'})
+  await click('刷新')
+  await seen('第 24 个额外问题')
+  await page.locator('.dsh-inquiry-viewer-counts').scrollIntoViewIfNeeded()
+  assert(await page.locator('.dsh-inquiry-viewer-layout').evaluate(el=>el.scrollTop>0))
+  await page.setViewportSize({width:1350,height:740})
+  await page.locator('.dsh-inquiry-viewer-counts').scrollIntoViewIfNeeded()
+  assert(await page.locator('.dsh-inquiry-viewer-main').evaluate(el=>el.scrollTop>0))
   assert.deepEqual(errors,[])
-  console.log('PASS depths, followup, responsive panel, pending, Escape and reopen')
+  console.log('PASS sidebar, main page, scopes, responsive scrolling, pending, refresh and return')
 } finally {
   await browser?.close()
   server.close()
