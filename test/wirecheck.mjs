@@ -95,6 +95,8 @@ try {
   check('contract section registered', contractSection !== undefined && typeof contractSection.text === 'function')
   check('no closed taxonomy',protocolSection.text.includes('理解对象开放') && protocolSection.text.includes('只是两个例子'))
   check('learner attempts and offered explanations differ',protocolSection.text.includes('提示前') && protocolSection.text.includes('实际反应'))
+  check('one hint leaves the next move to the learner',protocolSection.text.includes('只给一个可观察的线索就停'))
+  check('a request to skip recording applies to reflection too',protocolSection.text.includes('不调用写入工具，也不要在后续反思中补记'))
   check('protocol names the project', protocolSection.text.includes('【问学 · 学习协议】'))
   check('protocol takes up courses, levels, progress and exams', protocolSection.text.includes('课程、等级、进度、考试') && protocolSection.text.includes('由他定'))
   check('protocol drops the old blanket prohibitions', !protocolSection.text.includes('不排封闭课程') && !protocolSection.text.includes('不评理解等级'))
