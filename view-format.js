@@ -8,6 +8,7 @@ const STATUS_LABELS = {
   superseded: '已取代',
   open: '未决',
   unanswered: '未答',
+  answerOnly: '已答，未建线',
 }
 
 // 疑问的来源：他的发问 / 从陈述里提炼的推测 / 老数据（历史来源未标）。
@@ -94,12 +95,12 @@ export function renderView(view) {
     lines.push('', '## 领域')
     if (view.groups.length === 0) lines.push('- （还没有理解线）')
     for (const group of view.groups) {
-      lines.push(`- ${group.label}：${group.count} 条 · ${group.sessions} 个会话 · ${group.objects.length > 0 ? group.objects.join('、') : '未标对象'}`)
+      lines.push(`- ${group.label}：${group.count} 条线 · 未答 ${group.unanswered} · 仅回答 ${group.answerOnly} · ${group.sessions} 个会话 · ${group.objects.length > 0 ? group.objects.join('、') : '未标对象'}`)
     }
     if (view.sessions.length > 0) {
       lines.push('', '## 会话')
       for (const session of view.sessions) {
-        lines.push(`- ${session.topic || '未标主题'}（${session.id.slice(0, 14)}）：${session.lines} 条 · 最后 ${stamp(session.lastAt)}`)
+        lines.push(`- ${session.topic || '未标主题'}（${session.id.slice(0, 14)}）：${session.lines} 条线 · 未答 ${session.unanswered} · 仅回答 ${session.answerOnly} · 最后 ${stamp(session.lastAt)}`)
       }
     }
     return lines.join('\n')

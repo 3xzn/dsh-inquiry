@@ -152,7 +152,7 @@ export function checkFilters({ mem, rows, check, base, q1, l1, q4, rendered }) {
       && view.counts && typeof view.counts.lines === 'number' && view.counts.lines === 7))
   check('counts keeps all original keys',
     Object.keys(scoped[0].counts).sort().join(',')
-      === 'chains,confirmed,grounds,lines,openItems,openQuestions,questionEvents,questions,rejected,sessions,unanswered')
+      === 'answerOnly,chains,confirmed,grounds,lines,openItems,openQuestions,questionEvents,questions,rejected,sessions,unanswered')
   const pendingScoped = [
     buildView(fixtureRows, { axis: 'qa', object: pObj, filter: 'pending' }),
     buildView(fixtureRows, { axis: 'time', object: pObj, filter: 'pending' }),

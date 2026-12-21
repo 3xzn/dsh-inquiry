@@ -72,6 +72,28 @@ try {
   check('forget detaches follow-up and membership',!m.read('event',follow.id).follows && m.listQuestionSets().find(x=>x.id===set.id).count===1)
   m.forget('line',line.id)
   check('forget removes feedback for that line',m.stats().rows.find(r=>r.table==='line_feedback').count===2)
+  const loose = event({kind:'question',sourceKind:'he_asked',question:'有回应但还没分析？'})
+  const reply = event({kind:'answer',answerTo:loose.id,result:'先一起听'})
+  for (const axis of ['qa','followup','time','topic']) {
+    const listing = buildView(m.viewRows(),{axis,depth:'genesis'})
+    const pending = buildView(m.viewRows(),{axis,filter:'pending'})
+    check(axis+' preserves an explicit answer without inferring a line',listing.entries.some(e =>
+      e.questionId===loose.id && e.status==='answerOnly' && e.answerId===reply.id && e.result===reply.result))
+    check(axis+' shows genuinely unanswered items',pending.entries.some(e=>e.questionId===follow.id && e.status==='unanswered')
+      && !pending.entries.some(e=>e.questionId===loose.id))
+  }
+  const map=buildView(m.viewRows(),{depth:'map'})
+  check('map counts questions without lines separately',map.groups.some(g=>g.unanswered===1 && g.answerOnly===1))
+  check('summary and map agree about unanswered questions',m.viewSummary('first').counts.unanswered===1)
+  check('connection is never displayed as a result',buildView(m.viewRows()).entries.find(e=>e.id===alternative.id).result==='')
+  const raw=event({kind:'utterance',quote:'慢一拍的感觉，说不清。'})
+  event({kind:'observation',result:'敲桌跟拍'})
+  check('single-character retrieval can be scoped to the original voice',
+    m.trace({eventKind:'utterance',query:'拍'}).ids.join()===raw.id)
+  check('a situation can retrieve the original answer',m.trace({eventKind:'answer',query:'独听'}).ids.includes(a.id))
+  const strong=event({kind:'totalization',result:'敲桌跟拍的时机'})
+  event({kind:'totalization',result:'敲桌'})
+  check('a closer match outranks a recent fragment',m.trace({eventKind:'totalization',query:'敲桌跟拍',k:1}).ids[0]===strong.id)
   m.forgetAll('DELETE-ALL')
   check('wipe includes history',m.stats().rows.every(r=>r.count===0))
   m.close()

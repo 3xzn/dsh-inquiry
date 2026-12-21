@@ -273,7 +273,7 @@
 
   if (typeof window !== 'undefined') window.__dshInquiry = { createFold: createFold }
 
-  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决', unanswered: '未答', superseded: '已取代' }
+  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决', unanswered: '未答', answerOnly: '已答，未建线', superseded: '已取代' }
   var SOURCE_TEXT = { he_asked: '本人提问', reconstructed: '从陈述重构', unknown: '未标' }
   var SOURCE_TITLE = {
     he_asked: '这个疑问是他自己提出的',
@@ -1415,7 +1415,7 @@
           React.createElement('div', { key: 'head', className: 'dsh-inquiry-viewer-group-head' }, [
             React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, safeText(group.label) || safeText(group.title) || key),
             React.createElement('span', { key: 'meta', className: 'dsh-inquiry-viewer-meta' },
-              (Number(group.count) || 0) + ' 条 · ' + (Number(group.sessions) || 0) + ' 个会话'),
+              (Number(group.count) || 0) + ' 条线 · 未答 ' + (group.unanswered || 0) + ' · 仅回答 ' + (group.answerOnly || 0) + ' · ' + (Number(group.sessions) || 0) + ' 个会话'),
           ]),
         ]
         if (objects.length > 0) {
@@ -1454,7 +1454,7 @@
       ].concat(sessions.map(function (session, index) {
         var when = formatSessionTime(session.lastAt)
         return React.createElement('div', { key: 'session-' + index, className: 'dsh-inquiry-session' },
-          (safeText(session.topic) || '未标主题') + ' · ' + (Number(session.lines) || 0) + ' 条' + (when !== '' ? ' · 最后 ' + when : ''))
+          (safeText(session.topic) || '未标主题') + ' · ' + (Number(session.lines) || 0) + ' 条线 · 未答 ' + (session.unanswered || 0) + ' · 仅回答 ' + (session.answerOnly || 0) + (when !== '' ? ' · 最后 ' + when : ''))
       })))
     }
 
@@ -1467,7 +1467,7 @@
       'aria-haspopup': 'dialog',
       onClick: openViewer,
       title: '打开学习视图（这个会话的理解线）',
-    }, open ? '收起学习视图' : '学习视图' + (counts ? ' · ' + (Number(counts.lines) || 0) : '') + (status !== 'inquiry' ? ' · 读取失败，点此重试' : '')))
+    }, open ? '收起学习视图' : '学习视图' + (counts ? ' · ' + (Number(counts.lines) || 0) + (counts.unanswered ? ' · 未答 ' + counts.unanswered : '') : '') + (status !== 'inquiry' ? ' · 读取失败，点此重试' : '')))
 
     if (open) {
       var headerNode = React.createElement('header', { key: 'head', className: 'dsh-inquiry-viewer-head' }, [

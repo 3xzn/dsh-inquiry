@@ -7,7 +7,7 @@
  * 对不上就退出 1，并写出「哪一处写的是多少、实际是多少」。
  *
  * `standard-drift` 要本机装了 DSH 才能比，数目随机器而变，所以只跑、不计入总数。
- * 改完测试直接跑 `node test/counts.mjs`（也就是 npm test），不要再手改徽章。
+ * 改完测试直接跑 `node test/counts.mjs`（也就是 npm test），按实际总数同步两份 README。
  */
 
 import { execFileSync } from 'node:child_process'
@@ -42,7 +42,12 @@ console.log(`\n  ${SUITES.length} 个套件，共 ${total} 项`)
 
 const drift = run('standard-drift.mjs')
 const driftCount = drift.out.match(/^standard-drift: (\d+) checks, all passed$/m)
-console.log(/SKIP/.test(drift.out) || driftCount === null
+if (!drift.ok || !driftCount) {
+  console.error(drift.out.trimEnd())
+  console.error('counts: standard-drift 未通过，请检查 DSH_INSTALL_DIR 和预设插件清单。')
+  process.exit(1)
+}
+console.log(/SKIP/.test(drift.out)
   ? '  standard-drift: 跳过（本机没找到 DSH；不计入总数）'
   : `  standard-drift: ${driftCount[1]} 项（要本机装 DSH；不计入总数）`)
 
@@ -53,7 +58,7 @@ const places = [
   ['README.zh-CN.md 正文', 'README.zh-CN.md', /全量 (\d+) 项/],
 ]
 
-let failed = !drift.ok
+let failed = false
 for (const [label, file, pattern] of places) {
   const found = readFileSync(join(root, file), 'utf8').match(pattern)
   if (found === null) {

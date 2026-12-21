@@ -8,7 +8,7 @@
  * 真正要读的时候才建连接、才做迁移。
  */
 
-import { openMemory } from './memory.js'
+import { openMemory, EVENT_KINDS } from './memory.js'
 import { createActionRoute, createActionWrites } from './actions.js'
 import { buildView, renderView, VIEW_AXES, VIEW_DEPTHS } from './view.js'
 
@@ -175,6 +175,7 @@ export async function apply(ctx, config = {}) {
       type: 'object',
       additionalProperties: false,
       properties: {
+        eventKind: { type: 'string', enum: EVENT_KINDS, description: '只取指定事件，如原话 utterance、观察 observation、本人总括 totalization。省略时也检索理解线。' },
         object: { type: 'string', description: '对象名包含的词（知识点、idea、数学能力等，自由文本）。可省略。' },
         domain: { type: 'string', description: '领域过滤。可省略。' },
         link: { type: 'string', description: '与这条 id 相关的事件或线（answer_to / method_ref / links / source_event / question_id / answer_event_id / from_line / to_line / ground_id）。可省略。' },
@@ -184,7 +185,7 @@ export async function apply(ctx, config = {}) {
     },
     output,
     execute: async (args) => ({
-      text: open().trace({ object: args.object, domain: args.domain, link: args.link, query: args.query, k: args.k }).text,
+      text: open().trace({ eventKind: args.eventKind, object: args.object, domain: args.domain, link: args.link, query: args.query, k: args.k }).text,
     }),
   })
 

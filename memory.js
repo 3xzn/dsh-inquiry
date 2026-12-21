@@ -1165,7 +1165,7 @@ export function openMemory(options = {}) {
     const head = `[${iso(e.at)}] ${e.kind}${e.object ? ` · ${e.object}` : ''}`
     const body = e.kind === 'question'
       ? provenance(e.source_kind) + e.question
-      : (e.result || e.grounds || e.question || e.quote || e.response)
+      : (e.result || e.grounds || e.question || e.quote || e.response || e.situation || e.open)
     return `- ${head}（id=${e.id}）：${truncate(body, 220)}`
   }
 
@@ -1270,11 +1270,12 @@ export function openMemory(options = {}) {
 
   const { openQuestions, resume } = createRecall(db, { toRow, truncate, iso, tokenize, scoreText })
 
-  function trace({ object = '', domain = '', link = '', query = '', k = 10 } = {}) {
+  function trace({ eventKind = '', object = '', domain = '', link = '', query = '', k = 10 } = {}) {
     const allEvents = all('events')
     const allLines = all('understandings')
     const allLinks = all('line_links')
-    const questionOf = (line) => byId('events', line.question_id)
+    const eventById = new Map(allEvents.map(event => [event.id, event]))
+    const questionOf = (line) => eventById.get(line.question_id)
     const inDomain = (event) => domain === '' || (Array.isArray(event?.domains) && event.domains.includes(domain))
     const lineMatchesObject = (line) => {
       if (object === '') return true
@@ -1283,10 +1284,11 @@ export function openMemory(options = {}) {
     }
 
     let eventRows = allEvents.filter((event) => {
+      if (eventKind && event.kind !== eventKind) return false
       if (object !== '' && !String(event.object).includes(object)) return false
       return inDomain(event)
     })
-    let lineRows = allLines.filter((line) => inDomain(questionOf(line)) && lineMatchesObject(line))
+    let lineRows = eventKind ? [] : allLines.filter((line) => inDomain(questionOf(line)) && lineMatchesObject(line))
 
     if (link !== '') {
       const lineIds = new Set(allLines.map((line) => line.id))
@@ -1302,37 +1304,40 @@ export function openMemory(options = {}) {
         if (line.question_id === link || line.answer_event_id === link || line.supersedes === link) touchedLines.add(line.id)
       }
       lineRows = lineRows.filter((line) => touchedLines.has(line.id))
+      const related = new Set()
+      for (const line of allLines) if (touchedLines.has(line.id)) {
+        related.add(line.question_id)
+        related.add(line.answer_event_id)
+      }
       eventRows = eventRows.filter((event) =>
         event.id === link || event.answer_to === link || event.method_ref === link ||
         event.links.includes(link) || event.portrait_refs.includes(link) ||
         event.source_event === link || event.message_id === link || event.follows === link ||
-        touchedLines.has(event.id) ||
-        allLines.some((line) => touchedLines.has(line.id) && (line.question_id === event.id || line.answer_event_id === event.id)))
+        related.has(event.id))
     }
 
     const matches = new Map()
+    const scores = new Map()
     if (query !== '') {
       const tokens = tokenize(query)
-      for (const g of db.prepare(`
+      const literal = query.trim().toLowerCase()
+      if (literal && !tokens.latin.length && !tokens.grams.length) tokens.latin.push(literal)
+      if (!eventKind) for (const g of db.prepare(`
         SELECT ug.line_id, g.content, g.source, g.status FROM understanding_grounds ug
         JOIN grounds g ON g.id=ug.ground_id
       `).all()) {
         const score = scoreText(g, tokens, ['content', 'source'])
         if (score > (matches.get(g.line_id)?.score ?? 0)) matches.set(g.line_id, { ...g, score })
       }
-      eventRows = eventRows
-        .map((event) => ({
-          event,
-          score: scoreText(event, tokens, ['object', 'question', 'grounds', 'connection', 'result', 'open', 'quote', 'response', 'intent']),
-        }))
-        .filter((row) => row.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((row) => row.event)
-      lineRows = lineRows
-        .map((line) => ({ line, score: scoreText(line, tokens, ['connection', 'result', 'open', 'note']) + (matches.get(line.id)?.score ?? 0) }))
-        .filter((row) => row.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((row) => row.line)
+      for (const event of eventRows) {
+        scores.set(event.id, scoreText(event, tokens, ['object', 'object_type', 'question', 'grounds',
+          'connection', 'result', 'open', 'quote', 'response', 'intent', 'situation', 'form']))
+      }
+      for (const line of lineRows) {
+        scores.set(line.id, scoreText(line, tokens, ['connection', 'result', 'open', 'note']) + (matches.get(line.id)?.score ?? 0))
+      }
+      eventRows = eventRows.filter(event => scores.get(event.id) > 0)
+      lineRows = lineRows.filter(line => scores.get(line.id) > 0)
     }
 
     const lineSummary = (line) => {
@@ -1345,7 +1350,7 @@ export function openMemory(options = {}) {
     const rows = [
       ...eventRows.map((event) => ({ at: event.at, text: eventLine(event), id: event.id })),
       ...lineRows.map((line) => ({ at: line.at, text: lineSummary(line), id: line.id })),
-    ].sort((a, b) => b.at - a.at).slice(0, k)
+    ].sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || b.at - a.at).slice(0, k)
     if (rows.length === 0) return { text: '没有命中的事件或线。', ids: [] }
     return { text: rows.map((row) => row.text).join('\n'), ids: rows.map((row) => row.id) }
   }
@@ -1713,7 +1718,7 @@ export function openMemory(options = {}) {
     const parts = []
     if (verdict) parts.push(verdict === 'accepted' ? '认可上一条回复' : '不认可上一条回复')
     const lines = linesForMessage(sid, mid).filter(l => l.sourceKind === 'he_asked')
-    const adopted = new Set(lines.filter(l => l.status === 'confirmed').map(l => l.questionId))
+    const adopted = new Set(lines.filter(l => l.status === 'confirmed' && l.grounds.every(g => g.status === 'active')).map(l => l.questionId))
     for (const l of lines) {
       if (l.status !== 'rejected' || adopted.has(l.questionId)) continue
       parts.push('本人标记不理解：' + truncate(l.question,100) + '｜' + truncate(l.open || l.connection || l.result,120))
@@ -1916,6 +1921,11 @@ export function openMemory(options = {}) {
       WHERE (a.session_id=? OR q.session_id=?) AND u.status<>'superseded'
         AND u.question_id NOT IN (SELECT supersedes FROM events WHERE supersedes<>'')
     `).get(sessionId, sessionId)
+    counts.unanswered = db.prepare(`SELECT COUNT(*) AS n FROM events q
+      WHERE q.session_id=? AND q.kind='question'
+        AND NOT EXISTS (SELECT 1 FROM events a WHERE a.kind='answer' AND a.answer_to=q.id)
+        AND NOT EXISTS (SELECT 1 FROM understandings u WHERE u.question_id=q.id AND u.status<>'superseded')
+        AND q.id NOT IN (SELECT supersedes FROM events WHERE supersedes<>'')`).get(sessionId).n
     return { counts, groups: [], entries: [], summary: true }
   }
 
@@ -1936,7 +1946,7 @@ export function openMemory(options = {}) {
       FROM events WHERE kind = 'question' ORDER BY at ASC, rowid ASC
     `).all()
     const answers = db.prepare(`
-      SELECT id, answer_to AS questionId, session_id AS sessionId, at
+      SELECT id, answer_to AS questionId, session_id AS sessionId, at, result
       FROM events WHERE kind = 'answer' ORDER BY at ASC, rowid ASC
     `).all()
     const lines = db.prepare(`
@@ -1967,9 +1977,9 @@ export function openMemory(options = {}) {
   }
 
   /**
-   * 首轮注入画像与形式案例；之后只在话题切换时补一次形式案例。
+   * 首轮注入画像与形式案例，切换话题补案例，明确接续时另给候选。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
-   * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift', topic: string} | null}
+   * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift'|'resume', topic: string} | null}
    */
   function buildInjection({ text = '', sid = '', cwd = '' } = {}) {
     const key = messageKey(text)

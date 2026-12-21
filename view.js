@@ -31,7 +31,7 @@ function questionOf(line) {
 }
 
 function resultOf(line) {
-  return text(line.result) || text(line.connection) || ''
+  return text(line.result)
 }
 
 function setList(rows) {
@@ -82,6 +82,7 @@ export function buildView(rows, options = {}) {
     ? null
     : new Set((rows.setItems ?? []).filter((item) => String(item.setId) === setId).map((item) => String(item.questionId)))
 
+  const answerByQuestion = new Map((rows.answers ?? []).map(a => [text(a.questionId), a]))
   const allQuestions = (rows.questions ?? []).map((row) => ({
     id: String(row.id),
     at: Number(row.at) || 0,
@@ -95,6 +96,7 @@ export function buildView(rows, options = {}) {
     follows: text(row.follows),
     sourceKind: text(row.sourceKind),
     needsReview: Number(row.needsReview) === 1,
+    answer: answerByQuestion.get(String(row.id)),
   }))
   const questionById = new Map(allQuestions.map((question) => [question.id, question]))
 
@@ -193,21 +195,19 @@ export function buildView(rows, options = {}) {
   }
   const questionIsPending = (question) => {
     const lines = linesByQuestionAll.get(question.id) ?? []
-    return lines.length === 0 || lines.some((line) => line.pending)
+    return (lines.length === 0 && !question.answer) || lines.some((line) => line.pending)
   }
   const viewQuestions = filter === 'pending' ? questions.filter(questionIsPending) : questions
   const viewLines = filter === 'pending' ? all.filter((line) => line.pending) : all
 
   const lineById = new Map(viewLines.map((line) => [line.id, line]))
-  const lineByQuestion = new Map()
-  for (const line of viewLines) if (line.questionId !== '') lineByQuestion.set(line.questionId, line)
   const linesByQuestion = new Map()
   for (const line of viewLines) {
     if (line.questionId === '') continue
     if (!linesByQuestion.has(line.questionId)) linesByQuestion.set(line.questionId, [])
     linesByQuestion.get(line.questionId).push(line)
   }
-  const unansweredQuestions = viewQuestions.filter((question) => !lineByQuestion.has(question.id))
+  const unlined = viewQuestions.filter(q => !linesByQuestion.has(q.id))
 
   const counts = {
     sessions: new Set([...viewLines, ...viewQuestions].map(item => item.sessionId)).size,
@@ -215,7 +215,8 @@ export function buildView(rows, options = {}) {
     questions: new Set(viewLines.map((line) => line.questionId || line.id)).size,
     questionEvents: viewQuestions.length,
     chains: 0,
-    unanswered: unansweredQuestions.length,
+    unanswered: unlined.filter(q => !q.answer).length,
+    answerOnly: unlined.filter(q => q.answer).length,
     grounds: new Set(viewLines.flatMap((line) => line.grounds.map((ground) => ground.id))).size,
     openQuestions: viewLines.filter((line) => line.questionId === '' && line.status === 'proposed').length,
     openItems: viewLines.filter((line) => line.openText !== '').length,
@@ -272,9 +273,9 @@ export function buildView(rows, options = {}) {
     }
   }
 
-  // qa 轴里没建线的疑问也要出现（kind:'question' / status:'unanswered'）。
+  // 区分有回答但没建线与确实没有回答。
   // 仍按四档给字段：index 不带 grounds/connection，argument 与 genesis 才展开。
-  const questionEntryForQa = (question) => {
+  const questionEntry = (question) => {
     const base = {
       id: question.id,
       kind: 'question',
@@ -285,14 +286,14 @@ export function buildView(rows, options = {}) {
       sessionId: question.sessionId,
       object: question.object,
       question: question.question || question.object || '（这条疑问没写正文）',
-      result: '',
-      status: 'unanswered',
+      result: text(question.answer?.result),
+      status: question.answer ? 'answerOnly' : 'unanswered',
       questionId: question.id,
       sourceKind: question.sourceKind,
       lineId: '',
       level: 0,
-      pending: true,
-      pendingReasons: ['unanswered'],
+      pending: !question.answer,
+      pendingReasons: question.answer ? [] : ['unanswered'],
     }
     if (depth === 'index') return base
     const more = { ...base, connection: '', grounds: [], open: '', domains: question.domains }
@@ -303,7 +304,7 @@ export function buildView(rows, options = {}) {
       intent: question.intent,
       objectType: question.objectType,
       messageId: '',
-      answerId: '',
+      answerId: text(question.answer?.id),
       links: [],
       follows: question.follows,
       followsVia: '',
@@ -316,12 +317,16 @@ export function buildView(rows, options = {}) {
   let groups = []
   if (depth === 'map') {
     const byDomain = new Map()
-    for (const line of viewLines) {
+    const bySession = new Map()
+    for (const line of [...viewLines, ...unlined]) {
+      const category = line.questionId !== undefined ? 'lines' : line.answer ? 'answerOnly' : 'unanswered'
+      if (!bySession.has(line.sessionId)) bySession.set(line.sessionId, { lines: 0, unanswered: 0, answerOnly: 0 })
+      bySession.get(line.sessionId)[category] += 1
       const keys = line.domains.length > 0 ? line.domains : ['未标领域']
       for (const key of keys) {
-        if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, sessions: new Set(), objects: new Set() })
+        if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, unanswered: 0, answerOnly: 0, sessions: new Set(), objects: new Set() })
         const group = byDomain.get(key)
-        group.lines += 1
+        group[category] += 1
         group.sessions.add(line.sessionId)
         if (line.object !== '') group.objects.add(line.object)
       }
@@ -332,6 +337,8 @@ export function buildView(rows, options = {}) {
         title: group.label,
         label: group.label,
         count: group.lines,
+        unanswered: group.unanswered,
+        answerOnly: group.answerOnly,
         sessions: group.sessions.size,
         objects: [...group.objects].slice(0, 8),
       }))
@@ -346,13 +353,12 @@ export function buildView(rows, options = {}) {
       entries: [],
       truncated: false,
       sets: setList(rows),
-      sessions: [...sessions.values()].map((row) => ({
-        id: String(row.id),
-        topic: text(row.topic),
-        workspace: text(row.workspace),
-        lastAt: Number(row.updatedAt) || 0,
-        lines: viewLines.filter((line) => line.sessionId === String(row.id)).length,
-      })).filter((row) => row.lines > 0),
+      sessions: [...bySession].map(([id, totals]) => ({
+        id, ...totals,
+        topic: text(sessions.get(id)?.topic),
+        workspace: text(sessions.get(id)?.workspace),
+        lastAt: Number(sessions.get(id)?.updatedAt) || 0,
+      })),
     }
   }
 
@@ -361,43 +367,22 @@ export function buildView(rows, options = {}) {
     return buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, axis, depth, now, rows, setList, resultOf })
   }
 
-  const sorted = [...viewLines].sort((a, b) => b.at - a.at)
+  const sorted = [
+    ...viewLines.map(line => ({ item: entry(line), domains: line.domains, key: line.answerId || line.id })),
+    ...unlined.map(q => ({ item: questionEntry(q), domains: q.domains, key: q.answer?.id || q.id })),
+  ].sort((a, b) => b.item.at - a.item.at)
   const byKey = new Map()
   const push = (key, title, item, extra = {}) => {
     if (!byKey.has(key)) byKey.set(key, { key, title, ...extra, entries: [] })
     byKey.get(key).entries.push(item)
   }
 
-  if (axis === 'time') {
-    for (const line of sorted) push(dayKey(line.at), dayKey(line.at), entry(line))
-  } else if (axis === 'qa') {
-    // 有线的一行一条，与原来一样按回复分组；未答的疑问没线可挂，单独成组。
-    const items = []
-    for (const line of sorted) {
-      items.push({
-        at: line.at,
-        key: line.answerId || line.id,
-        title: `${clock(line.at)} · ${line.sessionTopic || '未标主题'}`,
-        subtitle: line.object,
-        item: entry(line),
-      })
-    }
-    for (const question of unansweredQuestions) {
-      const topic = text(sessions.get(question.sessionId)?.topic)
-      items.push({
-        at: question.at,
-        key: question.id,
-        title: `${clock(question.at)} · ${topic || '未标主题'}`,
-        subtitle: question.object,
-        item: questionEntryForQa(question),
-      })
-    }
-    items.sort((a, b) => b.at - a.at)
-    for (const row of items) push(row.key, row.title, row.item, { subtitle: row.subtitle })
-  } else {
-    for (const line of sorted) {
-      const key = line.domains[0] || '未标领域'
-      push(key, key, entry(line))
+  for (const { item, domains, key } of sorted) {
+    if (axis === 'time') push(item.date, item.date, item)
+    else if (axis === 'qa') push(key, item.time + ' · ' + (item.sessionTopic || '未标主题'), item, { subtitle: item.object })
+    else {
+      const domain = domains[0] || '未标领域'
+      push(domain, domain, item)
     }
   }
 
