@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-<img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2f6fb0">
+<img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2f6fb0">
   <img alt="DSH 0.2.3-alpha.4 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.3--alpha.4-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-<img alt="Tests: 613" src="https://img.shields.io/badge/tests-613-2f855a">
+<img alt="Tests: 622" src="https://img.shields.io/badge/tests-622-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -60,7 +60,7 @@ One local SQLite library, a small set of tables. They are the minimum structure 
 
 1. Start with your own words. Ask for an explanation, try something first, or leave a feeling unnamed. Retrieval can find utterances, observations and your own syntheses separately.
 2. Rate a reply with 认可 / 不认可. Open 理解与否 for individual explanations of questions you asked. Inspect their grounds, then mark or withdraw your verdict by clicking again. Your feedback records how it felt at that moment. Reasoning and independent use need separate evidence.
-3. Open 学习视图 beneath the composer. Explore time, Q&A, explicit follow-ups or topics across sessions and question sets. Inspect grounds in 论证 or attempts and responses in 发生. Click an object to focus on it. 待继续 includes unanswered questions, reported gaps, outstanding issues and revised grounds. Silence alone leaves a line outside that filter.
+3. Open 学习视图 in the DSH sidebar. The page starts with all sessions. Explore time, Q&A, explicit follow-ups or topics across sessions and question sets. Inspect grounds in 论证 or attempts and responses in 发生. Click an object to focus on it. 待继续 includes unanswered questions, reported gaps, outstanding issues and revised grounds. Silence alone leaves a line outside that filter.
 4. On entry, the agent receives a portrait and up to five relevant cases. A topic change may bring in other cases. Explicit return requests can recall up to three questions you asked. Ask to look up the original record if keywords miss your wording.
 5. Ask for a Markdown note under `artifacts/`. It records the view parameters and source identifiers. Rebuilding reads the current library.
 
@@ -131,11 +131,11 @@ A command enqueues only while the session is idle. If a task is already running 
 
 ## Tests
 
-Run `node test/counts.mjs` for eight suites with 613 checks in total. A separate drift check runs when DSH is present. See the [release guide](docs/RELEASE-1.0.md) for browser and installed-host checks.
+Run `node test/counts.mjs` for eight suites with 622 checks in total. A separate drift check runs when DSH is present. See the [release guide](docs/RELEASE-1.0.md) for browser and installed-host checks.
 
 ## Status
 
-1.0.0 targets individual use with a Chinese-first interface. Tests cover a temporary library, simulated lessons, installed host components and a browser. Long-term learning outcomes and interaction with a real course plugin remain open. See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+1.0.1 targets individual use with a Chinese-first interface. Tests cover a temporary library, simulated lessons, installed host components and a browser. Long-term learning outcomes and interaction with a real course plugin remain open. See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 ## Contributing
 

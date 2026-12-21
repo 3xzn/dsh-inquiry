@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.0.1] — 2026-12-21
+
+- Moved 学习视图 to the native DSH sidebar and main panel to prevent the composer from clipping the viewer.
+- The page opens across sessions, offers a session selector and refresh, and responds to the width of its own panel. Conversation feedback and task folding remain in chat.
+- Added tests for slot registration, scope switching, stale responses and scrolling under a constrained composer.
+
 ## [1.0.0] — 2026-12-21
 
 - The learning protocol accepts open-ended objects and preserves unformed experiences, learner attempts and responses to hints. Trace can retrieve individual event kinds and search grounds and sources.
