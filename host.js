@@ -3,13 +3,14 @@ import { tr, fmt, withLanguage, hostLanguage, localizedTool } from './language.j
  * dsh-inquiry / host.js — 全局只读工具（宿主行）
  *
  * 注册在宿主层，所有模式可见，不注入：inquiry_help / inquiry_portrait / inquiry_methods / inquiry_open /
- * inquiry_graph / inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
+ * inquiry_view / inquiry_review / inquiry_graph / inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
  *
  * 库是懒打开的：宿主行在每次启动时都会挂载，不该因为学习库暂时不可用而让整个启动多一处失败点；
  * 真正要读的时候才建连接、才做迁移。
  */
 
 import { helpTopics, inquiryHelp } from './help.js'
+import { review } from './review.js'
 import { graphParameters } from './library.js'
 import { openMemory, EVENT_KINDS } from './memory.js'
 import { createActionRoute, createActionWrites } from './actions.js'
@@ -187,6 +188,18 @@ function registerHost(ctx, config, locale) {
         k: args.k,
       })),
     }),
+  })
+
+  register({
+    name: 'inquiry_review',
+    description:tr('只读复盘。map 按学科和对象整理问题域，questions 看缺口，grounds 查失效或共用根据。groundId 追查影响。返回摘要，分项举例。','Review question clusters (map), gaps (questions) or stale/shared grounds. Trace impact by groundId. Read-only excerpts and examples.'),
+    parameters:{type:'object',additionalProperties:false,properties:{
+      mode:{type:'string',enum:['map','questions','grounds']},
+      domain:{type:'string'},object:{type:'string'},sessionId:{type:'string'},setId:{type:'string'},groundId:{type:'string'},
+      k:{type:'integer',minimum:1,maximum:30},offset:{type:'integer',minimum:0},
+    }},
+    output,
+    execute:async args=>({text:JSON.stringify(review(open().viewRows(),args))}),
   })
 
   register({

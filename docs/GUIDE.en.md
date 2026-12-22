@@ -24,6 +24,8 @@ Check the explanation against your own recollection. If the agent guessed wrong,
 
 Try “Something feels off, but I can’t phrase it. Help me find the question.” In Learning view expand **Put it in my words** on an inferred question. Edit the draft and copy it into chat. See [question coaching](PRACTICE.en.md).
 
+Try “Map my tuning questions. Which explanations rely on the same premise? What would change if it failed?” The agent can use `inquiry_review` across modes. See [review methods](PRACTICE.en.md).
+
 ## Installation troubleshooting · Missing local archive
 
 If the first fatal error is `ENOENT … stat … dsh-orb-0.0.0.tgz` and the direct dependency belongs to `profiles\desktop`, the installer cannot find an existing desktop dependency. Inquiry declares only a peer on `@deepseek-ai/dsh-llm`. Changing the Inquiry download location can still hit the same error.

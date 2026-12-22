@@ -60,7 +60,7 @@ if (!process.versions.electron) {
     mount(await import('../go.js'),{homeDir})
     await waitFor(()=>panels.has('inquiry'),'native Inquiry panel')
     mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false})
-    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===15,'inquiry')
+    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===16,'inquiry')
     const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
     const makeSession=id=>({id,header:{id,origin:'user',agentPreset:'inquiry'}})
     const lesson=makeSession('installed-test')
@@ -122,6 +122,8 @@ if (!process.versions.electron) {
     try {
       assert.equal(check.viewRows().lines.length,1)
     } finally { check.close() }
+    const assessment=JSON.parse((await run('inquiry_review',{mode:'grounds'})).text)
+    assert.equal(assessment.items[0].examples[0].lineId,line.id)
     const panel=panels.get('inquiry')
     let payload
     const stop=panel.data({sessionId:lesson.id},v=>{payload=v},{locale})
@@ -130,7 +132,7 @@ if (!process.versions.electron) {
     assert.equal(coursePosition,1)
     course()
     console.log('PASS two-session handoff, feedback and isolated course fixture')
-    console.log('PASS installed DSH libraries '+version+', 15 tools, two-way library and export')
+    console.log('PASS installed DSH libraries '+version+', 16 tools, two-way library and export')
   } finally {
     for (const plugin of plugins.reverse()) await plugin.dispose()
     hook.deregister()

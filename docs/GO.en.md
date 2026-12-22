@@ -2,7 +2,9 @@
 
 [中文](GO.md) · [Guide](GUIDE.en.md)
 
-Install `github:3xzn/dsh-inquiry` on the DSH engine that runs the conversation. Enable it, restart the engine if prompted and select **Inquiry** in a new session. To continue a desktop lesson, connect to that host. A local phone engine has its own library. Avoid syncing open SQLite files. Other agent engines do not load DSH presets.
+Where GitHub installation is supported, install `github:3xzn/dsh-inquiry` on the DSH engine that runs the conversation. Enable it, restart the engine if prompted and select **Inquiry** in a new session. To continue a desktop lesson, connect to that host. A local phone engine has its own library. Avoid syncing open SQLite files. Other agent engines do not load DSH presets.
+
+Alternatively, use `dsh plugin --profile web add /absolute/path/to/dsh-inquiry` from the local engine terminal on supported systems such as Android. Keep the full package at that location. For SSH, run on the host and select the actual profile. The upstream [host matrix](https://github.com/ccch1mneyyy/dsh-Go/blob/6887ed0eb319a85e6316b33834aa3fe3e88939b0/docs/plugins/en/hosts.md) excludes local third-party installation on HarmonyOS. Connect to a configured host instead. On-device iOS installation is unverified.
 
 1. With a compatible bridge, open **Inquiry** near the composer, in the session or under Features. Choose pending or recent work, this conversation or all. Lists show up to ten entries. Clients advertising form and text input support also get keyword search.
 2. Select a record to inspect its status, grounds and remaining issues. Continue inserts an editable draft. Check the excerpts before sending, especially across sessions. Try “Let me retry first. Give one hint only if I get stuck.”

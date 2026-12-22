@@ -32,7 +32,7 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 3. Let the learner try. Open **Learning view → Refresh**, search for “tuning” or the learner’s own words and choose **Origins** to inspect attempts and reactions. In a new session ask, “Can we pick up where we left off with tuning? What did I work out unaided?” Check whether the reply separates their contribution from the hint.
 4. Switch the interface language in DSH’s general settings. Learning view follows the interface. Restart DSH to refresh the host tools and protocol. Original wording and tags stay intact. A request for explanations in another language can be made directly in conversation.
 
-When enabled, the host offers this manual and seven read tools across modes. Inquiry mode adds seven tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
+When enabled, the host offers this manual and eight read tools across modes. Inquiry mode adds seven tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
 
 On dsh-Go, use the Inquiry panel with a compatible native bridge. Continue fills a draft. Review it before sending. See [mobile guide](GO.en.md) for SSH, relay and Web alternatives.
 

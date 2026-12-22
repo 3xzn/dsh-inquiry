@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.5.0] — 2026-12-23
+
+- Bundled Atlas, a working offline companion with a synthetic tuning example, scoped graph exporter and linked Markdown notes.
+- Added dsh-Go native contributions for compatible bridges, a read-only review panel, editable continuation drafts and touch-friendly web controls. Tested with a simulated bridge, pending physical device verification.
+- Added bilingual question coaching and an editable Learning view draft for inferred questions. Only the learner can adopt a suggestion.
+- Added `inquiry_review` across modes to organize question clusters, compare unresolved steps and trace shared or outdated grounds. No background task or schema change.
+
 ## [1.4.0] — 2026-12-23
 
 - Introduce Inquiry through individual questions within one reply, shared grounds, and attempts before a hint. Updated both languages, the preset, plugin metadata and agent manual.

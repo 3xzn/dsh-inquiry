@@ -44,7 +44,7 @@ Select **Origins → Show original exchange**. Check whether the match came from
 
 Use `inquiry_help` in any mode to consult the [agent manual](AGENT.en.md) or [companion guide](COMPANIONS.en.md) without accessing personal records. Omit parameters for the index or pass `{"topic":"extensions"}` for examples.
 
-Seven other read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
+Eight other read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_review` for question clusters, unresolved steps and shared grounds, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
 
 In Inquiry mode, `inquiry_batch` saves up to 24 new events, grounds and lines together using the individual writers. A failed item rolls back the batch. See the [agent manual](AGENT.en.md) for ID references.
 

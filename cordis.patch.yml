@@ -2,7 +2,7 @@
 # Agent 预设的显示名是「求索模式」；项目名、包名、预设 id、工具前缀与库路径仍是「问学／dsh-inquiry／inquiry／inquiry_*」。
 #
 # 三行（inquiry-memory-go 仅在有 dshGo 桥接时注册）：
-#   inquiry-memory-host  宿主只读工具（inquiry_help / inquiry_portrait / inquiry_methods / inquiry_open / inquiry_view / inquiry_graph / inquiry_trace / inquiry_read），
+#   inquiry-memory-host  宿主只读工具（inquiry_help / inquiry_portrait / inquiry_methods / inquiry_open / inquiry_review / inquiry_view / inquiry_graph / inquiry_trace / inquiry_read），
 #                      所有模式可见，不注入。
 #   preset-inquiry       Agent 预设。child 列表是完整声明、不继承 standard：这里复制 standard 的列表，
 #                      换上学习伴读 persona 与学习协议行。升级 DSH 后如果 standard.patch.yml 变了，

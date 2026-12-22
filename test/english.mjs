@@ -37,7 +37,7 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
     })))
     check('parallel calls preserve quotes',mixed.join('/')==='原文 {} 原文/Original {} 原文')
     for(const name of ['host','preset'])await (await load(name)).apply(ctx,{homeDir,locale:'en',dream:false,reflect:false})
-    check('English tools and schemas', tools.size===15 && clean([...tools.values()]))
+    check('English tools and schemas', tools.size===16 && clean([...tools.values()]))
     const prompt=sections.get('dsh-inquiry:protocol')
     check('open objects of understanding',clean(prompt)&&prompt.includes('Anything can be an object')&&prompt.includes('two examples'))
     check('English prompt honors exclusions',prompt.includes('skip all writes'))
@@ -65,7 +65,7 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
     const ground=await run('ground',{content:'Nearby frequencies'})
     const line=await run('line',{action:'add',questionId:question.id,answerEventId:answer.id,grounds:[{id:ground.id}],connection:'The phases drift.',result:'A pulse'})
     check('English receipt',tools.get('inquiry_record').output.render({},question)[0].text.includes('Saved event'))
-    for(const name of ['methods','open','portrait','trace','read','view','graph']){
+    for(const name of ['methods','open','portrait','trace','read','view','graph','review']){
       const result=await run(name,name==='read'?{kind:'line',id:line.id}:{})
       check('English '+name,clean(result)&&result.text.length>0,result.text.slice(0,180))
     }

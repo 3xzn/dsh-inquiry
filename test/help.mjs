@@ -39,7 +39,7 @@ export async function checkHelp({root, load, check, tools, run}) {
         return [tool.slice('inquiry_'.length),args]
       })
     }
-    check(locale+' help index covers the manual',ids.length===14 && Object.values(examples).flat().length===17)
+    check(locale+' help index covers the manual',ids.length===15 && Object.values(examples).flat().length===17)
     const refs = {}
     const execute = ([name,args],override) => run(name,{
       ...JSON.parse(JSON.stringify(args),(_,v)=>typeof v==='string' && Object.hasOwn(refs,v)?refs[v]:v),

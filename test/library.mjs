@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { testReview } from './review.mjs'
 import { testAtlas } from './atlas.mjs'
 import { createHarness } from './harness.mjs'
 import { openMemory } from '../memory.js'
@@ -103,6 +104,7 @@ try {
   const absent=join(homeDir,'absent.db')
   try {openLibrary(absent).close()} catch {}
   check('no implicit creation',!existsSync(absent))
+  testReview(check,homeDir)
   testAtlas(check,homeDir)
   done()
 } finally {

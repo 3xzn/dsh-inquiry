@@ -4,7 +4,7 @@ import { isEnglish, tr } from './language.js'
 // Section IDs are part of the tool contract. The same Markdown is readable
 // on GitHub and in DSH. Loading a section must never require a learning DB.
 export const helpTopics = [
-  'overview', 'start', 'teach', 'ask', 'resume', 'view', 'sources', 'organize',
+  'overview', 'start', 'teach', 'ask', 'review', 'resume', 'view', 'sources', 'organize',
   'record', 'extensions', 'graph', 'develop', 'privacy', 'fix',
 ]
 

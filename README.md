@@ -10,8 +10,8 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-879-126555)](.github/workflows/ci.yml)
+[![Version 1.5.0](https://img.shields.io/badge/version-1.5.0-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-890-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -178,16 +178,17 @@ Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [compani
 | `inquiry_note` | Export a Markdown note with source IDs for a selected scope, grouping and reading mode |
 | `inquiry_forget` | Delete specified records, subject to reference and revision checks. Clearing the entire library requires explicit confirmation |
 
-| Eight read-only tools available across modes | Purpose |
+| Nine read-only tools across modes | Purpose |
 | --- | --- |
-| `inquiry_help` | Look up a section of the manual without opening the learning library |
-| `inquiry_portrait` | Retrieve goals, boundaries, current circumstances, language preferences and observations by topic |
+| `inquiry_help` | Consult the manual without reading personal data |
+| `inquiry_portrait` | Read goals, boundaries, context, language and observations |
 | `inquiry_methods` | Look up teaching cases, conditions and outcomes |
 | `inquiry_open` | Review unanswered, unresolved, disputed and unconfirmed records by category |
+| `inquiry_review` | Map questions and trace shared or stale grounds |
 | `inquiry_trace` | Trace events and explanations by object, domain, keyword, event type or linked ID |
 | `inquiry_read` | Inspect an individual record by ID |
 | `inquiry_view` | Read a filtered view in a chosen grouping and reading mode |
-| `inquiry_graph` | Page through nodes and edges as JSON, including neighbors and optional details |
+| `inquiry_graph` | Read nodes, neighbors and edges as paged JSON |
 
 **Reflection and consolidation.** By default, reflection can fill gaps after two substantive turns. Consolidation can revisit the portrait and teaching cases after three idle hours. Background turns are folded and can be expanded for inspection. Run `/inquiry-reflect` or `/inquiry-dream` manually in an idle session. Both use extra model calls. Set `reflect` and `dream` to `false` to disable automatic calls.
 
@@ -197,6 +198,6 @@ Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [compani
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for ten suites with 879 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for ten suites with 890 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
