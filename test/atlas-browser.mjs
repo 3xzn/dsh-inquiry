@@ -1,3 +1,6 @@
+import { save } from '../examples/atlas/export.mjs'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { join,resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,23 +15,122 @@ try{
     p.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url())})
     p.setDefaultTimeout(3000)
     await p.goto(pathToFileURL(resolve(process.argv[2]||'examples/atlas/index.html')).href)
-    assert.equal(await p.locator('#list button').count(),7)
+    const count=selector=>p.locator(selector).count()
+    const click=selector=>p.locator(selector).first().click()
+    const node=id=>'[data-id="'+id+'"] .dot'
+    const menu=async()=>{if(width<1100)await click('#menu')}
+    const dismiss=async()=>{if(width<1100)await click('#dismiss')}
+    async function preview(name){
+      if(process.env.ATLAS_PREVIEW){
+        await p.mouse.move(0,0)
+        await p.screenshot({path:join(process.env.ATLAS_PREVIEW,width+name+'.png')})
+      }
+    }
+    async function noOverlap(){
+      const collisions=await p.locator('.name').evaluateAll(names=>{
+        const boxes=names.map(n=>n.getBoundingClientRect())
+        return boxes.flatMap((a,i)=>boxes.slice(i+1).filter(b=>
+          a.right>b.left&&a.left<b.right&&a.top<b.bottom&&a.bottom>b.top).map(()=>names[i].textContent))
+      })
+      assert.deepEqual(collisions,[])
+    }
+    assert.equal(await count('.node'),21)
+    assert.equal(await count('.edge'),27)
     assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
-    if(process.env.ATLAS_PREVIEW)await p.screenshot({path:join(process.env.ATLAS_PREVIEW,width+'.png')})
-    await p.locator('#net g').first().click()
+    await noOverlap()
+    await preview('')
+    await click(node('Q1'))
+    assert.equal(await count('article .line'),2)
+    assert.equal(await count('.edge.lit'),5)
+    assert.match(p.url(),/#Q1$/)
+    await click('#trace')
+    await click(node('Q13'))
+    assert.match(await p.locator('.route').innerText(),/3 步/)
+    assert.equal(await count('.edge.lit'),3)
+    assert.equal(await count('.route div'),3)
+    await preview('-route')
+    await click('#trace')
+    await click('#back')
+    await click('.nearby')
+    assert.equal(await count('.node'),6)
+    await preview('-detail')
+    await click('article button.premise')
     assert.match(await p.locator('article').innerText(),/不再成立/)
-    await p.locator('#back').click()
-    await p.locator('#ground').click()
-    assert.equal(await p.locator('#net g[aria-label^=根据]').count(),0)
+    assert.equal(await count('.node.premise'),1)
+    await click('#back')
+    assert.match(p.url(),/#Q1$/)
+    await click('#close')
+    await menu()
+    await click('.chip')
+    assert.equal(await count('.node:not(.premise)'),18)
+    await click('#all')
+    await dismiss()
+    await click('#theme')
+    assert.equal(await count('body.dark'),1)
+    await noOverlap()
+    assert.equal(await count('.node.premise'),14)
+    await preview('-grounds')
+    await menu()
+    await click('#ground')
+    assert.equal(await count('.node.premise'),0)
     await p.locator('#mode').selectOption('3')
-    assert.equal(await p.locator('#list button').count(),4)
+    assert.ok(await count('#list button')>3)
+    await p.locator('#mode').selectOption('1')
+    assert.equal(await count('#list button'),2)
     await p.locator('#mode').selectOption('0')
-    await p.locator('#search').fill('拍频')
-    assert.ok(await p.locator('#list button').count()>0)
-    await p.locator('#lang').click()
+    await p.locator('#search').fill('补零 十秒')
+    assert.equal(await count('.node.hit'),1)
+    await p.locator('#search').press('Enter')
+    assert.match(p.url(),/#Q13$/)
+    await p.reload()
+    assert.match(await p.locator('article h1').innerText(),/补零/)
+    await p.keyboard.press('Escape')
+    assert.equal(await count('#drawer:visible'),0)
+    await click('#lang')
     assert.match(await p.locator('#count').innerText(),/Sample/)
+    const dot=p.locator(node('Q2'))
+    const {x,y,width:w,height:h}=await dot.boundingBox()
+    const a=x+w/2,b=y+h/2
+    await p.mouse.move(a,b)
+    await p.mouse.down()
+    await p.mouse.move(a-30,b-45,{steps:6})
+    await p.mouse.up()
+    assert.equal(await count('.pinned'),1)
+    assert.equal(await count('#drawer:visible'),0)
+    await p.mouse.dblclick(a-30,b-45)
+    assert.equal(await count('.pinned'),0)
+    await click('#plus')
+    assert.ok((await dot.boundingBox()).width>w)
+    await click('#fit')
+    assert.ok(Math.abs((await dot.boundingBox()).width-w)<.5)
+    await click('#reset')
     assert.deepEqual(errors,[])
     console.log('PASS',width)
     await p.close()
   }
+  const tmp=mkdtempSync(join(tmpdir(),'atlas-browser-'))
+  try{
+    const p=await browser.newPage({viewport:{width:1360,height:846}})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    p.setDefaultTimeout(4000)
+    for(const n of [1,300]){
+      const d={version:1,more:true,questions:[],grounds:[],relations:[]}
+      for(let i=0;i<n;i++){
+        d.questions.push({id:'q'+i,text:'Long title </script> How do we learn new things? '+i,
+          tags:i%3?['Group'+i%15]:[],source:'he_asked',lines:[]})
+        if(i)d.relations.push({from:'q'+i,to:'q'+(i-1),kind:'follows'})
+      }
+      const out=save(d,join(tmp,String(n)),'en')
+      await p.goto(pathToFileURL(out).href)
+      assert.equal(await p.locator('.node').count(),n)
+      assert.match(await p.locator('#count').innerText(),/partial/)
+      await p.locator('#search').fill('q0')
+      await p.locator('#search').press('Enter')
+      assert.equal(await p.locator('h1').innerText(),d.questions[0].text)
+      assert.deepEqual(errors,[])
+      console.log('PASS standalone',n)
+    }
+    await p.close()
+  }finally{rmSync(tmp,{recursive:true,force:true})}
 }finally{await browser.close()}

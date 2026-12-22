@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.5.1] — 2026-12-23
+
+- Atlas now opens on a full offline graph. Explore groups, search explanations, trace a shortest connection, inspect a neighborhood or follow a ground back to each use.
+- Added draggable nodes, pan and zoom, dark mode, local node links and a mobile detail panel. The tuning example now spans 21 questions across seven groups.
+- Standalone exports embed the renderer and styles. Existing snapshots and the learning database stay unchanged.
+
 ## [1.5.0] — 2026-12-23
 
 - Bundled Atlas, a working offline companion with a synthetic tuning example, scoped graph exporter and linked Markdown notes.

@@ -82,7 +82,8 @@ export function save(data,out,lang='zh') {
   const t=(zh,en)=>lang==='en'?en:zh
   const html=template().replace(/(<script id="data" type="application\/json">)[\s\S]*?<\/script>/,
     (_,head)=>head+JSON.stringify({...data,lang}).replaceAll('<','\\u003c')+'</script>')
-    .replace('<script src="viewer.js"></script>',()=>'<script>'+file('viewer.js')+'</script>')
+    .replace('<link rel="stylesheet" href="atlas.css">',()=>'<style>'+file('atlas.css')+'</style>')
+    .replace(/<script src="(map|viewer)\.js"><\/script>/g,(_,name)=>'<script>'+file(name+'.js')+'</script>')
   const dir=resolve(out)
   mkdirSync(dir,{mode:0o700}) // never merge with, or replace, an earlier snapshot
   const write=(name,s)=>writeFileSync(join(dir,name),s,{flag:'wx',mode:0o600})
@@ -127,7 +128,7 @@ export function main(args) {
   try { return save(collect(p=>reader.graph(p),scope,+max),out,lang) }
   finally { reader.close() }
 }
-if(process.argv[1] && import.meta.url===pathToFileURL(realpathSync(process.argv[1])).href) {
+if(process.argv[1] && process.argv[1]!=='-' && import.meta.url===pathToFileURL(realpathSync(process.argv[1])).href) {
   try { console.log(main(process.argv.slice(2))) }
   catch(e){ console.error(e.message);process.exitCode=1 }
 }

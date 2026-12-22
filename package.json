@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "问学 · 按疑问找回原话、解释与根据，跨会话接着自己的尝试学。Inquiry for DeepSeek Harness connects questions, replies and grounds in a local database. Compare explanations or resume before a hint.",
   "keywords": [
     "deepseek-harness",

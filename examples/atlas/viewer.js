@@ -12,10 +12,58 @@
     subsumes:'收编',supersedes:'修订',via_answer:'追问同一回答，疑问待核对',
     confirmed:'本人理解',rejected:'本人不理解',proposed:'未确认',open:'未决',
     refuted:'已反驳',superseded:'已取代',active:'在用',he_asked:'本人发问',reconstructed:'候选，待核对'}
-  const label=k=>k==='via_answer'?t(kinds[k],'Via reply · verify question'):(!en && Object.hasOwn(kinds,k)?kinds[k]:k||'—')
+  const label=k=>k==='via_answer'?t(kinds[k],'Via reply · verify question')
+    :!en && Object.hasOwn(kinds,k)?kinds[k]:String(k||'—').replaceAll('_',' ')
   const caption=n=>n.lines?n.tags.join(' · ')||t('疑问','Question'):t('根据','Ground')+' · '+uses.get(n.id).length
   const lookup=id=>nodes.get(id)
-  let focus=questions[0], page=0, layer=true
+  let origin,focus,local=false,layer=!relations.some(e=>e.from!==e.to)&&grounds.length>0,dark=false,visible=[],links=[]
+  const palette=['#4173e6','#8960d8','#149b82','#dc8650','#ce537e','#258cb2','#77863b']
+  const group=q=>q.tags[0]||''
+  const groups=new Map(),hidden=new Set()
+  for(const q of questions){
+    const name=group(q)
+    if(!groups.has(name))groups.set(name,{color:palette[groups.size%palette.length],count:0})
+    groups.get(name).count++
+  }
+  const color=n=>n.lines?groups.get(group(n)).color:['refuted','superseded'].includes(n.status)?'#cd4f49':'#d69629'
+  const short=n=>{
+    const text=(n.title||n.text).replace(/\s+/g,' ').trim()
+    let w=0,s=''
+    for(const c of text){w+=c.codePointAt(0)>255?2:1;if(w>23)return s+'…';s+=c}
+    return s
+  }
+  const map=atlasMap($('net'),id=>id?choose(lookup(id)):close(),id=>{
+    const n=lookup(id)
+    return caption(n)+' · '+label(n.lines?n.source:n.status)+'\n'+n.text
+  })
+  const pressed=(id,value)=>$(id).setAttribute('aria-pressed',value)
+  const set=(id,value)=>$(id).textContent=value
+  const showMenu=v=>document.body.classList.toggle('menu',v)
+  const usage=grounds.flatMap(n=>uses.get(n.id).map(({q,l,g})=>({
+    from:q.id,to:n.id,kind:'uses',note:[l.id,g.note].filter(Boolean).join(' · ')})))
+  function updateURL(){
+    const url=location.href.split('#')[0]+(focus?'#'+encodeURIComponent(focus.id):'')
+    try{window.history.replaceState(null,'',url)}catch{}
+    return url
+  }
+  function close(){
+    if(!focus)return
+    const wasLocal=local
+    focus=null;local=false;history.length=0
+    updateURL();render(wasLocal)
+  }
+  function choose(n,push=true){
+    if(!n)return
+    if(n!==focus && focus && push)history.push(focus)
+    const rebuild=local||!visible.includes(n)
+    focus=n
+    if(n.lines)hidden.delete(group(n))
+    else{
+      layer=true
+      for(const {q} of uses.get(n.id))hidden.delete(group(q))
+    }
+    showMenu(false);updateURL();render(rebuild)
+  }
   const history=[]
   function el(parent,tag,text,cls) {
     const e=document.createElement(tag)
@@ -23,12 +71,6 @@
     if(cls)e.className=cls
     parent.append(e)
     return e
-  }
-  function choose(n,push=true) {
-    if(n!==focus && push)history.push(focus)
-    focus=n;page=0
-    if(!n.lines)layer=true
-    render()
   }
   function jump(parent,n,prefix,cls){
     const b=el(parent,'button',null,cls)
@@ -45,7 +87,7 @@
     if(!n.lines){
       for(const {q} of uses.get(n.id))add(q.id,t('引用','Uses'))
     } else {
-      if(layer) for(const l of n.lines) for(const g of l.grounds)add(g.id,t('根据','Ground'))
+      for(const l of n.lines) for(const g of l.grounds)add(g.id,t('根据','Ground'))
       for(const r of relations){
         if(r.from===n.id)add(r.to,'→ '+label(r.kind))
         if(r.to===n.id)add(r.from,'← '+label(r.kind))
@@ -64,74 +106,99 @@
       grounds.filter(g=>new Set(uses.get(g.id).map(x=>x.q.id)).size>1),grounds][mode]
     const terms=$('search').value.toLowerCase().trim().split(/\s+/)
     return root.filter(n=>{
-      const s=[n.text,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
-        ...(n.lines||[]).flatMap(l=>[l.id,l.result,l.reason,l.open,...l.grounds.map(g=>lookup(g.id)?.text)])].join(' ').toLowerCase()
+      const s=[n.text,n.title,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
+        ...(n.lines||[]).flatMap(l=>[l.id,l.answer,l.result,l.reason,l.open,...l.grounds.map(g=>lookup(g.id)?.text)])].join(' ').toLowerCase()
       return terms.every(word=>s.includes(word))
     })
   }
   function list(){
-    const box=$('list'),matches=results()
-    box.replaceChildren()
-    for(const n of matches){
-      const b=jump(box,n,caption(n))
-      b.setAttribute('aria-pressed',n===focus)
+    const box=$('list'),active=$('search').value.trim()||+$('mode').value
+    box.replaceChildren();box.hidden=!active
+    const hits=new Set()
+    if(active){
+      const matches=results()
+      el(box,'small',matches.length+t(' 条结果',' matches'))
+      for(const n of matches){
+        hits.add(n.id)
+        const b=jump(box,n,caption(n))
+        b.setAttribute('aria-pressed',n===focus)
+        b.style.setProperty('--tone',color(n))
+      }
     }
-    if(!matches.length)el(box,'small',t('没有匹配项，清除筛选再试。','No matches. Clear filters to retry.'))
+    map.mark(hits)
   }
-  function svg(parent,tag,attrs,text){
-    const e=document.createElementNS('http://www.w3.org/2000/svg',tag)
-    for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v)
-    if(text)e.textContent=text
-    parent.append(e);return e
-  }
-  function clip(text,max){
-    let s='',w=0
-    for(const c of text){w+=c.codePointAt(0)>255?2:1;if(w>max)return s+'…';s+=c}
-    return s
-  }
-  function net(){
-    const root=$('net'),items=related(focus)
-    root.replaceChildren()
-    const pages=Math.max(1,Math.ceil(items.length/6))
-    $('next').textContent=t('邻居 ','Neighbors ')+(page+1)+'/'+pages
-    $('next').disabled=pages===1
-    $('next').onclick=()=>{page=(page+1)%pages;net()}
-    const shown=items.slice(page*6,page*6+6)
-    const pos=[[300,60],[500,154],[500,346],[300,440],[100,346],[100,154]]
-    const points=shown.map((pair,i)=>pos[Math.round(i*6/shown.length)])
-    for(let i=0;i<shown.length;i++){
-      const [x,y]=points[i],q=shown[i][0].lines
-      svg(root,'path',{d:'M300 250 Q'+(300+(x-300)*.65+20)+' '+((y+250)/2)+' '+x+' '+y,
-        stroke:q?'#7eaba2':'#ce9369','stroke-width':2,'stroke-dasharray':q?'':'6 4',fill:'none'})
+  function project(){
+    let roots=questions.filter(q=>!hidden.has(group(q)))
+    if(local && focus){
+      const keep=new Set([focus.id])
+      const touch=e=>{
+        if(e.from===focus.id)keep.add(e.to)
+        if(e.to===focus.id)keep.add(e.from)
+      }
+      relations.forEach(touch)
+      if(focus.lines && layer){
+        for(const l of focus.lines)for(const g of l.grounds)
+          for(const {q} of uses.get(g.id))keep.add(q.id)
+      }else if(!focus.lines)usage.forEach(touch)
+      roots=roots.filter(n=>keep.has(n.id))
     }
-    function node(n,x,y,why,center){
-      const col=n.lines?'#155d54':'#974e24'
-      const g=svg(root,'g',{transform:'translate('+x+' '+y+')',role:'button',tabindex:0,'aria-label':why+' '+n.text})
-      svg(g,'title',{},n.text)
-      svg(g,'rect',{x:-94,y:-44,width:188,height:88,rx:15,fill:center?col:n.lines?'#fffefa':'#fff4e9',stroke:col})
-      const attr={'text-anchor':'middle',fill:center?'white':col,'font-size':16}
-      svg(g,'text',{...attr,y:-19,'font-size':14},clip(why,18))
-      const width=matchMedia('(max-width:760px)').matches?14:19
-      const first=clip(n.text,width).replace(/…$/,'')
-      svg(g,'text',{...attr,y:6,'font-weight':600},first)
-      svg(g,'text',{...attr,y:27},clip(n.text.slice(first.length),width-1))
-      g.onclick=()=>{if(!center)choose(n);else $('details').scrollIntoView({block:'nearest'})}
-      g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick();root.querySelector('g:last-child')?.focus()}}
+    visible=[...roots]
+    const ids=new Set(roots.map(q=>q.id))
+    if(layer)for(const g of grounds){
+      if(uses.get(g.id).some(({q})=>ids.has(q.id)) && (!local||focus?.lines||focus===g)){
+        ids.add(g.id);visible.push(g)
+      }
     }
-    shown.forEach(([n,why],i)=>node(n,...points[i],why,false))
-    node(focus,300,250,caption(focus),true)
-    $('hint').textContent=items.length?t('点击邻居继续探索，点中心看详情。绿色为疑问，橙色为根据。','Explore a neighbor or select the center for details. Green questions · amber grounds.')
-      :t('当前范围内没有可显示的邻居。','No visible neighbors in this selection.')
+    links=(layer?relations.concat(usage):relations).filter(e=>ids.has(e.from)&&ids.has(e.to)&&e.from!==e.to)
+    const items=visible.map(n=>({id:n.id,group:n.lines?group(n):null,ground:!n.lines,
+      pending:n.source==='reconstructed'||n.lines?.length===0,
+      description:caption(n)+' · '+n.text,title:short(n),color:color(n)}))
+    const seen=new Set()
+    const paths=[]
+    for(const e of links){
+      const key=JSON.stringify([e.from,e.to,e.kind])
+      if(seen.has(key))continue
+      seen.add(key)
+      const name=e.kind==='uses'?t('引用','Uses'):label(e.kind)
+      paths.push({...e,name:e.kind==='via_answer'?t('待核对','Verify'):name.replaceAll('_',' '),description:short(lookup(e.from))+' → '+short(lookup(e.to))+'\n'+name+(e.note?' · '+e.note:''),
+        style:e.kind==='uses'?'use':e.kind==='via_answer'?'via':e.kind==='follows'?'direct':'lineLink'})
+    }
+    map.show(items,paths,focus?.id)
+    $('empty').hidden=!!visible.length
+    set('empty',t('没有可见分组，点击「全选」恢复。','No groups visible. Choose All to restore.'))
+    return roots.length
   }
   function details(){
     const box=$('details'),n=focus
     box.replaceChildren()
     el(box,'small',caption(n))
     el(box,'h1',n.text)
+    const toggle=el(box,'button',local?t('↗ 展开全图','↗ Overview'):t('◎ 只看相邻节点','◎ Neighborhood'),'nearby')
+    toggle.onclick=()=>{origin=null;local=!local;render()}
+    const path=el(box,'button',origin?t('结束寻路','End route'):t('从这里找路径','Trace from here'),'nearby')
+    path.id='trace'
+    path.onclick=()=>{origin=origin?null:n;local=false;render()}
+    if(origin){
+      const route=el(box,'div',null,'route')
+      const ids=map.trace(origin.id,n.id)
+      el(route,'b',short(origin)+(origin===n?'':' → '+short(n)))
+      if(origin===n)el(route,'small',t('点击另一个节点或搜索终点。','Click or search for a destination.'))
+      else if(!ids.length)el(route,'small',t('当前图中不连通。试试打开根据层或恢复分组。','No visible path. Try enabling grounds or restoring groups.'))
+      else{
+        el(route,'small',(ids.length-1)+t(' 步 · 最短连接，箭头保留原方向',' steps · Shortest connection, original arrows'))
+        for(let i=1;i<ids.length;i++){
+          const a=ids[i-1],b=ids[i]
+          const e=links.find(e=>e.from===a&&e.to===b||e.from===b&&e.to===a)
+          const kind=e.kind==='uses'?t('引用','Uses'):label(e.kind)
+          el(route,'div',short(lookup(a))+(a===e.from?' → ':' ← ')+short(lookup(b))+' · '+kind)
+        }
+      }
+    }
     el(box,'small',n.id+' · '+label(n.lines?n.source:n.status))
     const field=(p,key,value,cls)=>{
       if(value){el(p,'small',key);el(p,'p',value,cls)}
     }
+    if(n.lines && n.lines.length>1)el(box,'p',n.lines.length+t(' 条解释 · 比较它们各自的根据和缺口',' lines · Compare support and open issues'),'summary')
     if(!n.lines){
       field(box,t('出处','Source'),n.source)
       el(box,'h2',t('如果这个根据不再成立呢？','What if this ground fails?'))
@@ -151,7 +218,8 @@
       el(p,'small',label(l.status)+' · '+l.id)
       for(const g of l.grounds){
         const ground=lookup(g.id)
-        jump(p,ground,t('根据','Ground')+' · '+label(ground.status)+' · '+uses.get(g.id).length,'premise')
+        const b=jump(p,ground,t('根据','Ground')+' · '+label(ground.status)+' · '+uses.get(g.id).length+t(' 次引用',' uses'),'premise')
+        if(['refuted','superseded'].includes(ground.status))b.classList.add('warn')
         if(g.note)el(p,'p',g.note)
       }
       field(p,t('连接','Reasoning'),l.reason)
@@ -159,39 +227,142 @@
       field(p,t('未决','Open'),l.open,'warn')
       el(p,'small',t('回答编号 ','Reply ID ')+l.answer)
     }
-    const links=relations.filter(r=>[r.from,r.to].includes(n.id))
-    if(links.length)el(box,'h2',t('关系与出处','Relations and sources'))
-    for(const r of links){
+    const relatedLinks=relations.filter(r=>[r.from,r.to].includes(n.id))
+    if(relatedLinks.length)el(box,'h2',t('关系与出处','Relations and sources'))
+    for(const r of relatedLinks){
       jump(box,lookup(n.id===r.from?r.to:r.from),(n.id===r.from?'→ ':'← ')+label(r.kind))
       el(box,'small',[r.fromLine,r.toLine,r.note].filter(Boolean).join(' · '))
     }
     const relatedQ=related(n).filter(([q,k])=>q.lines && k===t('共用根据','Shared ground'))
+    if(relatedQ.length)el(box,'h2',t('共用根据的其他疑问','Other questions sharing grounds'))
     for(const [q,k] of relatedQ)jump(box,q,k)
   }
-  function render(){
-    document.documentElement.lang=en?'en':'zh'
-    $('lang').textContent=t('English','中文')
-    $('count').textContent=(data.sample?t('虚构示例','Sample'):t('离线快照','Snapshot'))+' · '+
-      questions.length+t(' 个疑问',' questions')+' · '+grounds.length+t(' 个根据',' grounds')+(data.more?t(' · 部分结果',' · partial'):'')
-    $('back').textContent=t('← 返回','← Back')
-    $('back').disabled=!history.length
-    $('ground').textContent=t('根据层','Grounds')
-    $('ground').setAttribute('aria-pressed',layer)
-    $('ground').disabled=!focus.lines
-    $('search').placeholder=t('搜索疑问、根据、标签','Search questions, grounds, tags')
+  function sidebar(){
+    set('brand',t('问学','Inquiry')+' · Atlas')
+    set('count',(data.sample?t('虚构示例','Sample'):t('只读快照','Read-only'))+
+      (data.title?' · '+data.title:'')+(data.more?t(' · 部分结果',' · partial'):''))
+    document.title=$('brand').textContent+' | '+$('count').textContent
+    $('stats').replaceChildren()
+    for(const [num,text] of [[questions.length,t('疑问','Questions')],[relations.length,t('关系','Relations')],[grounds.length,t('根据','Grounds')]]){
+      const cell=el($('stats'),'div')
+      el(cell,'b',num);el(cell,'small',text)
+    }
+    set('find',t('检索','Search'))
+    $('search').placeholder=t('疑问、原话、标签、根据   /','Question, quote, tag, ground   /')
     $('search').setAttribute('aria-label',$('search').placeholder)
     $('mode').setAttribute('aria-label',t('筛选列表','Filter list'))
     const mode=$('mode').value||0
     $('mode').replaceChildren(...modes().map((s,i)=>new Option(s,i)))
     $('mode').value=mode
-    list();net();details()
-    $('details').scrollTop=0
+    set('groups',t('问题分组 · 点击显隐','Groups · Toggle'))
+    set('all',t('全选','All'));$('all').disabled=!hidden.size
+    $('chips').replaceChildren()
+    for(const [name,g] of groups){
+      const b=el($('chips'),'button',null,'chip')
+      b.style.setProperty('--tone',g.color)
+      el(b,'i');el(b,'span',name||t('未分组','Untagged'));el(b,'small',g.count)
+      b.setAttribute('aria-pressed',!hidden.has(name))
+      b.onclick=()=>{
+        if(hidden.has(name))hidden.delete(name)
+        else hidden.add(name)
+        if(focus&&(focus.lines?hidden.has(group(focus)):uses.get(focus.id).every(({q})=>hidden.has(group(q))))){
+          focus=null;local=false;history.length=0;updateURL()
+        }
+        render()
+      }
+    }
+    set('layers',t('显示层','Layers'))
+    $('ground').firstElementChild.textContent=t('根据层','Grounds')+' · '+usage.length+t(' 次引用',' uses')
+    $('ground').disabled=!grounds.length
+    pressed('ground',layer)
+    set('global',t('全图','Overview'));set('local',t('局部图谱','Neighborhood'))
+    pressed('global',!local);pressed('local',local)
+    $('local').disabled=!focus
+    $('local').title=focus?t('直接相连，开启根据层后包含共用根据','Direct neighbors, plus shared grounds when enabled'):t('先选择一个节点','Select a node first')
+    const legend=$('legend')
+    legend.replaceChildren()
+    el(legend,'h2',t('如何读图','Reading the map'))
+    for(const [style,text] of [['direct',t('追问 → 前问','Follow-up → prior question')],['lineLink',t('理解线关系或修订','Linked lines or revision')],['via',t('沿回答追溯，待核对','Via reply · verify')],['use',t('引用 → 根据','Use → ground')]]){
+      const row=el(legend,'div')
+      el(row,'i',null,style);el(row,'span',text)
+    }
+    el(legend,'small',t('？候选或暂无解释　◆ 根据','? Candidate or no line   ◆ Ground'))
+  }
+  function render(rebuild=true){
+    document.documentElement.lang=en?'en':'zh'
+    sidebar()
+    $('drawer').hidden=!focus
+    if(rebuild)project()
+    else map.select(focus?.id)
+    if(local||!focus||!visible.includes(origin))origin=null
+    if(focus){details();$('details').scrollTop=0}
+    else map.trace()
+    list()
+    set('status',(local?t('局部','Local'):t('全图','Overview'))+' · '+visible.filter(n=>n.lines).length+t(' 个疑问',' questions')+
+      (layer?' · '+visible.filter(n=>!n.lines).length+t(' 个根据',' grounds'):''))
+    set('fit',t('适应','Fit'));set('lang',en?'中文':'EN')
+    set('reset',t('↺ 重置','↺ Reset'));set('theme',dark?'☀':'◐')
+    set('back',t('← 返回','← Back'));$('back').disabled=!history.length
+    set('copy',t('复制链接','Copy link'))
+    for(const [id,zh,english] of [['menu','导航','Menu'],['dismiss','收起导航','Hide menu'],['close','关闭详情','Close details'],['theme','明暗切换','Toggle theme'],['minus','缩小','Zoom out'],['plus','放大','Zoom in'],['net','关系图谱','Graph']]){
+      $(id).setAttribute('aria-label',t(zh,english));$(id).setAttribute('title',t(zh,english))
+    }
+    set('hint',matchMedia('(max-width:720px)').matches?t('点节点查看 · 双指缩放 · 拖动平移','Tap a node · Pinch to zoom · Drag to pan'):
+      t('拖动节点固定 · 双击释放 · 滚轮缩放 · 拖动空白平移 · Esc 退出','Drag to pin · Double-click to release · Scroll to zoom · Drag canvas to pan · Esc to close'))
   }
   $('lang').onclick=()=>{en=!en;render()}
-  $('ground').onclick=()=>{layer=!layer;page=0;render()}
+  $('ground').onclick=()=>{
+    layer=!layer
+    if(!layer&&focus&&!focus.lines){
+      focus=history.slice().reverse().find(n=>n.lines&&!hidden.has(group(n)))
+      history.length=0
+      if(!focus)local=false
+      updateURL()
+    }
+    render()
+  }
+  $('global').onclick=()=>{local=false;render()}
+  $('local').onclick=()=>{local=true;render()}
+  $('all').onclick=()=>{hidden.clear();render()}
   $('back').onclick=()=>choose(history.pop(),false)
+  $('close').onclick=close
+  $('copy').onclick=async()=>{
+    const url=updateURL()
+    try{await navigator.clipboard.writeText(url);set('copy',t('已复制','Copied'))}
+    catch{window.prompt(t('复制本地链接','Copy local link'),url)}
+  }
+  $('theme').onclick=()=>{dark=!dark;document.body.classList.toggle('dark',dark);set('theme',dark?'☀':'◐')}
+  $('fit').onclick=map.fit;$('reset').onclick=map.reset
+  $('plus').onclick=()=>map.zoom(1.25);$('minus').onclick=()=>map.zoom(.8)
+  $('plot').addEventListener('pointerdown',e=>{
+    if(document.body.classList.contains('menu') && matchMedia('(max-width:1100px)').matches){
+      showMenu(false);e.stopPropagation()
+    }
+  },true)
+  $('menu').onclick=()=>showMenu(true);$('dismiss').onclick=()=>showMenu(false)
   $('search').oninput=list
-  $('mode').onchange=()=>{list();const first=results()[0];if(first)choose(first)}
-  matchMedia('(max-width:760px)').addEventListener('change',net)
-  render()
+  $('mode').onchange=list
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.key==='Escape'){
+      if(e.target===$('search')&&e.target.value){e.target.value='';list()}
+      else if(document.body.classList.contains('menu'))showMenu(false)
+      else close()
+    }
+    if(e.target===$('search')){
+      if(e.key==='Enter'&&!e.isComposing)$('list').querySelector('button')?.click()
+      return
+    }
+    if(e.key==='/'){e.preventDefault();showMenu(matchMedia('(max-width:1100px)').matches);$('search').focus()}
+    if(e.key==='+'||e.key==='=')map.zoom(1.25)
+    if(e.key==='-')map.zoom(.8)
+    if(e.key==='0')map.fit()
+  })
+  function restore(){
+    let n
+    try{n=lookup(decodeURIComponent(location.hash.slice(1)))}catch{}
+    if(n)choose(n);else if(focus)close();else render()
+  }
+  window.addEventListener('hashchange',restore)
+  restore()
 })()
