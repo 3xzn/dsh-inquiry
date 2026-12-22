@@ -1,7 +1,7 @@
 # 问学（dsh-inquiry）：宿主半边 + Agent 预设。
 # Agent 预设的显示名是「求索模式」；项目名、包名、预设 id、工具前缀与库路径仍是「问学／dsh-inquiry／inquiry／inquiry_*」。
 #
-# 两行：
+# 三行（inquiry-memory-go 仅在有 dshGo 桥接时注册）：
 #   inquiry-memory-host  宿主只读工具（inquiry_help / inquiry_portrait / inquiry_methods / inquiry_open / inquiry_view / inquiry_graph / inquiry_trace / inquiry_read），
 #                      所有模式可见，不注入。
 #   preset-inquiry       Agent 预设。child 列表是完整声明、不继承 standard：这里复制 standard 的列表，
@@ -13,6 +13,8 @@
 - insert:
     - id: inquiry-memory-host
       name: 'dsh-inquiry'
+    - id: inquiry-memory-go
+      name: 'dsh-inquiry/go'
     - id: preset-inquiry
       name: '@deepseek-ai/dsh-agent-preset'
       config:

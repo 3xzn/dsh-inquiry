@@ -394,11 +394,21 @@
     '.dsh-inquiry-ground-kind { display: inline-block; margin-right: 6px; padding: 0 5px; font-size: 10.5px; line-height: 1.7; border: 1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.22)); border-radius: 4px; color: var(--dsw-alias-label-secondary, inherit); }',
     '.dsh-inquiry-ground-meta { margin-top: 2px; font-size: 11px; color: var(--dsw-alias-label-secondary, inherit); overflow-wrap: anywhere; }',
     '.dsh-inquiry-ground-warning { margin-top: 3px; padding: 3px 7px; border-left: 3px solid #d97706; border-radius: 4px; background: rgba(217,119,6,.12); font-size: 11.5px; line-height: 1.55; }',
+    // dsh-Go: full Web mode applies a 44px rule to buttons under [data-slot="main"], but web islands
+    // and older hosts do not load that stylesheet. Keep taps usable on narrow layouts here too.
+    '@media (pointer: coarse) {',
+    '  .dsh-inquiry-pill { min-height: 40px; padding: 6px 12px; touch-action: manipulation; }',
+    '  .dsh-inquiry-panel { max-width: calc(100vw - 12px); max-height: 76vh; padding: 12px; }',
+    '}',
+    '@media (max-width: 600px) {',
+    '  .dsh-inquiry-actions { row-gap: 8px; }',
+    '  .dsh-inquiry-line-row { gap: 8px; }',
+    '}',
   ].join('\n')
 
   var actionStyleRefs = 0
   function installActionsStyle(doc) {
-    var id = 'dsh-inquiry-actions-css'
+    var id = 'dsh-inquiry-actions-css-2'
     var style = doc.getElementById(id)
     if (style === null) {
       style = doc.createElement('style')
@@ -1021,12 +1031,23 @@
     '  .dsh-inquiry-viewer-head { padding: 12px 16px 10px; }',
     '  .dsh-inquiry-viewer-title { font-size: 18px; }',
     '  .dsh-inquiry-filter-bar { padding: 8px 16px; }',
+    // dsh-Go on a phone: comfortable touch targets without the desktop layout. Scoped to the
+    // narrow container so the desktop viewer keeps its density. Inputs use 16px to avoid iOS zoom.
+    '  .dsh-inquiry-viewer-tab, .dsh-inquiry-filter-btn, .dsh-inquiry-object, .dsh-inquiry-viewer-refresh { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }',
+    '  .dsh-inquiry-filter-chip { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }',
+    '  .dsh-inquiry-tag-chip { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }',
+    '  .dsh-inquiry-tag-chip-remove { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }',
+    '  .dsh-inquiry-picker-input, .dsh-inquiry-search input { min-height: 44px; font-size: 16px; }',
+    '  .dsh-inquiry-picker-option { min-height: 44px; padding: 10px 8px; align-items: center; }',
+    '  .dsh-inquiry-picker-list { max-height: 260px; }',
+    '  .dsh-inquiry-viewer-tab, .dsh-inquiry-filter-btn, .dsh-inquiry-filter-chip, .dsh-inquiry-object, .dsh-inquiry-picker-option, .dsh-inquiry-viewer-refresh, .dsh-inquiry-tag-chip-remove { touch-action: manipulation; }',
+    '  .dsh-inquiry-side-field > .dsh-inquiry-picker { flex: 1 1 180px; }',
     '}',
   ].join('\n')
 
   var viewStyleRefs = 0
   function installViewStyle(doc) {
-    var id = 'dsh-inquiry-page-css-122'
+    var id = 'dsh-inquiry-page-css-123'
     var style = doc.getElementById(id)
     if (style === null) {
       style = doc.createElement('style')

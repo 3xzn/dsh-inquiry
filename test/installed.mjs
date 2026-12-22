@@ -54,6 +54,11 @@ if (!process.versions.electron) {
     ctx.set('sessionQuery',{readSession:async()=>({events:sessionEvents})})
     const locale = process.env.INQUIRY_TEST_LOCALE === 'en' ? 'en' : 'zh'
     mount(await import('../host.js'),{locale,homeDir})
+    const panels=new Map()
+    ctx.provide('dshGo')
+    ctx.set('dshGo',{panel:(id,def)=>panels.set(id,def),strip(){}})
+    mount(await import('../go.js'),{homeDir})
+    await waitFor(()=>panels.has('inquiry'),'native Inquiry panel')
     mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false})
     await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===15,'inquiry')
     const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
@@ -117,6 +122,11 @@ if (!process.versions.electron) {
     try {
       assert.equal(check.viewRows().lines.length,1)
     } finally { check.close() }
+    const panel=panels.get('inquiry')
+    let payload
+    const stop=panel.data({sessionId:lesson.id},v=>{payload=v},{locale})
+    assert(payload.items.some(item=>item.action.args.id===line.id))
+    stop()
     assert.equal(coursePosition,1)
     course()
     console.log('PASS two-session handoff, feedback and isolated course fixture')

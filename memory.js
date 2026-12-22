@@ -509,8 +509,16 @@ function migrate(db, dbPath, userVersion) {
 export function openMemory(options = {}) {
   const homeDir = resolve(options.homeDir || defaultHomeDir())
   const dbPath = join(homeDir, 'learn.db')
-  mkdirSync(dirname(dbPath), { recursive: true })
-  const db = new DatabaseSync(dbPath)
+  const readOnly = options.readOnly === true
+  if (!readOnly) mkdirSync(dirname(dbPath), { recursive: true })
+  const db = new DatabaseSync(dbPath, {readOnly})
+  if (readOnly) {
+    try {
+      if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) throw Error('Unsupported Inquiry schema')
+      db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=500')
+      return {viewRows,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version}
+    } catch(error) { close(); throw error }
+  }
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > SCHEMA_VERSION) {
     db.close()

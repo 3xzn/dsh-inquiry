@@ -30,7 +30,8 @@
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./go": "./go.js"
   },
   "files": [
     "preset.js",
@@ -67,7 +68,9 @@
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
-    "LICENSE"
+    "LICENSE",
+    "go.js",
+    "go-view.js"
   ],
   "repository": {
     "type": "git",
@@ -76,7 +79,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0",
-    "dsh": ">=0.2.3-alpha.4"
+    "dsh": ">=0.2.3-alpha.4 || >=0.3.0-rc.2 <0.4.0-0"
   },
   "scripts": {
     "test": "node test/counts.mjs",
@@ -95,7 +98,59 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "问学",
+      "en": "Inquiry"
+    },
+    "icon": "school",
+    "contributes": {
+      "composer.actions": [
+        {
+          "id": "open-inquiry",
+          "label": {
+            "zh": "问学",
+            "en": "Inquiry"
+          },
+          "icon": "school",
+          "effect": {
+            "type": "open",
+            "page": "panel:inquiry"
+          }
+        }
+      ],
+      "composer.strip": [
+        {
+          "id": "inquiry-strip",
+          "icon": "school",
+          "panel": "inquiry",
+          "text": {
+            "zh": "问学 · 回看与继续",
+            "en": "Inquiry · review"
+          }
+        }
+      ],
+      "panels": [
+        {
+          "id": "inquiry",
+          "title": {
+            "zh": "问学",
+            "en": "Inquiry"
+          },
+          "icon": "school",
+          "placement": [
+            "session.tab",
+            "chat.panel",
+            "features"
+          ]
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,15 @@
+# Inquiry in dsh-Go
+
+[中文](GO.md) · [Guide](GUIDE.en.md)
+
+Install `github:3xzn/dsh-inquiry` on the DSH engine that runs the conversation. Enable it, restart the engine if prompted and select **Inquiry** in a new session. To continue a desktop lesson, connect to that host. A local phone engine has its own library. Avoid syncing open SQLite files. Other agent engines do not load DSH presets.
+
+1. With a compatible bridge, open **Inquiry** near the composer, in the session or under Features. Choose pending or recent work, this conversation or all. Lists show up to ten entries. Clients advertising form and text input support also get keyword search.
+2. Select a record to inspect its status, grounds and remaining issues. Continue inserts an editable draft. Check the excerpts before sending, especially across sessions. Try “Let me retry first. Give one hint only if I get stuck.”
+3. For original replies, per-line feedback or longer lists, use Learning view in full DSH Web where available. Without a panel ask the agent to use `inquiry_open` and resume one unclear step.
+
+A local DSH engine needs the `dshGo` bridge service for native slots. SSH needs a compatible bridge on the remote host and reachable routes. Use conversation tools over DSH Remote relay. Full Web availability depends on the host and transport. No new network service is required.
+
+Keep `homeDir` identical on `inquiry-memory-host`, `inquiry-memory-go` and the preset's `inquiry-memory`. The panel opens an existing schema 6 library read-only. Back up and upgrade older libraries in Inquiry mode. The strip checks for changes about every 20 seconds while subscribed. Filters reset on restart and can be shared by clients in the same session. They do not isolate permissions.
+
+Targets [dsh-Go 2.3.0 native slots](https://github.com/ccch1mneyyy/dsh-Go/tree/6887ed0eb319a85e6316b33834aa3fe3e88939b0/docs/plugins/en). `node test/go.mjs` checks manifest, layouts, scope, forms, languages and drafts against a simulated bridge and temporary library. Physical device validation is still needed.

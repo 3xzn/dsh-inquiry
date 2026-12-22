@@ -34,6 +34,8 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 
 When enabled, the host offers this manual and seven read tools across modes. Inquiry mode adds seven tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
 
+On dsh-Go, use the Inquiry panel with a compatible native bridge. Continue fills a draft. Review it before sending. See [mobile guide](GO.en.md) for SSH, relay and Web alternatives.
+
 ## teach · Fit the approach to the person and the question
 
 Understand what the person is trying to understand and what they want to do with it. The design takes understanding to arise when learners connect grounds to a result to answer a question of their own. A generated explanation gives them something to examine. It cannot establish that their difficulty was resolved.
