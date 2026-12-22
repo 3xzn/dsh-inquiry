@@ -12,7 +12,7 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-126555)](CHANGELOG.md)
+[![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-890-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 

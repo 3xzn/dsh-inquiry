@@ -1,3 +1,4 @@
+import { organize } from '../examples/atlas/organize.mjs'
 import { save } from '../examples/atlas/export.mjs'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -71,6 +72,12 @@ try{
     assert.equal(await count('.node.premise'),14)
     await preview('-grounds')
     await menu()
+    await click('#shared')
+    const sharedCount=await count('.node.premise')
+    assert.ok(sharedCount>0&&sharedCount<14)
+    await click('#shared')
+    await dismiss()
+    await menu()
     await click('#ground')
     assert.equal(await count('.node.premise'),0)
     await p.locator('#mode').selectOption('3')
@@ -114,6 +121,30 @@ try{
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))
     p.setDefaultTimeout(4000)
+    const items=['积分与面积','量词次序','实数的完备性','求导','邻域'].map((object,i)=>({
+      object,id:'q'+i,at:i*60000,sessionId:i===4?'other':'s',primaryDomain:'数学',
+      domains:['数学','数学分析'],recordedDomains:['数学分析'],
+      data:{situation:i===2?'刚才在讨论积分与面积。':''},
+    }))
+    const questions=items.map(n=>({id:n.id,text:'请说明'+n.object,tags:n.domains,lines:[]}))
+    const relations=[{from:'q3',to:'q2',kind:'follows'}]
+    const hints=organize(items,questions,relations)
+    assert.deepEqual(hints.map(e=>[e.from,e.to,e.kind]),[
+      ['q1','q0','session_hint'],['q2','q0','object_hint']])
+    assert.equal(questions[1].group,'形式化与语言')
+    assert.equal(questions[2].group,'实数与连续性')
+    const slice=save({version:1,questions,relations,hints,grounds:[]},join(tmp,'topics'))
+    await p.goto(pathToFileURL(slice).href)
+    assert.equal(await p.locator('.chip').count(),3)
+    assert.equal(await p.locator('.clue').count(),2)
+    assert.equal(await p.locator('.clue[marker-end]').count(),0)
+    await p.click('#hints')
+    assert.equal(await p.locator('.edge').count(),1)
+    await p.selectOption('#basis','0')
+    assert.equal(await p.locator('.chip').count(),1)
+    await p.click('#lang')
+    await p.selectOption('#basis','1')
+    assert.match(await p.locator('#chips').innerText(),/Formal language/)
     for(const n of [1,300]){
       const d={version:1,more:true,questions:[],grounds:[],relations:[]}
       for(let i=0;i<n;i++){

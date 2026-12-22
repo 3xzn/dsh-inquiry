@@ -1,6 +1,6 @@
 # 问学 · Atlas
 
-打开同目录的 [index.html](index.html)，保留旁边的 `atlas.css`、`map.js` 和 `viewer.js`。内置示例用 21 个虚构疑问追踪一个调琴时听见的现象。整张图离线运行。
+打开同目录的 [index.html](index.html)，保留旁边的 `atlas.css`、`map.js`、`sidebar.js` 和 `viewer.js`。内置示例用 21 个虚构疑问追踪一个调琴时听见的现象。整张图离线运行。
 
 ![调琴示例的全图与七个分组](../../docs/example-atlas.png)
 
@@ -14,8 +14,10 @@
 
 ### 如何读图
 
-- 疑问按首个标签着色。其他标签仍可检索。点分组显隐，搜索和筛选在整个快照里找，通过结果可重新显示相应分组。空格分词，所有词都要匹配。
+- 示例按首个标签着色。个人导出优先用原记录的具体标签，在部分数学分析和算法主题中按对象关键词自动细分。可切回首个标签。完整标签仍可检索。点分组显隐，搜索和筛选在整个快照里找，通过结果可重新显示相应分组。空格分词，所有词都要匹配。
 - 圆点越大，直接相邻的节点越多。问号表示候选或暂无解释。实线指向前问，虚线标理解线间的关系或修订，点线表示沿回答推回的候选关系。菱形表示根据。重复引用可合为一条线，详情保留每次引用。若没有跨疑问的关系，存在根据时会自动显示根据层。
+- 紫色无箭头点线是**候选线索**，可单独关闭。只在导出范围内看同一会话。两小时内若语境提到先前的对象，优先连接该对象。否则只看范围内前一条，两小时内有承接提示或半小时内有共同原始标签才连线。中间可能跳过未导出的记录。候选会参与寻路，保存在 JSON 的 `hints`，不写入 `relations`、笔记双链或原库。
+- 根据层可切换“仅共用根据”，只显示被至少两个不同疑问引用的根据。详情仍可查看其他根据。
 - 局部图保留直接邻居，打开根据层后也显示共用根据的疑问。悬停读全名或关系，点击看解释、出处编号和未决处。复制链接可在同一台电脑重开对应节点，链接含本地路径。
 - 拖动节点固定，双击释放。拖空白平移，滚轮或双指缩放，`0` 适应，`Esc` 关闭。手机从左上角打开导航。重置会释放全部固定位置。布局调整不写回文件。
 
@@ -35,10 +37,12 @@ node examples/atlas/export.mjs --db "/path/to/learn.db" --setId "SET_ID" --max 1
 
 ## English
 
-Open `index.html` alongside `atlas.css`, `map.js` and `viewer.js`. The sample keeps the original Chinese wording of 21 fictional questions. Switch to English with **EN**.
+Open `index.html` alongside `atlas.css`, `map.js`, `sidebar.js` and `viewer.js`. The sample keeps the original Chinese wording of 21 fictional questions. Switch to English with **EN**.
 
 - Pick **忽强忽弱的双弦** to compare two explanations. Select **Trace from here**, press `/`, search for **补零 十秒** and press Enter. Inspect the three steps. A shortest path can traverse visible edges both ways. The arrows keep their original direction. A route can include provisional associations and does not establish a proof.
-- First tags control colors and visibility. Search matches all terms across the snapshot, including secondary tags. Larger circles have more neighbors. A question mark indicates a candidate or a question with no explanation. Solid arrows point to prior questions, dashes show line links or revisions and dots indicate candidates via a reply.
+- Personal exports prefer specific recorded tags and refine some mathematical analysis and algorithm topics using object keywords. Switch back to first tags for the original grouping. The sample uses first tags.
+- Purple dots without arrows are optional hints. Within the selected questions of a session, look for an object mentioned in context within two hours. Otherwise suggest the previous selected question given a continuation cue within two hours or a shared recorded tag within 30 minutes. These links can skip excluded questions. They participate in routes and are stored in JSON `hints`, separate from recorded edges and Markdown backlinks. Use **Shared grounds only** to focus on premises cited by two or more distinct questions.
+- Search matches all terms across the snapshot, including secondary tags. Larger circles have more neighbors. A question mark indicates a candidate or a question with no explanation. Solid arrows point to prior questions, dashes show line links or revisions and dots indicate candidates via a reply.
 - Enable **Grounds** and select a diamond to trace its uses. Try the red **先前的判据** and check the counterexample. The neighborhood includes shared grounds when enabled. Repeated uses may share one arrow. Details preserve each use. A snapshot with grounds and no cross-question edges starts with grounds visible.
 - Drag to pin, double-click to release, drag the canvas to pan, scroll or pinch to zoom. Press `0` to fit and `Esc` to close. On small screens open the menu at top left. Copied links include the local path and node ID. Layout changes last only until reload.
 

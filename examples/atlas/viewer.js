@@ -1,7 +1,8 @@
 (() => {
   const $=id=>document.getElementById(id)
   const data=JSON.parse($('data').textContent)
-  const {questions,grounds,relations}=data
+  const {questions,grounds,relations:recorded,hints=[]}=data
+  let relations=recorded,auto=true,showHints=true,shared=false
   const nodes=new Map([...questions,...grounds].map(n=>[n.id,n]))
   const uses=new Map(grounds.map(g=>[g.id,[]]))
   for(const q of questions) for(const l of q.lines) for(const g of l.grounds)
@@ -12,24 +13,30 @@
     subsumes:'收编',supersedes:'修订',via_answer:'追问同一回答，疑问待核对',
     confirmed:'本人理解',rejected:'本人不理解',proposed:'未确认',open:'未决',
     refuted:'已反驳',superseded:'已取代',active:'在用',he_asked:'本人发问',reconstructed:'候选，待核对'}
-  const label=k=>k==='via_answer'?t(kinds[k],'Via reply · verify question')
+  const label=k=>k==='object_hint'?t('语境提到先前对象 · 候选','Object mentioned · candidate')
+    :k==='session_hint'?t('同会话近时同标签 · 候选','Nearby, same tag · candidate')
+    :k==='context_hint'?t('同会话语境 · 候选','Context · candidate')
+    :k==='via_answer'?t(kinds[k],'Via reply · verify question')
     :!en && Object.hasOwn(kinds,k)?kinds[k]:String(k||'—').replaceAll('_',' ')
   const caption=n=>n.lines?n.tags.join(' · ')||t('疑问','Question'):t('根据','Ground')+' · '+uses.get(n.id).length
   const lookup=id=>nodes.get(id)
   let origin,focus,local=false,layer=!relations.some(e=>e.from!==e.to)&&grounds.length>0,dark=false,visible=[],links=[]
-  const palette=['#4173e6','#8960d8','#149b82','#dc8650','#ce537e','#258cb2','#77863b']
-  const group=q=>q.tags[0]||''
+  const palette=['#4173e6','#8960d8','#149b82','#dc8650','#ce537e','#258cb2','#77863b','#627189','#aa7144','#337681']
+  const group=q=>(auto&&(en?q.groupEn||q.group:q.group))||q.tags[0]||''
   const groups=new Map(),hidden=new Set()
-  for(const q of questions){
-    const name=group(q)
-    if(!groups.has(name))groups.set(name,{color:palette[groups.size%palette.length],count:0})
-    groups.get(name).count++
+  function regroup(){
+    groups.clear()
+    for(const q of questions){
+      const name=group(q)
+      if(!groups.has(name))groups.set(name,{color:palette[groups.size%palette.length],count:0})
+      groups.get(name).count++
+    }
   }
   const color=n=>n.lines?groups.get(group(n)).color:['refuted','superseded'].includes(n.status)?'#cd4f49':'#d69629'
   const short=n=>{
     const text=(n.title||n.text).replace(/\s+/g,' ').trim()
     let w=0,s=''
-    for(const c of text){w+=c.codePointAt(0)>255?2:1;if(w>23)return s+'…';s+=c}
+    for(const c of text){w+=c.codePointAt(0)>255?2:1;if(w>(n.lines?25:17))return n.lines?Array.from(s).slice(0,-2).join('')+'…'+Array.from(text).slice(-2).join(''):s+'…';s+=c}
     return s
   }
   const map=atlasMap($('net'),id=>id?choose(lookup(id)):close(),id=>{
@@ -60,6 +67,7 @@
     if(n.lines)hidden.delete(group(n))
     else{
       layer=true
+      if(!isShared(n))shared=false
       for(const {q} of uses.get(n.id))hidden.delete(group(q))
     }
     showMenu(false);updateURL();render(rebuild)
@@ -106,7 +114,7 @@
       grounds.filter(g=>new Set(uses.get(g.id).map(x=>x.q.id)).size>1),grounds][mode]
     const terms=$('search').value.toLowerCase().trim().split(/\s+/)
     return root.filter(n=>{
-      const s=[n.text,n.title,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
+      const s=[n.text,n.title,n.object,n.group,n.groupEn,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
         ...(n.lines||[]).flatMap(l=>[l.id,l.answer,l.result,l.reason,l.open,...l.grounds.map(g=>lookup(g.id)?.text)])].join(' ').toLowerCase()
       return terms.every(word=>s.includes(word))
     })
@@ -127,6 +135,7 @@
     }
     map.mark(hits)
   }
+  const isShared=g=>new Set(uses.get(g.id).map(u=>u.q.id)).size>1
   function project(){
     let roots=questions.filter(q=>!hidden.has(group(q)))
     if(local && focus){
@@ -145,6 +154,7 @@
     visible=[...roots]
     const ids=new Set(roots.map(q=>q.id))
     if(layer)for(const g of grounds){
+      if(shared&&!isShared(g))continue
       if(uses.get(g.id).some(({q})=>ids.has(q.id)) && (!local||focus?.lines||focus===g)){
         ids.add(g.id);visible.push(g)
       }
@@ -161,7 +171,7 @@
       seen.add(key)
       const name=e.kind==='uses'?t('引用','Uses'):label(e.kind)
       paths.push({...e,name:e.kind==='via_answer'?t('待核对','Verify'):name.replaceAll('_',' '),description:short(lookup(e.from))+' → '+short(lookup(e.to))+'\n'+name+(e.note?' · '+e.note:''),
-        style:e.kind==='uses'?'use':e.kind==='via_answer'?'via':e.kind==='follows'?'direct':'lineLink'})
+        style:e.kind.endsWith('_hint')?'clue':e.kind==='uses'?'use':e.kind==='via_answer'?'via':e.kind==='follows'?'direct':'lineLink'})
     }
     map.show(items,paths,focus?.id)
     $('empty').hidden=!!visible.length
@@ -173,6 +183,7 @@
     box.replaceChildren()
     el(box,'small',caption(n))
     el(box,'h1',n.text)
+    if(n.object)el(box,'small',n.object)
     const toggle=el(box,'button',local?t('↗ 展开全图','↗ Overview'):t('◎ 只看相邻节点','◎ Neighborhood'),'nearby')
     toggle.onclick=()=>{origin=null;local=!local;render()}
     const path=el(box,'button',origin?t('结束寻路','End route'):t('从这里找路径','Trace from here'),'nearby')
@@ -190,7 +201,7 @@
           const a=ids[i-1],b=ids[i]
           const e=links.find(e=>e.from===a&&e.to===b||e.from===b&&e.to===a)
           const kind=e.kind==='uses'?t('引用','Uses'):label(e.kind)
-          el(route,'div',short(lookup(a))+(a===e.from?' → ':' ← ')+short(lookup(b))+' · '+kind)
+          el(route,'div',short(lookup(a))+(e.kind.endsWith('_hint')?' ⋯ ':a===e.from?' → ':' ← ')+short(lookup(b))+' · '+kind)
         }
       }
     }
@@ -230,67 +241,27 @@
     const relatedLinks=relations.filter(r=>[r.from,r.to].includes(n.id))
     if(relatedLinks.length)el(box,'h2',t('关系与出处','Relations and sources'))
     for(const r of relatedLinks){
-      jump(box,lookup(n.id===r.from?r.to:r.from),(n.id===r.from?'→ ':'← ')+label(r.kind))
+      jump(box,lookup(n.id===r.from?r.to:r.from),(r.kind.endsWith('_hint')?'⋯ ':n.id===r.from?'→ ':'← ')+label(r.kind))
       el(box,'small',[r.fromLine,r.toLine,r.note].filter(Boolean).join(' · '))
     }
     const relatedQ=related(n).filter(([q,k])=>q.lines && k===t('共用根据','Shared ground'))
     if(relatedQ.length)el(box,'h2',t('共用根据的其他疑问','Other questions sharing grounds'))
     for(const [q,k] of relatedQ)jump(box,q,k)
   }
-  function sidebar(){
-    set('brand',t('问学','Inquiry')+' · Atlas')
-    set('count',(data.sample?t('虚构示例','Sample'):t('只读快照','Read-only'))+
-      (data.title?' · '+data.title:'')+(data.more?t(' · 部分结果',' · partial'):''))
-    document.title=$('brand').textContent+' | '+$('count').textContent
-    $('stats').replaceChildren()
-    for(const [num,text] of [[questions.length,t('疑问','Questions')],[relations.length,t('关系','Relations')],[grounds.length,t('根据','Grounds')]]){
-      const cell=el($('stats'),'div')
-      el(cell,'b',num);el(cell,'small',text)
+  function toggleGroup(name){
+    if(hidden.has(name))hidden.delete(name)
+    else hidden.add(name)
+    if(focus&&(focus.lines?hidden.has(group(focus)):uses.get(focus.id).every(({q})=>hidden.has(group(q))))){
+      focus=null;local=false;history.length=0;updateURL()
     }
-    set('find',t('检索','Search'))
-    $('search').placeholder=t('疑问、原话、标签、根据   /','Question, quote, tag, ground   /')
-    $('search').setAttribute('aria-label',$('search').placeholder)
-    $('mode').setAttribute('aria-label',t('筛选列表','Filter list'))
-    const mode=$('mode').value||0
-    $('mode').replaceChildren(...modes().map((s,i)=>new Option(s,i)))
-    $('mode').value=mode
-    set('groups',t('问题分组 · 点击显隐','Groups · Toggle'))
-    set('all',t('全选','All'));$('all').disabled=!hidden.size
-    $('chips').replaceChildren()
-    for(const [name,g] of groups){
-      const b=el($('chips'),'button',null,'chip')
-      b.style.setProperty('--tone',g.color)
-      el(b,'i');el(b,'span',name||t('未分组','Untagged'));el(b,'small',g.count)
-      b.setAttribute('aria-pressed',!hidden.has(name))
-      b.onclick=()=>{
-        if(hidden.has(name))hidden.delete(name)
-        else hidden.add(name)
-        if(focus&&(focus.lines?hidden.has(group(focus)):uses.get(focus.id).every(({q})=>hidden.has(group(q))))){
-          focus=null;local=false;history.length=0;updateURL()
-        }
-        render()
-      }
-    }
-    set('layers',t('显示层','Layers'))
-    $('ground').firstElementChild.textContent=t('根据层','Grounds')+' · '+usage.length+t(' 次引用',' uses')
-    $('ground').disabled=!grounds.length
-    pressed('ground',layer)
-    set('global',t('全图','Overview'));set('local',t('局部图谱','Neighborhood'))
-    pressed('global',!local);pressed('local',local)
-    $('local').disabled=!focus
-    $('local').title=focus?t('直接相连，开启根据层后包含共用根据','Direct neighbors, plus shared grounds when enabled'):t('先选择一个节点','Select a node first')
-    const legend=$('legend')
-    legend.replaceChildren()
-    el(legend,'h2',t('如何读图','Reading the map'))
-    for(const [style,text] of [['direct',t('追问 → 前问','Follow-up → prior question')],['lineLink',t('理解线关系或修订','Linked lines or revision')],['via',t('沿回答追溯，待核对','Via reply · verify')],['use',t('引用 → 根据','Use → ground')]]){
-      const row=el(legend,'div')
-      el(row,'i',null,style);el(row,'span',text)
-    }
-    el(legend,'small',t('？候选或暂无解释　◆ 根据','? Candidate or no line   ◆ Ground'))
+    render()
   }
   function render(rebuild=true){
     document.documentElement.lang=en?'en':'zh'
-    sidebar()
+    relations=showHints?recorded.concat(hints):recorded
+    regroup()
+    atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,hints,showHints,
+      groups,hidden,usage,uses,group,auto,layer,shared,local,focus,toggleGroup})
     $('drawer').hidden=!focus
     if(rebuild)project()
     else map.select(focus?.id)
@@ -310,9 +281,24 @@
     set('hint',matchMedia('(max-width:720px)').matches?t('点节点查看 · 双指缩放 · 拖动平移','Tap a node · Pinch to zoom · Drag to pan'):
       t('拖动节点固定 · 双击释放 · 滚轮缩放 · 拖动空白平移 · Esc 退出','Drag to pin · Double-click to release · Scroll to zoom · Drag canvas to pan · Esc to close'))
   }
-  $('lang').onclick=()=>{en=!en;render()}
+  $('hints').onclick=()=>{showHints=!showHints;render()}
+  $('basis').onchange=()=>{auto=!auto;hidden.clear();render()}
+  $('lang').onclick=()=>{
+    const keep=questions.filter(q=>hidden.has(group(q)))
+    en=!en;hidden.clear()
+    keep.forEach(q=>hidden.add(group(q)))
+    render()
+  }
+  $('shared').onclick=()=>{
+    shared=!shared
+    if(shared && focus && !focus.lines && !isShared(focus)){
+      focus=null;local=false;history.length=0;updateURL()
+    }
+    render()
+  }
   $('ground').onclick=()=>{
     layer=!layer
+    shared=false
     if(!layer&&focus&&!focus.lines){
       focus=history.slice().reverse().find(n=>n.lines&&!hidden.has(group(n)))
       history.length=0

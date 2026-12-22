@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.5.2] — 2026-12-23
+
+- Atlas uses object titles, offers finer subject groups and can show only grounds shared by distinct questions.
+- Added optional, undirected hints for nearby questions in the selected portion of a session. Hints stay separate from stored relationships and Markdown backlinks.
+- Small graphs compare several layouts for crossings, subject proximity and space. Enabling grounds uses the question map as a starting point.
+
 ## [1.5.1] — 2026-12-23
 
 - Atlas now opens on a full offline graph. Explore groups, search explanations, trace a shortest connection, inspect a neighborhood or follow a ground back to each use.

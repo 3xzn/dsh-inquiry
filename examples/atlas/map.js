@@ -49,17 +49,96 @@ function atlasMap(root, choose, describe) {
       x=w/2-p.x*scale;y=h/2-p.y*scale;move()
     }
   }
+  // Compare a few deterministic drawings. Penalize crossings and links through
+  // unrelated nodes, and keep isolated siblings near their own subject.
+  function cost(){
+    let score=0
+    const side=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x)
+    const centers=new Map()
+    for(const p of nodes)if(!p.ground){
+      const group=centers.get(p.group)||{x:0,y:0,count:0}
+      group.x+=p.x;group.y+=p.y;group.count++
+      centers.set(p.group,group)
+    }
+    for(const p of nodes)if(!p.ground){
+      const c=centers.get(p.group)
+      score+=Math.hypot(p.x-c.x/c.count,p.y-c.y/c.count)*.08
+      if(anchors.has(p.id))score+=Math.hypot(p.x-p.homeX,p.y-p.homeY)*.18
+    }
+    for(const [i,{a,b}] of edges.entries()){
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1
+      score+=d*.05
+      for(const p of nodes){
+        if(p===a||p===b)continue
+        const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(d*d)
+        if(t>0&&t<1)score+=Math.max(0,32-Math.abs(side(a,b,p))/d)
+      }
+      for(let j=0;j<i;j++){
+        const {a:c,b:e}=edges[j]
+        if(side(a,b,c)*side(a,b,e)<0 && side(c,e,a)*side(c,e,b)<0)score+=65
+      }
+    }
+    const span=k=>Math.max(...nodes.map(p=>p[k]))-Math.min(...nodes.map(p=>p[k]))
+    return score+Math.max((span('x')+100)/Math.max(1,root.clientWidth),
+      (span('y')+75)/Math.max(1,root.clientHeight-125))*120
+  }
   function layout(){
+    const tries=nodes.length>=6&&nodes.length<=65&&edges.length<=100&&!pins.size?4:1
+    let best=Infinity,positions
+    for(let i=0;i<tries;i++){
+      simulate(i)
+      if(tries===1)break
+      const score=cost()
+      if(score<best){
+        best=score;positions=nodes.map(p=>[p.x,p.y])
+      }
+    }
+    if(positions)nodes.forEach((p,i)=>{[p.x,p.y]=positions[i]})
+    // On small maps swap crowded branches without moving the label boxes into one another.
+    if(tries>1&&nodes.length<=30&&edges.length<45){
+      const clearAt=(p,q)=>nodes.every(n=>n===p||n===q||
+        Math.abs(n.x-q.x)>=p.w+n.w+6||Math.abs(n.y-q.y)>=76)
+      function swap(p,q){
+        const x=p.x,y=p.y
+        p.x=q.x;p.y=q.y;q.x=x;q.y=y
+      }
+      for(let pass=0;pass<2;pass++){
+        for(const [i,p] of nodes.entries())for(let j=0;j<i;j++){
+          const q=nodes[j]
+          if(p.ground!==q.ground||!clearAt(p,q)||!clearAt(q,p))continue
+          swap(p,q)
+          const score=cost()
+          if(score+1<best)best=score
+          else swap(p,q)
+        }
+      }
+    }
+    routeEdges()
+    draw()
+    fit()
+  }
+  function simulate(seed){
     // Stable seeds by group, with separate starting points for each ground.
     const groups=[...new Set(nodes.filter(p=>!p.ground).map(p=>p.group))]
+    if(seed>0)for(let i=groups.length-1;i>0;i--){
+      const j=Math.floor(Math.abs(Math.sin(seed*23+i*51))*(i+1))%(i+1)
+      const tmp=groups[i];groups[i]=groups[j];groups[j]=tmp
+    }
     const aspect=clamp(root.clientWidth/Math.max(1,root.clientHeight-90),.65,2.1)
     const unit=Math.sqrt(nodes.length)*55
     for(const [i,p] of nodes.entries()){
-      const angle=(groups.indexOf(p.group)+.35)*Math.PI*2/Math.max(1,groups.length)
+      const angle=(groups.indexOf(p.group)+.35)*Math.PI*2/Math.max(1,groups.length)+seed*1.47
       const d=p.ground || groups.length===1?0:unit*.79
       const jitter=unit*(d ? .33:.9)*Math.sqrt((i+1)/nodes.length)
-      p.x=(d*Math.cos(angle)+jitter*Math.sin(i*2.4))*Math.sqrt(aspect)
-      p.y=(d*Math.sin(angle)+jitter*Math.cos(i*2.4))/Math.sqrt(aspect)
+      p.homeX=d*Math.cos(angle)*Math.sqrt(aspect)
+      p.homeY=d*Math.sin(angle)/Math.sqrt(aspect)
+      p.x=p.homeX+jitter*Math.sin(i*2.4+seed)*Math.sqrt(aspect)
+      p.y=p.homeY+jitter*Math.cos(i*2.4+seed)/Math.sqrt(aspect)
+      const anchor=anchors.get(p.id)
+      if(anchor){
+        p.x=p.homeX=anchor.x*1.4
+        p.y=p.homeY=anchor.y*1.4
+      }
       p.vx=p.vy=0
       if(pins.has(p.id))Object.assign(p,pins.get(p.id))
     }
@@ -80,6 +159,10 @@ function atlasMap(root, choose, describe) {
       const buckets=new Map()
       for(const p of nodes){
         p.vx-=p.x*(portrait ? .075:.009)*heat/aspect;p.vy-=p.y*(portrait ? .001:.009)*heat*aspect
+        if(!p.ground&&groups.length>1&&nodes.length<=100){
+          const k=(anchors.has(p.id) ? .057 : p.near.size ? .007:.022)*heat
+          p.vx+=(p.homeX-p.x)*k;p.vy+=(p.homeY-p.y)*k
+        }
         const cx=Math.floor(p.x/280),cy=Math.floor(p.y/280)
         for(let ix=cx-1;ix<=cx+1;ix++)for(let iy=cy-1;iy<=cy+1;iy++){
           const bucket=buckets.get(ix+','+iy)
@@ -106,6 +189,8 @@ function atlasMap(root, choose, describe) {
         p.vx*=.42;p.vy*=.42
       }
     }
+  }
+  function routeEdges(){
     // Curve a long link around unrelated dots. Keep the chosen bend during a drag.
     for(const e of edges){
       e.bend=e.base
@@ -127,8 +212,6 @@ function atlasMap(root, choose, describe) {
         if(best===0)break
       }
     }
-    draw()
-    fit()
   }
   function draw(){
     for(const p of nodes)p.el.setAttribute('transform','translate('+p.x+' '+p.y+')')
@@ -152,6 +235,7 @@ function atlasMap(root, choose, describe) {
     const boxes=nodes.map(p=>[x+p.x*scale,y+(p.y+7)*scale,p.w*scale,34*scale])
     for(const e of edges){
       const onPath=route&&!hover&&Math.abs(route.get(e.a)-route.get(e.b))===1
+      if(e.kind.endsWith('_hint'))continue
       if((!onPath && hot!==e.a && hot!==e.b) || e.kind==='uses')continue
       if(route&&!hover&&!onPath)continue
       const radius=Array.from(e.name).reduce((s,c)=>s+(c.charCodeAt(0)>255?6:3.6),6)
@@ -200,7 +284,7 @@ function atlasMap(root, choose, describe) {
       const active=route&&!hover?Math.abs(route.get(e.a)-route.get(e.b))===1:hot===e.a||hot===e.b
       e.el.classList.toggle('lit',active)
       e.el.classList.toggle('fade',!!hot&&!active)
-      e.el.setAttribute('marker-end','url(#end'+(active?1:e.kind==='uses'?2:0)+')')
+      if(!e.kind.endsWith('_hint'))e.el.setAttribute('marker-end','url(#end'+(active?1:e.kind==='uses'?2:0)+')')
     }
     annotate()
   }
@@ -211,9 +295,12 @@ function atlasMap(root, choose, describe) {
     tip.style.top=clamp(e.clientY-box.top+15,4,box.height-tip.offsetHeight-6)+'px'
   }
   function clear(){tip.hidden=true;hover=null;highlight()}
+  let anchors=new Map()
   function show(items,links,selected){
     clearTimeout(lastPinTap?.timer);lastPinTap=null
     route=null;world.replaceChildren()
+    if(!items.some(n=>n.ground))anchors.clear()
+    else if(!nodes.some(n=>n.ground))anchors=new Map(nodes.map(p=>[p.id,{x:p.x,y:p.y}]))
     nodes=items.map(n=>({...n,near:new Set()}))
     byId=new Map(nodes.map(p=>[p.id,p]))
     edges=[]
@@ -296,6 +383,7 @@ function atlasMap(root, choose, describe) {
     drag.moved=true
     const p=drag.p
     if(p){
+      if(world.lastChild!==p.el)world.append(p.el)
       p.x=drag.x+dx/scale;p.y=drag.y+dy/scale
       pins.set(p.id,{x:p.x,y:p.y});p.el.classList.add('pinned');draw();captions.replaceChildren()
     }else{x=drag.x+dx;y=drag.y+dy;manual=true;move()}

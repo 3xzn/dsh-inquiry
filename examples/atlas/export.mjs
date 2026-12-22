@@ -1,3 +1,4 @@
+import { organize } from './organize.mjs'
 import { openLibrary } from 'dsh-inquiry/library'
 import { parseArgs } from 'node:util'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -68,7 +69,8 @@ export function collect(graph, scope, max=60) {
         relations.push({from,to:l.data.question_id,kind:'via_answer',note:to})
     }
   }
-  return {version:1,more,questions,grounds,relations}
+  const hints=organize(items,questions,relations)
+  return {version:1,more,questions,grounds,relations,hints}
 }
 
 const file=name=>readFileSync(new URL(name,import.meta.url),'utf8')
@@ -83,7 +85,7 @@ export function save(data,out,lang='zh') {
   const html=template().replace(/(<script id="data" type="application\/json">)[\s\S]*?<\/script>/,
     (_,head)=>head+JSON.stringify({...data,lang}).replaceAll('<','\\u003c')+'</script>')
     .replace('<link rel="stylesheet" href="atlas.css">',()=>'<style>'+file('atlas.css')+'</style>')
-    .replace(/<script src="(map|viewer)\.js"><\/script>/g,(_,name)=>'<script>'+file(name+'.js')+'</script>')
+    .replace(/<script src="(map|sidebar|viewer)\.js"><\/script>/g,(_,name)=>'<script>'+file(name+'.js')+'</script>')
   const dir=resolve(out)
   mkdirSync(dir,{mode:0o700}) // never merge with, or replace, an earlier snapshot
   const write=(name,s)=>writeFileSync(join(dir,name),s,{flag:'wx',mode:0o600})
