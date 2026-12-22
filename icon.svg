@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="问学 · Inquiry">
-  <rect width="36" height="36" fill="#0C0C0C"/>
-  <circle cx="17.97" cy="17.76" r="13.54" fill="#161616"/>
-  <circle cx="17.97" cy="17.76" r="13.54" fill="none" stroke="#4A4A4A" stroke-width="0.5"/>
-  <rect x="9.39" y="11.95" width="2.46" height="15.08" fill="#FBFBFB"/>
-  <path d="M15.68 8.68H26.58V27.03H20.78V24.54H24.12V10.86H15.68Z" fill="#FBFBFB"/>
-  <path d="M11.88 7.86L14.99 10.76L13.46 12.4L10.35 9.5Z" fill="#FBFBFB"/>
-  <path d="M15.21 16.58A2.74 2.74 0 1 1 20.67 16.87C20.55 18.06 17.95 19.29 17.95 20.49L17.95 21.52" fill="none" stroke="#FBFBFB" stroke-width="2.36" stroke-linecap="butt" stroke-linejoin="round"/>
-  <circle cx="17.95" cy="23.88" r="1.47" fill="#FBFBFB"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="问学 · Inquiry">
+  <rect width="64" height="64" rx="15" fill="#102d2c"/>
+  <g fill="none" stroke="#f8fbf8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 23v28M15 12l5.5 5.5M28 14h23v37h-7"/>
+    <path d="M25.8 30a6.2 6.2 0 1 1 9.3 5.37Q32 37 32 40.2"/>
+  </g>
+  <circle fill="#8af4c9" cx="32" cy="47.5" r="2.5"/>
 </svg>

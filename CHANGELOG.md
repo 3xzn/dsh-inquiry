@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.2.0] — 2026-12-22
+
+- Fixed multiple map entries for a record with several subjects or spelling variants. All tags still work as filters.
+- Renamed 主轴 to 分组. Map mode explains and disables equivalent choices. Other reading modes restore the previous grouping.
+- Added 只看 to combine questions, grounds, connections and results with a subject, session, set or search. Selecting a map object opens its index.
+- Refreshed the plugin icon and bilingual introductions. The browser test reproduces the cross-disciplinary example in both READMEs. Removed a private machine path from the earlier changelog.
+
 ## [1.1.0] — 2026-12-22
 
 - Added the v1 graph read model for Node clients, DSH resources and the global `inquiry_graph` tool. Existing schema 6 libraries remain compatible.
@@ -35,7 +42,7 @@ DSH 0.2.3 compatibility and the question layer: where a question came from, an e
 - **Notes in `artifacts/` (`PD-0159=A`).** `inquiry_note` renders a view as Markdown, prepends generation time, axis, depth, scope and a rebuild line, appends the source line/question ids, and writes into `$DSH_HOME/storages/dsh-inquiry/artifacts/` with a timestamped, sanitized file name.
 - **Schema v5 is additive.** Existing v4 libraries migrate after a `VACUUM INTO` backup with an `integrity_check`; `events` gains `follows` and `source_kind`, and the two set tables are created. The live library (149 events / 57 questions / 65 lines after migration) migrated with backup `learn.v4-backup-2026-12-11T16-01-18-630Z.db`; old questions have no `follows` edge and are marked `unknown`.
 - Tests: `client-entry` 33, `contract` 26, `selfcheck` 150, `wirecheck` 128, `actions` 37, `views` 31, `migration-v4` 33; total 438. `standard-drift` is 7 when a DSH install is present.
-- Browser check: the real client bundle with React 18 in a local fixture; 学习视图 opens, 问答 renders lines, 追问 renders a three-question chain (levels and 未答), 地图 renders domain groups (the map groups now carry `title`, which the viewer needed), and switching 地图 → 索引 does not crash. Screenshots: `C:\Users\MR\Downloads\dsh-inquiry-viewer-qa4.png`, `dsh-inquiry-viewer-chain.png`, `dsh-inquiry-viewer-map3.png`, `dsh-inquiry-viewer-index.png`.
+- Browser check: the real client bundle with React 18 in a local fixture; 学习视图 opens, 问答 renders lines, 追问 renders a three-question chain (levels and 未答), 地图 renders domain groups (the map groups now carry `title`, which the viewer needed), and switching 地图 → 索引 does not crash. Screenshots: `dsh-inquiry-viewer-qa4.png`, `dsh-inquiry-viewer-chain.png`, `dsh-inquiry-viewer-map3.png`, `dsh-inquiry-viewer-index.png`.
 
 ## [0.7.2] — 2026-12-11
 

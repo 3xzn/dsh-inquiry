@@ -4,7 +4,7 @@
  * 覆盖：apply 注册（协议 section / inquiry_record / pre-step 监听）、inquiry_record 写入与校验、
  * 首轮注入的位置与两块 sections、同消息去重、话题切换补案例、子代理不注入。
  *
- * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\wirecheck.mjs
+ * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_EXE test\wirecheck.mjs
  */
 
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

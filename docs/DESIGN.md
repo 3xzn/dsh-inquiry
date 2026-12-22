@@ -1,12 +1,14 @@
 # How the content tables and understanding lines carry the blueprint
 
-The full argument is in [INTENT.md](INTENT.md); the one-page summary below is enough to follow this note. This file only covers the implementation choices that follow from it: why these tables and the line unit, why the injection is asymmetric, why the client half works at the DOM level. If a choice here contradicts the blueprint, this file is the one that changes.
+[INTENT.md](INTENT.md) describes the learning theory behind Inquiry. This document explains how the data model, the teaching preset and the viewer implement it.
 
 ## 0 The design in one page
 
-Three claims generate the schema. Learning is a relation between a learner, content and a form; understanding happens when a question is answered by connecting grounds to a result. A knowledge point and an idea are not two levels of one object: they answer different questions and require different activity. An idea's questions — how it arises, where it applies, why it is necessary, whether it generalises — cannot be answered by receiving a conclusion; they require having generated it, retrieved it, been blocked by it, and asked further. A curriculum is that relation projected onto a timeline, and it fixes the form before the person speaks. The mode therefore refuses the curriculum as a default but accepts it when the learner brings it. What must survive a session is the process by which questions are answered, plus the conditions that changed how the next form was chosen. Hence the content tables (events, portrait, methods, materials) plus the line unit (understandings, grounds, understanding_grounds, line_links), and no path, level or progress column. The rest of this file explains each choice; the blueprint gives the full argument, but this file should be readable on its own for the implementation.
+A learner brings an object of attention and an intention. Someone listening to two tones might want to hear the pulses, explain them or tune an instrument. Each goal calls for different evidence. An utterance can stay an utterance until a question takes shape.
 
-In 1.0 the object remains open. A learner might want to hear a rhythm, interpret a choice or repeat a movement. The record can begin as an utterance and stay that way. The learner’s intent determines what evidence matters. A proposed explanation, a self-report, the standing of its grounds and an independent attempt are separable observations.
+When a learner does ask a question, the library links it to explanations. Each explanation can cite reusable grounds, explain the connection and state a result. The learner's feedback, the reliability of those grounds and an independent attempt remain separate. These distinctions let a later session resume at a specific point or try another approach.
+
+The preset records events, relevant preferences, teaching cases and references. The host exposes read tools across modes. The client groups records for review. The [graph API](LIBRARY.md) also lets a separate viewer select a subset of nodes and follow their edges. A record has one primary display tag and can be found through several subjects. The library derives additional tags at read time and preserves the recorded tags.
 
 ## 1 Learning is an activity between three things
 
@@ -93,16 +95,9 @@ Consequences worth knowing:
 - The model-facing text is untouched; folding is display only.
 - `test/fold-fixture.html` runs the same engine against the host's real shape: `div[data-chat-flow]`, a `turn-trigger` row plus the assistant reply, with the reply inside a nested process-group flow. The 0.5.6 fixture used a `data-slot` container the host never renders, so it passed while the real fold did nothing. The fixture now uses the actual flow container, nested group rows, and a negative meow case, so that failure cannot quietly return.
 
-## 9 Artwork rules for the icon
+## 9 Icon and sidebar
 
-The icon is a **tracing**, not a design. On 2026-12-05 the author supplied a 1024² reference image (white 「门」 and question mark on a dark plate with a rim) after rejecting three interpretations, and asked for an exact copy — colour was the only freedom he left. He confirmed on the same day that the reference is his own and may be released under the project's MIT license. The numbers below were measured from that image (bright mask threshold 190/255, connected components, row and column run lengths) and are what the SVG is built from.
-
-- **36×36 viewBox, and the icon carries its own dark field.** Field `#0C0C0C`, plate disc `#161616` at r 13.54 centred (17.97, 17.76), rim `#4A4A4A` stroke 0.5 on that same circle. This deliberately breaks the "transparent field, no tile" rule: the reference has the field, and the author's instruction outranks the house rule. Removing the field is one line if the Plugin Manager's own tile turns out to be enough.
-- **门 is three separate pieces, as in the reference.** 竖: rect (9.39, 11.95) 2.46 × 15.08. 横折钩: one polygon — top bar x 15.68–26.58, y 8.68–10.86; right stile x 24.12–26.58 down to y 27.03; foot x 20.78–26.58, y 24.54–27.03. 点: a 43° bar with corners (11.88, 7.86) (14.99, 10.76) (13.46, 12.40) (10.35, 9.50). The gaps between the three are the letter; do not close them.
-- **The question mark**, measured the same way: circular bowl centred (17.95, 16.58), centreline radius 2.74, stroke 2.36, flat cut at 180°, arc to about 6°, one cubic into the stem at (17.95, 20.49), stem to 21.52, dot r 1.47 at (17.95, 23.88).
-- **Colours are the reference's**: mark `#FBFBFB`, plate `#161616`, field `#0C0C0C`, rim `#4A4A4A`. The earlier vermilion/Klein-blue pair is retired with the interpretations it belonged to.
-- **Verified by pixel overlap, not by eye.** Rendered at 512 px and compared with the reference at the same size, the white mask gives IoU 0.936 with bounding boxes within 0.07 unit. The missing 6 % is the reference's 3-D bevel and drop shadow; a flat icon does not carry those, and at row size they are invisible.
-- **Superseded, do not reintroduce**: calligraphic weight contrast, the dot tucked into the corner, the hand-drawn arc-and-dot, the warm-frame/cool-mark palette. Each was my invention; the standing instruction is to copy a supplied reference instead of interpreting it.
+The author supplied the original 门 and question mark design under MIT. The package icon uses the same three strokes for 门, with a larger question mark for small tiles. The native sidebar uses a single-colour version that follows the host theme. The waveform in the README illustrates the beats example.
 
 ## 10 Working with other learning plugins
 

@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -58,7 +58,23 @@ const places = [
   ['README.zh-CN.md 正文', 'README.zh-CN.md', /全量 (\d+) 项/],
 ]
 
+const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const version = manifest.version
 let failed = false
+for (const file of ['README.md', 'README.zh-CN.md']) {
+  const source = readFileSync(join(root, file), 'utf8')
+  if (!source.includes('badge/version-' + version + '-')) {
+    console.error(file, '版本号与 package.json 不一致')
+    failed = true
+  }
+  for (const [,path] of source.matchAll(/\]\(([^#)]+)\)/g)) {
+    if (path.startsWith('https://') || path.startsWith('.github/')) continue
+    if (!existsSync(join(root,path))) {
+      console.error(file, '找不到本地文档或图片',path)
+      failed = true
+    }
+  }
+}
 for (const [label, file, pattern] of places) {
   const found = readFileSync(join(root, file), 'utf8').match(pattern)
   if (found === null) {

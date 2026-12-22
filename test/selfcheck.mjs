@@ -1,6 +1,6 @@
 /**
  * 脱离 DSH 的记忆层自检（v4）。
- * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & 'E:\DSH NEXT\DSH NEXT.exe' test\selfcheck.mjs
+ * 运行：$env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_EXE test\selfcheck.mjs
  *
  * 覆盖：迁移、内容表增删改查、画像视图、形式案例、理解线/根据/链接、
  * 未答分组、trace、首轮注入、同消息去重、话题切换、stats。

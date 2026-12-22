@@ -6,3 +6,8 @@ node_modules/
 .DS_Store
 .env
 _review/
+.deployment/
+*.tgz
+*.db-*
+*.db.*
+.env.*

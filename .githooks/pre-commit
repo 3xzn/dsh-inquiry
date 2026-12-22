@@ -17,6 +17,11 @@ for path in $(git diff --cached --name-only --diff-filter=ACM); do
 
   size=$(git cat-file -s ":$path" 2>/dev/null) || continue
   [ -n "$size" ] || continue
+  # Browser-generated PNGs have no source text. Give the documented fixture its own binary ceiling.
+  if [ "$path" = "docs/learning-view.png" ] && [ "$size" -le 131072 ] &&
+     git cat-file blob ":$path" | node -e 'process.exit(require("node:fs").readFileSync(0).subarray(0,8).toString("hex")==="89504e470d0a1a0a" ? 0 : 1)'; then
+    continue
+  fi
   [ "$size" -gt "$LIMIT" ] || continue
 
   if git cat-file -e "HEAD:$path" 2>/dev/null; then

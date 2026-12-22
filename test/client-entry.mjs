@@ -4,7 +4,7 @@ import { checkViewer } from './client-viewer.mjs'
 /**
  * 发布前的接线检查：客户端半边到底会不会被宿主发出来。
  *
- * 宿主的 client-modules（E:\DSH NEXT 里 @deepseek-ai/dsh-client-modules 的
+ * 宿主的 client-modules（@deepseek-ai/dsh-client-modules 的
  * src/index.ts resolveMeta → src/client/manifest.ts exactPackageSpecifier）只把
  * **名字正好是包名**的 Loader 行当成客户端行；带 "/" 的子路径行（`pkg/host`、
  * `pkg/preset`）一律返回 undefined，不读 dsh.client、不发 bundle。

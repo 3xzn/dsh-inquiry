@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inquiry (问学)",
-    "description": "Pick 求索模式 to start with a question, an experience or an attempt. Review explanations and their grounds, mark individual gaps and return to them in another session. Courses and exams are optional. Inquiry writes a local library that all modes can query.",
+    "description": "Return to a question, an attempt or an experience in another session. Check an explanation against its sources and explore related subjects. All modes can read the local library. The interface is in Chinese.",
     "detail": "docs/DETAIL.md"
   }
 }
