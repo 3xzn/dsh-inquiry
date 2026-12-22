@@ -10,7 +10,7 @@
 
 Inquiry adds a learning mode (求索模式), a shared local library and a learning view (学习视图) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.2.3](https://img.shields.io/badge/version-1.2.3-126555)](CHANGELOG.md)
+[![Version 1.2.4](https://img.shields.io/badge/version-1.2.4-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
@@ -152,11 +152,15 @@ Course and exam plugins can keep their own chapters, levels, progress and grades
 
 ## Install
 
-Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and a host runtime with Node.js ≥ 22.13. The library uses built-in `node:sqlite`. **The interface, teaching protocol and tool descriptions are primarily in Chinese.**
+Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and host Node.js ≥ 22.13 (`node:sqlite`). **The interface, teaching protocol and tool descriptions are primarily in Chinese.**
 
-1. Clone the repository or choose **Code → Download ZIP** on GitHub and extract it. Locate the folder containing both `package.json` and `cordis.patch.yml`.
-2. In DSH Standard mode, give the agent the absolute path and ask it to install the local bundle with `plugin_manager` and `install_bundle`. Restart DSH if the viewer reports an older backend after an upgrade.
-3. Start a session in **求索模式**. Bring a question, a failed attempt or a feeling you have yet to put into words.
+Install from DSH without downloading source:
+
+- **In DSH:** **Plugins** → **Add plugin** → enter `github:3xzn/dsh-inquiry` → **Install**.
+- **With an Agent:** in Standard mode, send: *Use `plugin_manager` `install_bundle` with `target` `github:3xzn/dsh-inquiry`, then check Inquiry is enabled.*
+- **Local copy:** clone the repo and enter its absolute path instead.
+
+Click **Enable now** or restart DSH if prompted. Start a session in **求索模式**. For upgrades and backup, see the [Operations guide](docs/GUIDE.md).
 
 [Operations guide](docs/GUIDE.md) · [Implementation](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 

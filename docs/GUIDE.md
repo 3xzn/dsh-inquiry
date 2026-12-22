@@ -4,11 +4,11 @@
 
 ## 在 DSH 中开始
 
-下载源码后解压。如果目录嵌套了两层，以能直接看到 `package.json`、`host.js` 和 `cordis.patch.yml` 的那一层为准。请在 DSH 标准模式把下面这段话发给 Agent，替换引号里的路径。
+打开 DSH 左侧栏的 **插件** → **添加插件**，输入 `github:3xzn/dsh-inquiry` → **安装**。也可以把下面这段话发给 DSH 标准模式里的 Agent：
 
-> 请用 plugin_manager 的 install_bundle 安装本地插件「这里填问学目录的绝对路径」。安装后检查问学已启用。
+> 请用 `plugin_manager` 的 `install_bundle` 安装问学插件，`target` 用 `github:3xzn/dsh-inquiry`。安装后检查它的状态，若还没启用就启用，并告诉我是否需要重启 DSH。
 
-新会话选择 **求索模式**。你可以从正在读的书、做过的尝试或自己的旧笔记开始。已有课程插件可以继续管理它的进度。第一次使用时，最值得试的是让 AI 在同一件事上换一次教法，再到下一次会话核对它能否接上。
+装好后按界面提示点 **立即启用** 或重启 DSH。新会话选择 **求索模式**。你可以从正在读的书、做过的尝试或自己的旧笔记开始。已有课程插件可以继续管理它的进度。第一次使用时，最值得试的是让 AI 在同一件事上换一次教法，再到下一次会话核对它能否接上。
 
 ## 让 AI 知道你这一次要什么
 
@@ -70,15 +70,15 @@
 ## 升级和回退
 
 1. 退出 DSH，备份完整学习目录和旧版插件。学习目录包括 `learn.db`、可能存在的 `-wal` 和 `-shm` 文件、笔记及快照。备份请放在仓库外。
-2. 用标准模式安装新版本，必要时重启。核对一个历史问题、一个反馈和一次跨学科检索。1.2 沿用 schema 6。
+2. 重新打开 DSH，在插件页卸载旧版，再按上面的方式安装新版本，必要时重启。核对一个历史问题、一个反馈和一次跨学科检索。1.2 沿用 schema 6。
 3. 需要回退时，先退出 DSH，另存新数据。恢复旧插件和同一时点的完整学习目录。新旧快照的 WAL 文件不能混用。旧备份不包含后续新增的记录。
 
 `inquiry_forget` 支持按编号删除特定记录。部分引用和修订关系会阻止删除。宿主聊天、笔记、备份和服务提供方保留的内容需分别管理。
 
 ## English quick reference
 
-Ask the DSH Standard agent to install the extracted directory with `plugin_manager install_bundle`. Choose 求索模式 in a new session. Open 学习视图 in the sidebar. Select a reading mode to clear a custom selection. The map groups each record once under its primary tag. Search can still find its other tags.
+Install Inquiry from **Plugins → Add plugin** with `github:3xzn/dsh-inquiry`, or ask the DSH Standard agent to install that target with `plugin_manager install_bundle`. Choose 求索模式 in a new session. Open 学习视图 in the sidebar. Select a reading mode to clear a custom selection. The map groups each record once under its primary tag. Search can still find its other tags.
 
 Both host and preset should share the same `homeDir`. Automatic reflection runs after two substantive turns by default, with a 60-second cooldown. Consolidation can run after three idle hours. Set `reflect` and `dream` to `false` in the preset to disable automatic calls. The manual commands `/inquiry-reflect` and `/inquiry-dream` still use the model.
 
-Before upgrading, close DSH and back up the entire library directory and plugin. Keep SQLite sidecar files with their database. Restart DSH if only the UI updates. To roll back, save the current directory first, then restore the old plugin with its matching backup. Changes made after that backup will only exist in the newer copy.
+Before upgrading, close DSH and back up the entire library directory and plugin. Keep SQLite sidecar files with their database. To upgrade, uninstall the old version in Plugins and install it again as above; restart DSH if only the UI updates. To roll back, save the current directory first, then restore the old plugin with its matching backup. Changes made after that backup will only exist in the newer copy.

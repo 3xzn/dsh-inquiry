@@ -12,7 +12,7 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.2.3](https://img.shields.io/badge/version-1.2.3-126555)](CHANGELOG.md)
+[![Version 1.2.4](https://img.shields.io/badge/version-1.2.4-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
@@ -154,11 +154,15 @@ $$
 
 ## 安装
 
-需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，宿主 Node.js ≥ 22.13。使用内置的 `node:sqlite`。界面、教学协议和工具说明以中文为主。
+需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，Node.js ≥ 22.13（`node:sqlite`）。界面、教学协议和工具说明以中文为主。
 
-1. 克隆仓库，或在 GitHub 选择 **Code → Download ZIP** 后解压。找到同时含 `package.json` 与 `cordis.patch.yml` 的目录。
-2. 在 DSH 标准模式下把绝对路径发给 Agent，请它用 `plugin_manager` 的 `install_bundle` 安装本地插件。升级后如仍提示后台是旧版，重启 DSH。
-3. 新建会话，选择 **求索模式**。带上一个真实的疑问、一次不顺利的尝试，或一句还没想明白的话就可以开始。
+在 DSH 里直接安装，不用下载源码：
+
+- **在界面里：** **插件** → **添加插件** → 输入 `github:3xzn/dsh-inquiry` → **安装**。
+- **让 Agent 安装：** 标准模式下发送：*用 `plugin_manager` 的 `install_bundle` 安装，`target` 用 `github:3xzn/dsh-inquiry`，确认已启用。*
+- **本地副本：** 克隆后用绝对路径。
+
+按提示点 **立即启用** 或重启 DSH，新建会话选择 **求索模式**。升级与备份见[操作指南](docs/GUIDE.md)。
 
 [操作指南与配置](docs/GUIDE.md) · [数据与行为](docs/DETAIL.md) · [版本记录](CHANGELOG.md)
 

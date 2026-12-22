@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.2.4] — 2026-12-22
+
+- Rewrote the installation steps in both READMEs and the Operations guide around two DSH-managed routes: a person uses **Plugins → Add plugin** with `github:3xzn/dsh-inquiry`, and an Agent uses `plugin_manager` `install_bundle` with the same target. Neither route needs a manual ZIP download; cloning and adding the local directory path remains for development and offline copies.
+- Documented the post-install **Enable now** and restart prompts, and the uninstall-then-install update step. No runtime, protocol or schema changes; tests remain 687.
+
 ## [1.2.3] — 2026-12-22
 
 - Added [a worked example](docs/EXAMPLE-graph.md) of a viewer built outside the plugin: the 2026-12-22 mathematics exploration, exported as 20 Obsidian-ready notes and a self-contained interactive graph with a grounds layer. The page records the data flow, view model, layout and interaction choices, and which parts were specific to that snapshot.
