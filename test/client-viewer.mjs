@@ -1,4 +1,5 @@
 import { flush, mountSlot, isElement, walk, textOf, has, buttonByText, clickButton, pendingCall } from './client-runtime.mjs'
+import { chooseScope, checkPickers, focusField, inputByLabel, optionButtons } from './client-pickers.mjs'
 export async function checkViewer(check) {
 // ---------------------------------------------------------------------------
 // Learning view semantics
@@ -47,7 +48,12 @@ function viewerView(depth, entry, extra = {}) {
   const indexView = viewerView('index', FULL_ENTRY, { sets: [{ id: 'set-1', name: '线段树', count: 2 }] })
   rt.resolve(gate, 200, { ok: true, sessionOptions, view: indexView }); await flush()
   check('viewer: no modal or composer launcher', !walk(rt.tree).some(el=>el.props.role==='dialog' || el.props.className==='dsh-inquiry-view-btn'))
-  check('viewer: all sessions available',has(rt.tree,'全部会话') && has(rt.tree,'音乐') && has(rt.tree,'数学分析'))
+  focusField(rt, '会话范围')
+  check('viewer: all sessions available', inputByLabel(rt.tree, '会话范围').props.value === ''
+    && optionButtons(rt.tree).some((node) => textOf(node).includes('全部会话'))
+    && optionButtons(rt.tree).some((node) => textOf(node).includes('音乐'))
+    && optionButtons(rt.tree).some((node) => textOf(node).includes('数学分析')))
+  inputByLabel(rt.tree, '会话范围').props.onKeyDown({ key: 'Escape', nativeEvent: {}, preventDefault() {} })
   let call
   check('viewer: open panel offers four axes and four depths', ['时间', '问答', '追问', '主题', '地图', '索引', '论证', '发生'].every((label) => has(rt.tree, label)))
   check('viewer: temporary filters are visibly separate from perspective', has(rt.tree, '视角') && has(rt.tree, '临时筛选') && has(rt.tree, '待继续'))
@@ -86,10 +92,9 @@ function viewerView(depth, entry, extra = {}) {
 
   rt.emit('keydown',{key:'Escape'})
   check('viewer: no page-level Escape trap',has(rt.tree,'原话只在发生档出现'))
-  const choose=id=>walk(rt.tree).find(n=>n.type==='select').props.onChange({target:{value:id}})
-  choose('sess-1')
+  chooseScope(rt, '数学分析')
   const oldSessionCall = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  choose('sess-2')
+  chooseScope(rt, '音乐')
   check('viewer: a session switch drops the old view before data arrives', !has(rt.tree,'原话只在发生档出现') && has(rt.tree,'载入中'))
   const newGate = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
   check('viewer: selecting a session preserves perspective',newGate.url.includes('sessionId=sess-2') && newGate.url.includes('depth=genesis') && newGate.url.includes('scope=session'))
@@ -97,7 +102,7 @@ function viewerView(depth, entry, extra = {}) {
   check('viewer: the new session shows its own view',has(rt.tree,'新会话的问题') && !has(rt.tree,'4n 是怎么来的'))
   rt.resolve(oldSessionCall, 200, {ok:true,view:viewerView('genesis',baseEntry({question:'旧会话的问题'}))}); await flush()
   check('viewer: stale replies are ignored',!has(rt.tree,'旧会话的问题') && has(rt.tree,'新会话的问题'))
-  choose('')
+  chooseScope(rt, '全部会话')
   check('viewer: returning to all sessions drops id',!pendingCall(rt,'GET','/api/dsh-inquiry/view').url.includes('sessionId='))
 }
 
@@ -113,7 +118,10 @@ function viewerView(depth, entry, extra = {}) {
   const legacy=pendingCall(rt,'GET','?scope=all&depth=map')
   check('viewer: older host supplies the session list via map',!!legacy)
   rt.resolve(legacy,200,{ok:true,view:{sessions:[{id:'legacy',topic:'旧会话',lastAt:NOW}]}});await flush()
-  check('viewer: old session option available after client-only hot reload',has(rt.tree,'旧会话'))
+  focusField(rt, '会话范围')
+  check('viewer: old session option available after client-only hot reload',
+    optionButtons(rt.tree).some((node) => textOf(node).includes('旧会话')))
+  inputByLabel(rt.tree, '会话范围').props.onKeyDown({ key: 'Escape', nativeEvent: {}, preventDefault() {} })
   clickButton(rt,'刷新')
   check('viewer: manual refresh is available',!!pendingCall(rt,'GET','/api/dsh-inquiry/view'))
 }
@@ -193,4 +201,5 @@ function viewerView(depth, entry, extra = {}) {
   check('viewer: returning from map to index renders the follow-up model again', has(rt.tree, '根问题') && has(rt.tree, '下一页'))
 }
 
+await checkPickers(check)
 }

@@ -145,6 +145,25 @@ try {
   check('global panel retains owner check',(await route.resource(req(`${ACTION_PATH}/view?sessions=1`),guest)).status===403)
   const summary = await body(await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&summary=1`), owner))
   check('closed viewer avoids sending full content',summary.view.summary && summary.view.counts.lines===1 && !JSON.stringify(summary).includes(question.question))
+  const dualQuestion = mem.recordEvent({
+    sessionId: 's2', kind: 'question', sourceKind: 'he_asked', object: '双标签对象',
+    question: '两个标签都命中吗？', domains: ['双重一', '双重二'],
+  })
+  const dualAnswer = mem.recordEvent({ sessionId: 's2', kind: 'answer', answerTo: dualQuestion.id, result: '双标签结果' })
+  mem.recordLine({ questionId: dualQuestion.id, answerEventId: dualAnswer.id, connection: '双标签连接', result: '双标签结果' })
+  const encoded = (tag) => encodeURIComponent(tag)
+  const bothDomains = await body(await route.resource(
+    req(`${ACTION_PATH}/view?sessionId=s2&domain=${encoded('双重一')}&domain=${encoded('双重二')}`), owner))
+  check('view reads repeated domain parameters and requires all selected tags',
+    bothDomains.view.counts.lines === 1 && bothDomains.view.scope.domains.join('|') === '双重一|双重二',
+    JSON.stringify(bothDomains.view.scope))
+  const missingDomain = await body(await route.resource(
+    req(`${ACTION_PATH}/view?sessionId=s2&domain=${encoded('双重一')}&domain=${encoded('缺失标签')}`), owner))
+  check('one unmatched repeated tag excludes the record', missingDomain.view.counts.lines === 0)
+  const repeatedDomain = await body(await route.resource(
+    req(`${ACTION_PATH}/view?sessionId=s2&domain=${encoded('双重一')}&domain=${encoded('双重一')}`), owner))
+  check('repeated identical tag parameters are deduplicated',
+    repeatedDomain.view.scope.domains.length === 1 && repeatedDomain.view.counts.lines === 1)
   for (const option of ['object=none','filter=pending']) {
     const filtered = await body(await route.resource(req(`${ACTION_PATH}/view?sessionId=s1&${option}`), owner))
     check('host applies ' + option, filtered.view.counts.lines===0)

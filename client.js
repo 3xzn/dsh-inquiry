@@ -807,7 +807,6 @@
 
   var VIEW_CSS = [
     '.dsh-inquiry-page { display:flex; flex:1 1 auto; width:100%; height:100%; min-height:0; min-width:0; container-type:inline-size; overflow:hidden; }',
-    '.dsh-inquiry-session-select { width:100%; min-width:0; padding:6px 8px; border-radius:7px; font:inherit; font-size:12px; border:1px solid var(--inq-border); background:var(--dsw-alias-bg-layer-1, Canvas); color:inherit; text-overflow:ellipsis; }',
     '.dsh-inquiry-viewer {',
     '  --inq-line: var(--dsw-alias-border-l1, rgba(127,127,127,.16));',
     '  --inq-border: var(--dsw-alias-border-l2, rgba(127,127,127,.24));',
@@ -838,6 +837,27 @@
     '.dsh-inquiry-side-hint { font-size: 11px; font-weight: 400; color: var(--inq-muted); letter-spacing: 0; }',
     '.dsh-inquiry-side-field { display: flex; flex-direction: column; gap: 4px; }',
     '.dsh-inquiry-side-label { font-size: 11px; color: var(--inq-muted); }',
+    '.dsh-inquiry-side-field > .dsh-inquiry-picker { flex: 1 1 auto; min-width: 0; }',
+    '.dsh-inquiry-picker { display: flex; flex-direction: column; gap: 5px; min-width: 0; }',
+    '.dsh-inquiry-picker-control { position: relative; display: flex; align-items: center; min-width: 0; }',
+    '.dsh-inquiry-picker-input { width: 100%; min-width: 0; padding: 6px 26px 6px 8px; border-radius: 7px; font: inherit; font-size: 12px; border: 1px solid var(--inq-border); background: var(--dsw-alias-bg-layer-1, Canvas); color: inherit; text-overflow: ellipsis; }',
+    '.dsh-inquiry-picker-input:focus-visible { outline: 2px solid var(--inq-accent); outline-offset: 1px; }',
+    '.dsh-inquiry-picker-caret { position: absolute; right: 8px; pointer-events: none; color: var(--inq-muted); font-size: 10px; }',
+    '.dsh-inquiry-picker-chips { display: flex; flex-wrap: wrap; gap: 4px; }',
+    '.dsh-inquiry-tag-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 5px 2px 8px; font-size: 11.5px; line-height: 1.6; color: var(--inq-accent); background: var(--inq-soft); border: 1px solid var(--inq-accent); border-radius: 999px; }',
+    '.dsh-inquiry-tag-chip-text { min-width: 0; overflow-wrap: anywhere; }',
+    '.dsh-inquiry-tag-chip-remove { appearance: none; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; font-size: 14px; line-height: 1; opacity: .75; }',
+    '.dsh-inquiry-tag-chip-remove:hover { opacity: 1; }',
+    '.dsh-inquiry-tag-chip-remove:focus-visible { outline: 2px solid var(--dsw-alias-border-active, var(--inq-accent)); outline-offset: 1px; border-radius: 4px; }',
+    '.dsh-inquiry-picker-menu { border: 1px solid var(--inq-border); border-radius: 8px; background: var(--dsw-alias-bg-layer-1, Canvas); box-shadow: 0 4px 12px rgba(0,0,0,.08); }',
+    '.dsh-inquiry-picker-list { list-style: none; margin: 0; padding: 3px; max-height: 190px; overflow-y: auto; overscroll-behavior: contain; }',
+    '.dsh-inquiry-picker-option { appearance: none; display: flex; align-items: flex-start; gap: 4px; width: 100%; padding: 5px 7px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; line-height: 1.55; text-align: left; cursor: pointer; }',
+    '.dsh-inquiry-picker-option:hover:not(:disabled), .dsh-inquiry-picker-option.is-active { background: var(--inq-soft); }',
+    '.dsh-inquiry-picker-option.is-selected { color: var(--inq-accent); font-weight: 600; cursor: default; }',
+    '.dsh-inquiry-picker-option:focus-visible { outline: 2px solid var(--dsw-alias-border-active, var(--inq-accent)); outline-offset: -2px; }',
+    '.dsh-inquiry-picker-check { flex: 0 0 12px; width: 12px; color: var(--inq-accent); }',
+    '.dsh-inquiry-picker-option-text { min-width: 0; overflow-wrap: anywhere; }',
+    '.dsh-inquiry-picker-empty { padding: 7px 8px; font-size: 11.5px; line-height: 1.55; color: var(--inq-muted); }',
     '.dsh-inquiry-tab-row { display: flex; flex-wrap: wrap; gap: 4px; }',
     '.dsh-inquiry-viewer-tab { appearance: none; padding: 3px 9px; font: inherit; font-size: 12px; line-height: 1.65; color: var(--inq-muted); background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer; }',
     '.dsh-inquiry-viewer-tab:hover { color: var(--dsw-alias-label-primary, inherit); background: var(--inq-soft); }',
@@ -957,7 +977,7 @@
 
   var viewStyleRefs = 0
   function installViewStyle(doc) {
-    var id = 'dsh-inquiry-page-css-120'
+    var id = 'dsh-inquiry-page-css-122'
     var style = doc.getElementById(id)
     if (style === null) {
       style = doc.createElement('style')
@@ -983,8 +1003,12 @@
     return value === undefined || value === null ? '' : String(value)
   }
 
+  function searchTerms(value) {
+    return safeText(value).trim().toLowerCase().split(/\s+/u).filter(Boolean)
+  }
+
   function viewQueryKey(query) {
-    return [query.sessionId, query.axis, query.depth, query.scope, query.setId, query.pending ? '1' : '0', query.object,query.query,query.domain,query.parts,query.offset].join('\u0001')
+    return [query.sessionId, query.axis, query.depth, query.scope, query.setId, query.pending ? '1' : '0', query.object,query.query,(query.domains || []).join('\u0002'),query.parts,query.offset].join('\u0001')
   }
 
   var PAGE_SIZE = 120
@@ -996,7 +1020,8 @@
       + '&k=' + PAGE_SIZE + '&compact=1&offset=' + query.offset
     if (query.parts) url += '&parts=' + encodeURIComponent(query.parts)
     if (query.query) url += '&query=' + encodeURIComponent(query.query)
-    if (query.domain) url += '&domain=' + encodeURIComponent(query.domain)
+    var domains = Array.isArray(query.domains) ? query.domains : []
+    for (var i = 0; i < domains.length; i++) url += '&domain=' + encodeURIComponent(domains[i])
     if (query.setId !== '') url += '&set=' + encodeURIComponent(query.setId)
     if (query.pending) url += '&filter=pending'
     if (query.object !== '') url += '&object=' + encodeURIComponent(query.object)
@@ -1078,8 +1103,27 @@
     var axisState = React.useState('topic')
     var search = React.useState('')
     var term = React.useState('')
-    var domain = React.useState('')
+    var domainsState = React.useState([])
+    var domains = domainsState[0]
     var tags = React.useState([])
+    var scopeQueryState = React.useState('')
+    var scopeQuery = scopeQueryState[0]
+    var setScopeQuery = scopeQueryState[1]
+    var scopeOpenState = React.useState(false)
+    var scopeOpen = scopeOpenState[0]
+    var setScopeOpen = scopeOpenState[1]
+    var scopeActiveState = React.useState(0)
+    var scopeActive = scopeActiveState[0]
+    var setScopeActive = scopeActiveState[1]
+    var tagQueryState = React.useState('')
+    var tagQuery = tagQueryState[0]
+    var setTagQuery = tagQueryState[1]
+    var tagOpenState = React.useState(false)
+    var tagOpen = tagOpenState[0]
+    var setTagOpen = tagOpenState[1]
+    var tagActiveState = React.useState(0)
+    var tagActive = tagActiveState[0]
+    var setTagActive = tagActiveState[1]
     var page = React.useState(0)
     React.useEffect(function () {
       if (term[0] === search[0].trim()) return
@@ -1144,7 +1188,7 @@
       scope: scope,
       setId: questionSet,
       pending: pending,
-      object: focusObject, query: term[0], domain: domain[0],
+      object: focusObject, query: term[0], domains: domains,
     }
     var baseKey = viewQueryKey(currentQuery)
     var offset = page[0].key === baseKey ? page[0].offset : 0
@@ -1213,6 +1257,30 @@
     function clearTemporaryFilters() {
       setPending(false)
       setFocusObject('')
+    }
+
+    function addDomain(name) {
+      var next = safeText(name).trim()
+      if (next === '') return
+      domainsState[1](function (previous) {
+        return previous.indexOf(next) >= 0 ? previous : previous.concat([next])
+      })
+    }
+
+    function removeDomain(name) {
+      domainsState[1](function (previous) {
+        return previous.filter(function (item) { return item !== name })
+      })
+    }
+
+    function toggleDomain(name) {
+      var next = safeText(name).trim()
+      if (next === '') return
+      domainsState[1](function (previous) {
+        return previous.indexOf(next) >= 0
+          ? previous.filter(function (item) { return item !== next })
+          : previous.concat([next])
+      })
     }
 
     function sideField(key, label, content) {
@@ -1315,7 +1383,7 @@
           e.inferredDomains.indexOf(name.slice(0,-1)+'性')<0) return null
         var label = (name === e.primaryDomain ? '主标签' : '相关标签') + (inferred ? ' · 自动补充' : ' · 原始记录')
         return React.createElement('button', {key:name,type:'button',className:'dsh-inquiry-object',
-          title:label, onClick:function () { domain[1](name === domain[0] ? '' : name) }},
+          title:label, onClick:function () { toggleDomain(name) }},
           (name === e.primaryDomain ? '主 · ' : '') + name + (inferred ? '⁺' : ''))
       })))
       if (objectName !== '') {
@@ -1474,7 +1542,7 @@
       if (axis === 'topic' && depth === 'index') {
         var preview = Array.from(new Set(entries.map(function(e){ return e.object }).filter(Boolean))).slice(0,4)
         return React.createElement('details', {key:'topic-'+key, className:'dsh-inquiry-topic',
-          open:groups.length === 1 || !!term[0] || !!domain[0] || pending, 'data-group':key},
+          open:groups.length === 1 || !!term[0] || domains.length > 0 || pending, 'data-group':key},
           React.createElement('summary', {className:'dsh-inquiry-row'},
             React.createElement('strong', null, group.title || key),
             React.createElement('span', {className:'dsh-inquiry-row-title'}, preview.join(' · ')),
@@ -1579,18 +1647,230 @@
         onClick:function(){partState[1](active ? parts.filter(function(k){return k !== pair[0]}) : parts.concat(pair[0]))}
       },pair[1])
     }))
-    var scopeRow = React.createElement('select', {
-      key: 'scope', className: 'dsh-inquiry-session-select', 'aria-label': '会话范围',
-      value: sessionId,
-      onChange: function (event) {
-        setSessionId(event.target.value)
-        setQuestionSet('')
-        clearTemporaryFilters()
-      },
-    }, [React.createElement('option', { key: 'all', value: '' }, '全部会话')].concat(sessions.map(function (session) {
+    var scopeOptions = [{ id: '', label: '全部会话', search: '全部会话' }].concat(sessions.map(function (session) {
       var label = [session.topic || '未标主题', formatSessionTime(session.lastAt), session.id.slice(-6)].filter(Boolean).join(' · ')
-      return React.createElement('option', { key: session.id, value: session.id }, label)
-    })))
+      return { id: session.id, label: label, search: (label + ' ' + session.id).toLowerCase() }
+    }))
+    var scopeTerms = searchTerms(scopeQuery)
+    var scopeMatches = scopeOptions.filter(function (item) {
+      return scopeTerms.every(function (queryTerm) { return item.search.indexOf(queryTerm) >= 0 })
+    })
+    var scopeDisplay = scopeOptions.filter(function (item) { return item.id === sessionId })[0] || scopeOptions[0]
+    var scopeListId = 'dsh-inquiry-scope-options'
+    function openScopePicker() {
+      var current = 0
+      for (var i = 0; i < scopeOptions.length; i++) {
+        if (scopeOptions[i].id === sessionId) current = i
+      }
+      setScopeQuery('')
+      setScopeActive(current)
+      setScopeOpen(true)
+    }
+    function closeScopePicker() {
+      setScopeOpen(false)
+      setScopeQuery('')
+      setScopeActive(0)
+    }
+    function chooseScope(id) {
+      setSessionId(id)
+      setQuestionSet('')
+      clearTemporaryFilters()
+      setScopeOpen(false)
+      setScopeQuery('')
+      setScopeActive(0)
+    }
+    function onScopeKeyDown(event) {
+      var key = event.key
+      if (!key) return
+      if (key === 'Escape') {
+        if (event.preventDefault) event.preventDefault()
+        closeScopePicker()
+        return
+      }
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        if (event.preventDefault) event.preventDefault()
+        if (!scopeOpen) {
+          openScopePicker()
+          return
+        }
+        if (!scopeMatches.length) return
+        setScopeActive(function (index) {
+          if (key === 'ArrowDown') return (index + 1) % scopeMatches.length
+          return (index - 1 + scopeMatches.length) % scopeMatches.length
+        })
+        return
+      }
+      if (key === 'Enter' && !event.isComposing && !(event.nativeEvent && event.nativeEvent.isComposing)) {
+        if (event.preventDefault) event.preventDefault()
+        if (!scopeOpen) {
+          openScopePicker()
+          return
+        }
+        var picked = scopeMatches[scopeActive] || scopeMatches[0]
+        if (picked) chooseScope(picked.id)
+      }
+    }
+    function onScopeBlur(event) {
+      var currentTarget = event && event.currentTarget
+      var related = event && event.relatedTarget
+      if (currentTarget && related && typeof currentTarget.contains === 'function' && currentTarget.contains(related)) return
+      closeScopePicker()
+    }
+    var scopeRow = React.createElement('div', {
+      key: 'scope', className: 'dsh-inquiry-picker' + (scopeOpen ? ' is-open' : ''), 'data-picker': 'scope', onBlur: onScopeBlur,
+    }, [
+      React.createElement('div', { key: 'control', className: 'dsh-inquiry-picker-control' }, [
+        React.createElement('input', {
+          key: 'input', type: 'search', role: 'combobox', className: 'dsh-inquiry-picker-input',
+          'aria-label': '会话范围', 'aria-expanded': scopeOpen ? 'true' : 'false',
+          'aria-controls': scopeOpen ? scopeListId : undefined, 'aria-autocomplete': 'list',
+          'aria-activedescendant': scopeOpen && scopeMatches[scopeActive] ? scopeListId + '-option-' + scopeActive : undefined,
+          autoComplete: 'off', placeholder: '搜索会话…', value: scopeOpen ? scopeQuery : scopeDisplay.label,
+          onFocus: function () { if (!scopeOpen) openScopePicker() },
+          onClick: function () { if (!scopeOpen) openScopePicker() },
+          onChange: function (event) { if (!scopeOpen) setScopeOpen(true); setScopeQuery(event.target.value); setScopeActive(0) },
+          onKeyDown: onScopeKeyDown,
+        }),
+        React.createElement('span', { key: 'caret', className: 'dsh-inquiry-picker-caret', 'aria-hidden': 'true' }, scopeOpen ? '▴' : '▾'),
+      ]),
+      scopeOpen ? React.createElement('div', { key: 'menu', className: 'dsh-inquiry-picker-menu' }, scopeMatches.length
+        ? React.createElement('ul', { key: 'list', id: scopeListId, role: 'listbox', 'aria-label': '可选会话', className: 'dsh-inquiry-picker-list' },
+          scopeMatches.map(function (item, index) {
+            var isSelected = item.id === sessionId
+            return React.createElement('li', { key: item.id || 'all', role: 'presentation' }, React.createElement('button', {
+              id: scopeListId + '-option-' + index, type: 'button', role: 'option', tabIndex: -1,
+              className: 'dsh-inquiry-picker-option' + (isSelected ? ' is-selected' : '') + (index === scopeActive ? ' is-active' : ''),
+              'aria-selected': isSelected ? 'true' : 'false',
+              onMouseDown: function (event) { if (event.preventDefault) event.preventDefault() },
+              onMouseEnter: function () { setScopeActive(index) },
+              onClick: function () { chooseScope(item.id) },
+            }, [
+              React.createElement('span', { key: 'mark', className: 'dsh-inquiry-picker-check', 'aria-hidden': 'true' }, isSelected ? '✓' : ''),
+              React.createElement('span', { key: 'text', className: 'dsh-inquiry-picker-option-text' }, item.label),
+            ]))
+          }))
+        : React.createElement('div', { key: 'empty', className: 'dsh-inquiry-picker-empty', role: 'status' }, '没有匹配会话')) : null,
+    ])
+    var availableTags = []
+    var seenTags = {}
+    var rawTags = Array.isArray(tags[0]) ? tags[0] : []
+    for (var ti = 0; ti < rawTags.length; ti++) {
+      var tagName = safeText(rawTags[ti]).trim()
+      if (tagName === '' || seenTags[tagName]) continue
+      seenTags[tagName] = true
+      availableTags.push(tagName)
+    }
+    var tagTerms = searchTerms(tagQuery)
+    var tagMatches = availableTags.filter(function (name) {
+      var haystack = name.toLowerCase()
+      return tagTerms.every(function (queryTerm) { return haystack.indexOf(queryTerm) >= 0 })
+    })
+    var tagListId = 'dsh-inquiry-tag-options'
+    function openTagPicker() {
+      setTagQuery('')
+      setTagActive(0)
+      setTagOpen(true)
+    }
+    function closeTagPicker() {
+      setTagOpen(false)
+      setTagQuery('')
+      setTagActive(0)
+    }
+    function onTagKeyDown(event) {
+      var key = event.key
+      if (!key) return
+      if (key === 'Escape') {
+        if (event.preventDefault) event.preventDefault()
+        closeTagPicker()
+        return
+      }
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        if (event.preventDefault) event.preventDefault()
+        if (!tagOpen) {
+          openTagPicker()
+          return
+        }
+        if (!tagMatches.length) return
+        setTagActive(function (index) {
+          if (key === 'ArrowDown') return (index + 1) % tagMatches.length
+          return (index - 1 + tagMatches.length) % tagMatches.length
+        })
+        return
+      }
+      if (key === 'Enter' && !event.isComposing && !(event.nativeEvent && event.nativeEvent.isComposing)) {
+        if (event.preventDefault) event.preventDefault()
+        if (!tagOpen) {
+          openTagPicker()
+          return
+        }
+        var picked = tagMatches[tagActive]
+        if (picked) addDomain(picked)
+        setTagQuery('')
+        setTagActive(0)
+        setTagOpen(true)
+      }
+    }
+    function onTagBlur(event) {
+      var currentTarget = event && event.currentTarget
+      var related = event && event.relatedTarget
+      if (currentTarget && related && typeof currentTarget.contains === 'function' && currentTarget.contains(related)) return
+      closeTagPicker()
+    }
+    var tagChips = domains.length ? React.createElement('div', { key: 'chips', className: 'dsh-inquiry-picker-chips' }, domains.map(function (name) {
+      return React.createElement('span', { key: 'chip-' + name, className: 'dsh-inquiry-tag-chip' }, [
+        React.createElement('span', { key: 'text', className: 'dsh-inquiry-tag-chip-text' }, name),
+        React.createElement('button', {
+          key: 'remove', type: 'button', className: 'dsh-inquiry-tag-chip-remove',
+          'aria-label': '移除标签 ' + name, title: '移除标签「' + name + '」',
+          onMouseDown: function (event) { if (event.preventDefault) event.preventDefault() },
+          onClick: function () { removeDomain(name) },
+        }, '×'),
+      ])
+    })) : null
+    var tagRow = React.createElement('div', {
+      key: 'tags', className: 'dsh-inquiry-picker dsh-inquiry-tag-picker' + (tagOpen ? ' is-open' : ''), 'data-picker': 'tags', onBlur: onTagBlur,
+    }, [
+      tagChips,
+      React.createElement('div', { key: 'control', className: 'dsh-inquiry-picker-control' }, [
+        React.createElement('input', {
+          key: 'input', type: 'search', role: 'combobox', className: 'dsh-inquiry-picker-input',
+          'aria-label': '领域标签', 'aria-expanded': tagOpen ? 'true' : 'false',
+          'aria-controls': tagOpen ? tagListId : undefined, 'aria-autocomplete': 'list',
+          'aria-activedescendant': tagOpen && tagMatches[tagActive] ? tagListId + '-option-' + tagActive : undefined,
+          autoComplete: 'off', placeholder: domains.length ? '继续搜索或添加标签…' : '搜索标签…', value: tagQuery,
+          onFocus: function () { if (!tagOpen) openTagPicker() },
+          onClick: function () { if (!tagOpen) openTagPicker() },
+          onChange: function (event) { if (!tagOpen) setTagOpen(true); setTagQuery(event.target.value); setTagActive(0) },
+          onKeyDown: onTagKeyDown,
+        }),
+        React.createElement('span', { key: 'caret', className: 'dsh-inquiry-picker-caret', 'aria-hidden': 'true' }, tagOpen ? '▴' : '▾'),
+      ]),
+      tagOpen ? React.createElement('div', { key: 'menu', className: 'dsh-inquiry-picker-menu' },
+        tagMatches.length ? React.createElement('ul', { key: 'list', id: tagListId, role: 'listbox', 'aria-label': '可选标签', className: 'dsh-inquiry-picker-list' },
+          tagMatches.map(function (name, index) {
+            var isSelected = domains.indexOf(name) >= 0
+            return React.createElement('li', { key: 'tag-' + name, role: 'presentation' }, React.createElement('button', {
+              id: tagListId + '-option-' + index, type: 'button', role: 'option', tabIndex: -1,
+              className: 'dsh-inquiry-picker-option' + (isSelected ? ' is-selected' : '') + (index === tagActive ? ' is-active' : ''),
+              'aria-selected': isSelected ? 'true' : 'false', 'aria-disabled': isSelected ? 'true' : undefined,
+              disabled: isSelected,
+              onMouseDown: function (event) { if (event.preventDefault) event.preventDefault() },
+              onMouseEnter: function () { setTagActive(index) },
+              onClick: function () {
+                if (isSelected) return
+                addDomain(name)
+                setTagQuery('')
+                setTagActive(0)
+                setTagOpen(true)
+              },
+            }, [
+              React.createElement('span', { key: 'mark', className: 'dsh-inquiry-picker-check', 'aria-hidden': 'true' }, isSelected ? '✓' : ''),
+              React.createElement('span', { key: 'text', className: 'dsh-inquiry-picker-option-text' }, name),
+            ]))
+          }))
+        : React.createElement('div', { key: 'empty', className: 'dsh-inquiry-picker-empty', role: 'status' },
+          availableTags.length ? '没有匹配标签' : '还没有可筛选的标签')) : null,
+    ])
     var setField = null
     if (sets.length > 0) {
       var setButtons = [React.createElement('button', {
@@ -1633,12 +1913,8 @@
       parts.length ? React.createElement('div',{key:'parts-hint',className:'dsh-inquiry-mode-note'},
         '选择读法或取消全部选项即可恢复。') : null,
       sideField('scope', '范围', scopeRow),
-      sideField('domain', '标签 · ⁺ 表示自动补充', React.createElement('select', {
-        key:'tags', className:'dsh-inquiry-session-select','aria-label':'领域标签', value:domain[0],
-        onChange:function(event){domain[1](event.target.value)}
-      }, [''].concat(tags[0] || []).map(function(name){
-        return React.createElement('option', {key:name,value:name}, name || '全部标签')
-      }))),
+      sideField('domain', '标签 · ⁺ 表示自动补充', tagRow),
+      React.createElement('div', { key: 'tags-hint', className: 'dsh-inquiry-mode-note' }, '可连续添加标签；多个标签须同时命中。'),
       setField,
     ])
 
@@ -1709,7 +1985,7 @@
           React.createElement('button',{type:'button',className:'dsh-inquiry-viewer-tab',disabled:!currentView.truncated || !tags[0],onClick:function(){navigate(offset+PAGE_SIZE)}},'下一页')))
       }
       if (groups.length === 0) {
-        body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, parts.length ? '当前范围没有所选内容。试试其他标签或读法。' : term[0] || domain[0] ? '没有匹配记录，试试减少关键词或清除标签。' : pending ? '当前范围内没有待继续的问题。' : (focusObject || questionSet || sessionId) ? '此范围内还没有记录，试试切换到全部会话。' : '还没有学习记录。在求索模式提出问题，记录后回到这里刷新即可。'))
+        body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, parts.length ? '当前范围没有所选内容。试试其他标签或读法。' : term[0] || domains.length ? '没有匹配记录，试试减少关键词或清除标签。' : pending ? '当前范围内没有待继续的问题。' : (focusObject || questionSet || sessionId) ? '此范围内还没有记录，试试切换到全部会话。' : '还没有学习记录。在求索模式提出问题，记录后回到这里刷新即可。'))
       }
       for (var gi = 0; gi < groups.length; gi++) body.push(renderGroup(groups[gi], gi))
       if (depth === 'map') {
@@ -1727,8 +2003,7 @@
       React.createElement('input',{type:'search','aria-label':'搜索学习记录',maxLength:300,
         placeholder:'搜索记录、原话、结果或根据，空格分词',value:search[0],
         onChange:function(e){search[1](e.target.value)},
-        onKeyDown:function(e){if(e.key==='Enter' && !e.nativeEvent.isComposing) term[1](e.target.value.trim())}}),
-      domain[0] && React.createElement('button',{type:'button',className:'dsh-inquiry-filter-chip',onClick:function(){domain[1]('')}},domain[0]+' ×'))
+        onKeyDown:function(e){if(e.key==='Enter' && !e.nativeEvent.isComposing) term[1](e.target.value.trim())}}))
     var mainChildren = [searchBar,mainHead].concat(body)
     if (counts) {
       var footText = '线 ' + (Number(counts.lines) || 0)

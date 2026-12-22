@@ -35,9 +35,10 @@ function setList(rows) {
 /**
  * 把原始行整理成视图模型。
  * @param {{sessions: object[], lines: object[], grounds: object[], links: object[]}} rows
- * @param {{axis?: string, depth?: string, domain?: string, sessionId?: string, setId?: string,
+ * @param {{axis?: string, depth?: string, domain?: string|string[], domains?: string[], sessionId?: string, setId?: string,
  *   object?: string, filter?: string, query?: string, compact?: boolean, parts?: string[], offset?: number, k?: number, now?: number}} options
  *   object：按对象精确匹配（===）；filter：只有 'pending' 生效，默认不筛。
+ *   domains/domain（字符串或数组）：取交集并去重。
  */
 export function buildView(rows, options = {}) {
   const axis = VIEW_AXES.includes(options.axis) ? options.axis : 'qa'
@@ -45,7 +46,12 @@ export function buildView(rows, options = {}) {
   const parts = Array.isArray(options.parts)
     ? ['question','ground','connection','result'].filter(key => options.parts.includes(key)) : []
   const depth = parts.length ? 'argument' : VIEW_DEPTHS.includes(options.depth) ? options.depth : 'index'
-  const domain = text(options.domain)
+  const selectedDomains = []
+  for (const input of [options.domains, options.domain]) for (const value of Array.isArray(input) ? input : [input]) {
+    const name = text(value).trim()
+    if (name && !selectedDomains.includes(name)) selectedDomains.push(name)
+  }
+  const hasDomains = (item) => selectedDomains.every((name) => item.domains.includes(name))
   const sessionId = text(options.sessionId)
   const setId = text(options.setId)
   const object = text(options.object)
@@ -106,7 +112,7 @@ export function buildView(rows, options = {}) {
     const related = new Set((rows.lines ?? []).filter(l => l.sessionId === sessionId && l.status !== 'superseded').map(l => l.questionId))
     questions = questions.filter(q => q.sessionId === sessionId || related.has(q.id))
   }
-  if (domain !== '') questions = questions.filter((question) => question.domains.includes(domain))
+  if (selectedDomains.length) questions = questions.filter(hasDomains)
   if (setQuestions !== null) questions = questions.filter((question) => setQuestions.has(question.id))
   if (object !== '') questions = questions.filter((question) => question.object === object)
 
@@ -163,7 +169,7 @@ export function buildView(rows, options = {}) {
   // 被取代的线不再进入视图；它的历史仍在库里，用 inquiry_read 看。
   all = all.filter((line) => line.status !== 'superseded' && !replaced.has(line.questionId))
   if (sessionId !== '') all = all.filter(line => line.sessionId === sessionId || questionById.get(line.questionId)?.sessionId === sessionId)
-  if (domain !== '') all = all.filter((line) => line.domains.includes(domain))
+  if (selectedDomains.length) all = all.filter(hasDomains)
   if (setQuestions !== null) all = all.filter((line) => line.questionId !== '' && setQuestions.has(line.questionId))
   if (object !== '') all = all.filter((line) => line.object === object)
 
@@ -250,7 +256,7 @@ export function buildView(rows, options = {}) {
     confirmed: viewLines.filter((line) => line.status === 'confirmed').length,
     rejected: viewLines.filter((line) => line.status === 'rejected').length,
   }
-  const scope = { domain, sessionId, setId, object, filter, query, ...(parts.length ? {parts} : {}) }
+  const scope = { domain: selectedDomains.join('、'), domains: selectedDomains, sessionId, setId, object, filter, query, ...(parts.length ? {parts} : {}) }
 
   const entry = (line) => {
     const base = {

@@ -10,8 +10,8 @@
 
 Inquiry adds a learning mode (求索模式), a shared local library and a learning view (学习视图) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-662-126555)](.github/workflows/ci.yml)
+[![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -116,7 +116,7 @@ Open **学习视图** in the DSH sidebar. The actual client below uses synthetic
 
 | Goal | In the Chinese interface |
 | --- | --- |
-| Find a particular step | Search saved excerpts, objects, explanations and grounds. All space-separated terms must match. Combine a session, question set, tag and object |
+| Find a particular step | Search saved excerpts, objects, explanations and grounds. All space-separated terms must match. 范围 and 标签 are searchable too: keep adding tags without duplicates, and a record must contain every selected tag. Combine a session, question set, tag and object |
 | Change the order | Group by time (时间), reply (问答), follow-up (追问) or topic (主题). Follow-ups use explicit links. The topic index folds alternative explanations together |
 | Choose a reading mode | 地图 gives a primary-tag overview. 索引 locates entries. 论证 shows the reasoning. 发生 adds original wording, intentions, attempts, hints and responses |
 | Approach a record from several fields | A primary tag gives it one place on the map. Every related tag remains searchable. ⁺ marks inferred tags |
@@ -173,6 +173,6 @@ You can ask for these operations in ordinary language. The names below are usefu
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for nine suites with 662 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for nine suites with 687 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement](docs/INTENT.md) · [Data and tools](docs/DETAIL.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

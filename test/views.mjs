@@ -154,7 +154,6 @@ try {
   check('session filter keeps only matching lines', bySession.counts.lines === 1 && bySession.counts.sessions === 1)
   const missing = buildView(base, { domain: '不存在' })
   check('unknown domain is empty, not an error', missing.counts.lines === 0 && missing.groups.length === 0)
-
   const one = buildView(base, { axis: 'qa', k: 1 })
   check('k truncates and reports it', one.entries.length === 1 && one.truncated === true, JSON.stringify({ n: one.entries.length, t: one.truncated }))
 

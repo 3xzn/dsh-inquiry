@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.2.2] — 2026-12-22
+
+- Made 范围 and 标签 searchable in place. Scope searches session topics, times and ids; remaining options update as you type, with arrow keys, Enter and Escape supported.
+- Tag filtering now accepts multiple tags as removable chips. The picker stays open while you add more, marks already selected tags, ignores duplicate additions, and sends the selection as repeated `domain` parameters.
+- Multiple selected tags intersect: a record must contain every selected tag, and repeated tags are deduplicated in the view model and host route. Existing single-tag callers remain compatible.
+- Added client, route, view-model and browser coverage for search, keyboard selection, repeated parameters and duplicate prevention. Refreshed the README screenshot. Database schema remains at version 6.
+
 ## [1.2.1] — 2026-12-22
 
 - Rewrote both introductions around learner-directed study, the distinction between understanding a proof and discovering an idea, and the teaching choices that carry across sessions.

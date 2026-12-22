@@ -112,7 +112,7 @@ export function createActionRoute(source, loadSession) {
           offset: Math.min(10000000, Number(url.searchParams.get('offset'))||0),
           axis: url.searchParams.get('axis') ?? undefined,
           depth: url.searchParams.get('depth') ?? undefined,
-          domain: url.searchParams.get('domain') ?? undefined,
+          domains: url.searchParams.getAll('domain'),
           setId: url.searchParams.get('set') ?? undefined,
           sessionId: scope,
           object: url.searchParams.get('object'),

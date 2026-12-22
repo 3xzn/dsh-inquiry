@@ -1,6 +1,23 @@
 import { buildView, renderView } from '../view.js'
 
 export function checkFilters({ mem, rows, check, base, q1, l1, q4, rendered }) {
+  const q3 = base.questions.find((question) => question.question === '协议逆向从哪一层起手？')
+  const multiDomain = buildView(base, { domains: ['逆向工程', '协议逆向'] })
+  check('multiple selected tags require every tag',
+    multiDomain.counts.lines === 1 && multiDomain.entries.length === 1 && multiDomain.entries[0].questionId === q3.id
+      && multiDomain.scope.domains.join('|') === '逆向工程|协议逆向',
+    JSON.stringify({ counts: multiDomain.counts, scope: multiDomain.scope }))
+  const partialDomain = buildView(base, { domains: ['数学分析', '协议逆向'] })
+  check('a record missing one selected tag is excluded', partialDomain.counts.lines === 0 && partialDomain.entries.length === 0)
+  const duplicateDomains = buildView(base, { domains: ['逆向工程', '协议逆向', '逆向工程'], domain: '协议逆向' })
+  check('duplicate selected tags are ignored in the view scope and results',
+    duplicateDomains.scope.domains.join('|') === '逆向工程|协议逆向' && duplicateDomains.counts.lines === 1,
+    JSON.stringify(duplicateDomains.scope))
+  const arrayDomain = buildView(base, { domain: ['逆向工程', '协议逆向'] })
+  check('domain also accepts an array for existing callers', arrayDomain.counts.lines === 1 && arrayDomain.scope.domain === '逆向工程、协议逆向')
+  const multiMap = buildView(base, { depth: 'map', domains: ['逆向工程', '协议逆向'] })
+  check('multi-tag filtering also applies to the map', multiMap.counts.lines === 1 && multiMap.groups.length === 1 && multiMap.groups[0].key === '计算机科学')
+
   // 6) qa：未答问题出现（kind:'question' / status:'unanswered'）；每条线与所有档都保留 questionId/sourceKind。
   for (const depth of ['index', 'argument', 'genesis']) {
     const view = buildView(base, { axis: 'qa', depth })

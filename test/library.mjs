@@ -79,6 +79,12 @@ try {
   check('map counts an alias-rich question under one primary group',map.view.groups.length===1 && map.view.groups[0].key==='数学' && map.view.groups[0].count===2 && map.view.groups[0].objects.length===1)
   const filtered=(await view({domain:'计算复杂度',parts:'question,ground'})).view
   check('combined selection keeps alternatives',filtered.entries.length===1 && filtered.entries[0].alternatives.length===1 && filtered.entries[0].grounds[0].id===ground.id)
+  const bothTags=await (await get('view?axis=topic&compact=1&domain='+encodeURIComponent('计算复杂度')+'&domain='+encodeURIComponent('数学'))).json()
+  check('HTTP view intersects repeated domain tags',
+    bothTags.view.scope.domains.join('|')==='计算复杂度|数学' && bothTags.view.counts.lines===2 && bothTags.view.entries.length===1,
+    JSON.stringify(bothTags.view.scope))
+  const missingTag=await (await get('view?domain='+encodeURIComponent('计算复杂度')+'&domain='+encodeURIComponent('不存在'))).json()
+  check('HTTP view excludes records missing a selected tag',missingTag.view.counts.lines===0)
   const grounds=(await view({parts:'ground',k:1})).view
   check('empty rows excluded before paging',grounds.entries.length===1 && !grounds.truncated && grounds.counts.questionEvents===1)
   check('question-only includes answer-only records', (await view({parts:'question'})).view.entries.length===2)
