@@ -137,14 +137,14 @@ try {
   check('a question without follows is marked 未标追问', lone.subtitle === '未标追问', JSON.stringify(lone.subtitle))
   check('followup counts questions and chains', follow.counts.questionEvents === 4 && follow.counts.chains === 2 && follow.counts.unanswered === 1, JSON.stringify(follow.counts))
   const chainText = renderView(follow)
-  check('reference view renders the chain with indentation', chainText.includes('## 追问链') && chainText.includes('问：紧界是多少') && chainText.includes('未答'))
+  check('reference view renders the chain with indentation', chainText.includes('## 追问链') && chainText.includes('记录：紧界是多少') && chainText.includes('未答'))
 
   const topic = buildView(base, { axis: 'topic', depth: 'index' })
-  check('topic groups by first domain', topic.groups.map((group) => group.title).sort().join(',') === '数学分析,逆向工程', JSON.stringify(topic.groups.map((group) => group.title)))
+  check('topic groups by primary domain', topic.groups.map((group) => group.title).sort().join(',') === '数学,计算机科学', JSON.stringify(topic.groups.map((group) => group.title)))
 
   const map = buildView(base, { depth: 'map' })
   const mathGroup = map.groups.find((group) => group.label === '数学分析')
-  check('map lists domains with counts', map.groups.length === 3 && mathGroup.count === 2, JSON.stringify(map.groups))
+  check('map lists domains with counts', map.groups.length === 5 && mathGroup.count === 2 && map.groups.some(g=>g.label==='数学'), JSON.stringify(map.groups))
   check('map lists sessions', map.sessions.length === 2 && map.sessions.every((session) => session.lines > 0))
   check('map has no entries', map.entries.length === 0)
 

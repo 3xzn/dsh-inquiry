@@ -77,6 +77,7 @@ export function renderView(view) {
   if (view.scope.domain !== '') scope.push(`领域：${view.scope.domain}`)
   if (view.scope.sessionId !== '') scope.push(`会话：${view.scope.sessionId}`)
   if (view.scope.setId !== undefined && view.scope.setId !== '') scope.push(`问题集：${view.scope.setId}`)
+  if (view.scope.query) scope.push('检索：'+view.scope.query)
   if (view.scope.object !== undefined && view.scope.object !== '') scope.push(`对象：${view.scope.object}`)
   if (view.scope.filter === 'pending') scope.push('只看待处理（pending）')
   lines.push(`范围：${scope.length > 0 ? scope.join('｜') : '全部会话与领域'}`)
@@ -110,7 +111,7 @@ export function renderView(view) {
     lines.push('', '## 追问链')
     if (view.groups.length === 0) lines.push('- （这个范围里还没有疑问）')
     const pushItem = (item, indent, tag) => {
-      lines.push(`${indent}- ${tag}问：${item.question}`)
+      lines.push(`${indent}- ${tag}记录：${item.question}`)
       const pad = `${indent}  `
       lines.push(`${pad}果：${item.result || '（还没写结果）'}`)
       if (view.depth !== 'index') {
@@ -157,7 +158,7 @@ export function renderView(view) {
         ? `${item.time} · ${item.sessionTopic || '未标主题'} · ${item.object || '未标对象'}`
         : (item.object || item.question)
       lines.push(`- ${head}`)
-      lines.push(`  问：${item.question}`)
+      lines.push(`  记录：${item.question}`)
       lines.push(`  来源：${sourceKindText(item.sourceKind)}`)
       if (view.depth !== 'genesis' || item.result !== '') lines.push(`  果：${item.result || '（还没写结果）'}`)
       if (view.depth !== 'index') {

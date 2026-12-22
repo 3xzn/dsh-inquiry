@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const SUITES = ['client-entry', 'contract', 'selfcheck', 'wirecheck', 'actions', 'views', 'migration-v4', 'continuity']
+const SUITES = ['client-entry', 'contract', 'selfcheck', 'wirecheck', 'actions', 'views', 'migration-v4', 'continuity', 'library']
 
 function run(file) {
   try {

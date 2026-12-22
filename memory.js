@@ -20,6 +20,8 @@ import { createRecall, provenance } from './recall.js'
  * - 库里不存路径、等级、进度、计划；这些由他或别的插件管。
  */
 
+import { topicsFor } from './topics.js'
+import { readGraph } from './library.js'
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -298,6 +300,7 @@ function toRow(row) {
   for (const key of JSON_FIELDS) {
     if (key in out) out[key] = parseJson(out[key], [])
   }
+  if ('domains' in out) Object.assign(out,topicsFor(out))
   return out
 }
 
@@ -1473,7 +1476,7 @@ export function openMemory(options = {}) {
     const t = String(text ?? '')
     const known = new Set()
     for (const r of db.prepare('SELECT domains FROM events UNION SELECT domains FROM methods').all()) {
-      for (const d of parseJson(r.domains, [])) known.add(d)
+      for (const d of topicsFor(r).domains) known.add(d)
     }
     for (const r of db.prepare("SELECT DISTINCT topic FROM portrait WHERE topic<>''").all()) known.add(r.topic)
     let best = ''
@@ -1613,11 +1616,20 @@ export function openMemory(options = {}) {
    * 把本轮新写的 answer 事件绑到最终 assistant message id。
    * 只绑 message_id 仍为空的 answer；legacy 线与显式绑过的行不动。
    */
-  function bindAnswerEventsToMessage(sessionId, messageId, afterRowId = 0) {
+  function bindAnswerEventsToMessage(sessionId, messageId, afterRowId = 0, prompts = []) {
     const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     if (sid === '' || mid === '') return 0
     const floor = Number.isFinite(Number(afterRowId)) ? Math.max(0, Math.floor(Number(afterRowId))) : 0
+    // 只在同轮的原话与唯一一条真实用户消息吻合时留下定位编号。
+    if (prompts.length) {
+      const fresh=db.prepare("SELECT id,quote FROM events WHERE session_id=? AND rowid>? AND kind='utterance' AND message_id=''").all(sid,floor)
+      const bind=db.prepare("UPDATE events SET message_id=? WHERE id=? AND message_id=''")
+      for (const row of fresh) {
+        const matches=prompts.filter(p=>p.id && row.quote && (p.text.trim()===row.quote || (row.quote.length>=8 && p.text.includes(row.quote))))
+        if (matches.length===1) bind.run(matches[0].id,row.id)
+      }
+    }
     const result = db.prepare(`
       UPDATE events
       SET message_id = ?
@@ -1942,11 +1954,12 @@ export function openMemory(options = {}) {
     // 追问链要读疑问本身，包括还没回答、还没建线的那条；line 只是挂在疑问上的成果。
     const questions = db.prepare(`
       SELECT id, at, session_id AS sessionId, question, object, object_type AS objectType,
-             quote, intent, domains, follows, supersedes, source_kind AS sourceKind, needs_review AS needsReview
+             quote, intent, domains, follows, supersedes, source_kind AS sourceKind, needs_review AS needsReview,
+             (SELECT quote FROM events u WHERE u.id=events.source_event) AS sourceQuote
       FROM events WHERE kind = 'question' ORDER BY at ASC, rowid ASC
     `).all()
     const answers = db.prepare(`
-      SELECT id, answer_to AS questionId, session_id AS sessionId, at, result
+      SELECT id, answer_to AS questionId, session_id AS sessionId, at, result, connection, quote, response, situation, grounds, open
       FROM events WHERE kind = 'answer' ORDER BY at ASC, rowid ASC
     `).all()
     const lines = db.prepare(`
@@ -2049,6 +2062,7 @@ export function openMemory(options = {}) {
 
   return {
     dbPath,
+    graph:opts=>readGraph(db,opts),
     migration,
     recordEvent,
     recordPortrait,

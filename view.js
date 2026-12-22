@@ -11,20 +11,10 @@
 export const VIEW_AXES = ['time', 'qa', 'followup', 'topic']
 export const VIEW_DEPTHS = ['map', 'index', 'argument', 'genesis']
 
+import { topicsFor } from './topics.js'
 import { buildChains } from './view-chains.js'
 import { text, dayKey, clock } from './view-format.js'
 export { AXIS_LABELS, DEPTH_LABELS, renderView } from './view-format.js'
-
-function domainsOf(line) {
-  const raw = text(line.domains)
-  if (raw === '') return []
-  try {
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.map((item) => text(item)).filter(Boolean) : []
-  } catch {
-    return []
-  }
-}
 
 function questionOf(line) {
   return text(line.question) || text(line.object) || text(line.quote) || '（这条线没写疑问）'
@@ -46,7 +36,7 @@ function setList(rows) {
  * 把原始行整理成视图模型。
  * @param {{sessions: object[], lines: object[], grounds: object[], links: object[]}} rows
  * @param {{axis?: string, depth?: string, domain?: string, sessionId?: string, setId?: string,
- *   object?: string, filter?: string, k?: number, now?: number}} options
+ *   object?: string, filter?: string, query?: string, compact?: boolean, offset?: number, k?: number, now?: number}} options
  *   object：按对象精确匹配（===）；filter：只有 'pending' 生效，默认不筛。
  */
 export function buildView(rows, options = {}) {
@@ -58,6 +48,9 @@ export function buildView(rows, options = {}) {
   const object = text(options.object)
   const filter = text(options.filter) === 'pending' ? 'pending' : ''
   const k = Number.isFinite(Number(options.k)) ? Math.max(1, Math.min(200, Math.floor(Number(options.k)))) : 60
+  const query=text(options.query).slice(0,300)
+  const terms=query.toLowerCase().split(/\s+/u).filter(Boolean)
+  const offset=Math.max(0, Math.floor(Number(options.offset)||0))
   const now = Number(options.now) || Date.now()
 
   const sessions = new Map()
@@ -82,6 +75,7 @@ export function buildView(rows, options = {}) {
     ? null
     : new Set((rows.setItems ?? []).filter((item) => String(item.setId) === setId).map((item) => String(item.questionId)))
 
+  const answerById=new Map((rows.answers??[]).map(a=>[a.id,a]))
   const answerByQuestion = new Map((rows.answers ?? []).map(a => [text(a.questionId), a]))
   const allQuestions = (rows.questions ?? []).map((row) => ({
     id: String(row.id),
@@ -92,12 +86,14 @@ export function buildView(rows, options = {}) {
     objectType: text(row.objectType),
     quote: text(row.quote),
     intent: text(row.intent),
-    domains: domainsOf(row),
+    sourceQuote: text(row.sourceQuote),
+    ...topicsFor(row),
     follows: text(row.follows),
     sourceKind: text(row.sourceKind),
     needsReview: Number(row.needsReview) === 1,
     answer: answerByQuestion.get(String(row.id)),
   }))
+  const questionByRawId=new Map((rows.questions??[]).map(q=>[String(q.id),q]))
   const questionById = new Map(allQuestions.map((question) => [question.id, question]))
 
   // 显式选定问题集可回看原问题。普通回看使用当前表述。
@@ -149,7 +145,7 @@ export function buildView(rows, options = {}) {
       intent: text(row.intent),
       situation: text(row.situation),
       response: text(row.response),
-      domains: domainsOf(row),
+      ...topicsFor(questionByRawId.get(questionId) ?? row),
       sessionId: String(row.sessionId),
       sessionTopic: text(session.topic),
       messageId: text(row.messageId),
@@ -197,8 +193,26 @@ export function buildView(rows, options = {}) {
     const lines = linesByQuestionAll.get(question.id) ?? []
     return (lines.length === 0 && !question.answer) || lines.some((line) => line.pending)
   }
-  const viewQuestions = filter === 'pending' ? questions.filter(questionIsPending) : questions
-  const viewLines = filter === 'pending' ? all.filter((line) => line.pending) : all
+  let viewQuestions = filter === 'pending' ? questions.filter(questionIsPending) : questions
+  let viewLines = filter === 'pending' ? all.filter((line) => line.pending) : all
+
+  // 在分组、分页、详略投影前检索，避免索引档或第 201 条以后的内容无法命中。
+  if (terms.length) {
+    const match=(q,l)=>{
+      const answer=l?answerById.get(l.answerId):q?.answer
+      const domains=l?.domains??q?.domains??[]
+      const haystack=[q?.id,q?.question,q?.quote,q?.sourceQuote,q?.intent,q?.object,q?.objectType,
+        ...domains, domains[0] || '未标领域',sessions.get(q?.sessionId)?.topic,l?.id,l?.question,l?.sessionTopic,
+        l?.object,l?.connection,l?.result,l?.response,l?.situation,l?.openText,answer?.result,answer?.quote,
+        answer?.connection,answer?.grounds,answer?.response,answer?.situation,answer?.open,
+        ...(l?.grounds??[]).flatMap(g=>[g.content,g.source]),...(l?.links??[]).map(link=>link.note)]
+        .filter(Boolean).join(' ').toLowerCase()
+      return terms.every(term=>haystack.includes(term))
+    }
+    viewLines=viewLines.filter(l=>match(questionById.get(l.questionId),l))
+    const ids=new Set(viewLines.map(l=>l.questionId))
+    viewQuestions=viewQuestions.filter(q=>ids.has(q.id)||(!linesByQuestionAll.has(q.id)&&match(q)))
+  }
 
   const lineById = new Map(viewLines.map((line) => [line.id, line]))
   const linesByQuestion = new Map()
@@ -223,7 +237,7 @@ export function buildView(rows, options = {}) {
     confirmed: viewLines.filter((line) => line.status === 'confirmed').length,
     rejected: viewLines.filter((line) => line.status === 'rejected').length,
   }
-  const scope = { domain, sessionId, setId, object, filter }
+  const scope = { domain, sessionId, setId, object, filter, query }
 
   const entry = (line) => {
     const base = {
@@ -238,6 +252,7 @@ export function buildView(rows, options = {}) {
       result: resultOf(line),
       status: line.status,
       questionId: line.questionId,
+      primaryDomain: line.primaryDomain, domains: line.domains, inferredDomains: line.inferredDomains,
       sourceKind: line.sourceKind,
       pending: line.pending === true,
       pendingReasons: line.pendingReasons ?? [],
@@ -289,6 +304,8 @@ export function buildView(rows, options = {}) {
       result: text(question.answer?.result),
       status: question.answer ? 'answerOnly' : 'unanswered',
       questionId: question.id,
+      answerId: text(question.answer?.id),
+      primaryDomain: question.primaryDomain, domains: question.domains, inferredDomains: question.inferredDomains,
       sourceKind: question.sourceKind,
       lineId: '',
       level: 0,
@@ -364,7 +381,7 @@ export function buildView(rows, options = {}) {
 
   // 追问轴读的是疑问之间的 follows 边，不是按 object 聚合（0.7.0 的「追问」名不副实）。
   if (axis === 'followup') {
-    return buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, axis, depth, now, rows, setList, resultOf })
+    return buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, offset, axis, depth, now, rows, setList, resultOf })
   }
 
   const sorted = [
@@ -377,18 +394,35 @@ export function buildView(rows, options = {}) {
     byKey.get(key).entries.push(item)
   }
 
+  // 先按记录编号折叠再分页。相同文字的不同学习经历仍各占一条。
+  const shown = new Map()
   for (const { item, domains, key } of sorted) {
     if (axis === 'time') push(item.date, item.date, item)
     else if (axis === 'qa') push(key, item.time + ' · ' + (item.sessionTopic || '未标主题'), item, { subtitle: item.object })
     else {
       const domain = domains[0] || '未标领域'
+      if (options.compact && depth==='index' && item.questionId) {
+        const first=shown.get(item.questionId)
+        if (first) {
+          ;(first.alternatives ??= []).push(item)
+          continue
+        }
+        shown.set(item.questionId,item)
+      }
       push(domain, domain, item)
     }
   }
 
+  let skip = offset
   let used = 0
   let truncated = false
   for (const [key, group] of [...byKey.entries()]) {
+    if (skip >= group.entries.length) {
+      skip -= group.entries.length
+      byKey.delete(key)
+      continue
+    }
+    if (skip) { group.entries=group.entries.slice(skip); skip=0 }
     const room = k - used
     if (room <= 0) {
       truncated = true

@@ -1,6 +1,6 @@
 import { text, clock, dayKey } from './view-format.js'
 
-export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, axis, depth, now, rows, setList, resultOf }) {
+export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, offset=0, axis, depth, now, rows, setList, resultOf }) {
   const byId = new Map(viewQuestions.map((question) => [question.id, question]))
   const resolveParent = (question) => {
     if (question.follows === '') return { parent: '', via: '', ambiguous: false, candidates: [] }
@@ -67,7 +67,7 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
       questionId: question.id,
       sourceKind: question.sourceKind,
       needsReview: question.needsReview,
-      domains: question.domains,
+      domains: question.domains, primaryDomain: question.primaryDomain, inferredDomains: question.inferredDomains,
       connection: line ? line.connection : '',
       grounds: line ? line.grounds : [],
       open: line ? line.openText : '',
@@ -94,30 +94,17 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
     return { ...main, alternatives }
   }
   const seen = new Set()
-  const skipped = new Set()
-  let budgetHit = false
-  const skipSubtree = (question) => {
-    const stack = [question]
-    while (stack.length) {
-      const child = stack.pop()
-      if (seen.has(child.id) || skipped.has(child.id)) continue
-      skipped.add(child.id)
-      for (const next of children.get(child.id) ?? []) stack.push(next)
-    }
-  }
   const chainGroups = []
-  const walk = (question, level, out) => {
-    if (seen.has(question.id) || skipped.has(question.id)) return
-    // 截断时把整棵子树标为 skipped：别把长链的尾巴当成新根。
-    if (out.length >= k) {
-      budgetHit = true
-      skipSubtree(question)
-      return
-    }
-    seen.add(question.id)
-    out.push(entryOf(question, level))
-    for (const child of [...(children.get(question.id) ?? [])].sort((a, b) => a.at - b.at)) {
-      walk(child, level + 1, out)
+  // 排序依据整条链的活动时间，不能随着翻页而改变。显式栈也能处理很长的追问链。
+  const walk = (root, out) => {
+    const stack = [[root,0]]
+    while (stack.length) {
+      const [question,level] = stack.pop()
+      if (seen.has(question.id)) continue
+      seen.add(question.id)
+      out.push(entryOf(question,level))
+      const next = [...(children.get(question.id) ?? [])].sort((a,b)=>a.at-b.at)
+      for (let i=next.length-1;i>=0;i--) stack.push([next[i],level+1])
     }
   }
   const subtitleOf = (root, entries, resolution) => {
@@ -129,9 +116,9 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
     return parts.join('｜')
   }
   for (const root of roots.sort((a, b) => b.at - a.at)) {
-    if (seen.has(root.id) || skipped.has(root.id)) continue
+    if (seen.has(root.id)) continue
     const entries = []
-    walk(root, 0, entries)
+    walk(root, entries)
     if (entries.length === 0) continue
     const resolution = resolutions.get(root.id)
     const group = {
@@ -147,9 +134,9 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
     }
     chainGroups.push(group)
   }
-  // 环（上面从根走不到）：各自成组，不丢。截断时跳过的子树不算环，不再当根。
+  // 环（上面从根走不到）：各自成组，不丢。
   for (const question of viewQuestions) {
-    if (seen.has(question.id) || skipped.has(question.id)) continue
+    if (seen.has(question.id)) continue
     seen.add(question.id)
     chainGroups.push({
       key: question.id,
@@ -161,9 +148,12 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
   }
   chainGroups.sort((a, b) => b.at - a.at)
   let used = 0
-  let truncated = budgetHit
+  let truncated = false
+  let skip=offset
   const kept = []
   for (const group of chainGroups) {
+    if (skip>=group.entries.length) { skip-=group.entries.length; continue }
+    if (skip) { group.entries=group.entries.slice(skip); skip=0 }
     const room = k - used
     if (room <= 0) {
       truncated = true

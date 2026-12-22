@@ -125,7 +125,7 @@ function viewerView(depth, entry, extra = {}) {
 
   clickButton(rt, '待继续')
   let call = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
-  check('viewer: 待继续 passes filter=pending without changing the perspective', call && call.url.includes('filter=pending') && call.url.includes('axis=qa') && call.url.includes('depth=index'))
+  check('viewer: 待继续 passes filter=pending without changing the perspective', call && call.url.includes('filter=pending') && call.url.includes('axis=topic') && call.url.includes('depth=index'))
   check('viewer: a filter change hides the previous result while loading', has(rt.tree, '载入中') && !has(rt.tree, '4n 是怎么来的'))
   rt.resolve(call, 200, { ok: true, view: viewerView('index', baseEntry({ id: 'p1', question: '待继续的问题', pendingReasons: ['rejected'] })) }); await flush()
   check('viewer: the pending filter renders and has a removable chip', has(rt.tree, '待继续的问题') && has(rt.tree, '待继续 ×') && !!walk(rt.tree).find((node) => node.props['aria-label'] === '清除待继续筛选'))
@@ -174,7 +174,7 @@ function viewerView(depth, entry, extra = {}) {
   check('viewer: unanswered questions are shown as 未答', has(rt.tree, '未答：') && has(rt.tree, '追问 · 第 2 层'))
   check('viewer: alternatives list the other lines for a question', has(rt.tree, '其它线 · 1') && has(rt.tree, '同一疑问的另一条线') && has(rt.tree, '另一条结果'))
   check('viewer: index depth still hides argument fields for follow-ups', !has(rt.tree, '连接只在论证档出现'))
-  check('viewer: truncation is announced with the shown count', has(rt.tree, '已截断') && has(rt.tree, '只显示了前 5 条'))
+  check('viewer: truncation is announced with the shown count', has(rt.tree, '下一页') && has(rt.tree, '本页 5 条'))
 
   clickButton(rt, '地图')
   call = pendingCall(rt, 'GET', '/api/dsh-inquiry/view')
@@ -189,7 +189,7 @@ function viewerView(depth, entry, extra = {}) {
   clickButton(rt, '索引')
   check('viewer: leaving map for index shows loading instead of crashing on the old shape', has(rt.tree, '载入中'))
   rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/view'), 200, { ok: true, view: followupView }); await flush()
-  check('viewer: returning from map to index renders the follow-up model again', has(rt.tree, '根问题') && has(rt.tree, '已截断'))
+  check('viewer: returning from map to index renders the follow-up model again', has(rt.tree, '根问题') && has(rt.tree, '下一页'))
 }
 
 }

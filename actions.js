@@ -18,6 +18,8 @@
  * 没有 session 行＝不是问学会话：返回 404，客户端据此不渲染。
  */
 
+import { topicsFor } from './topics.js'
+import { originalFor } from './originals.js'
 import { buildView } from './view.js'
 
 export const ACTION_PATH = '/api/dsh-inquiry'
@@ -64,7 +66,7 @@ function idOf(value) {
  * @param {ReturnType<import('./memory.js').openMemory> | (() => ReturnType<import('./memory.js').openMemory>)} source
  * @returns {{kind: 'prefix', path: string, resource: (request: Request, peer?: unknown) => Promise<Response>}}
  */
-export function createActionRoute(source) {
+export function createActionRoute(source, loadSession) {
   // 宿主行是全局装配的，传入 open() 可以让路由在第一次请求时才碰库。
   const mem = () => (typeof source === 'function' ? source() : source)
   const handler = async (request, peer) => {
@@ -81,6 +83,16 @@ export function createActionRoute(source) {
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
       }
 
+      if (path === `${ACTION_PATH}/v1/graph`) {
+        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        return json(mem().graph(Object.fromEntries(url.searchParams)))
+      }
+      if (path === `${ACTION_PATH}/v1/source`) {
+        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        const record=await originalFor(mem(), idOf(url.searchParams.get('id')), loadSession)
+        return record ? json(record) : fail(404,'找不到这条记录')
+      }
+
       // 参考查看器的数据入口：同一套 view.js 视图模型，客户端只负责画。
       // 不带 sessionId＝全部会话；带了就必须是问学会话，否则 404（客户端据此不显示入口）。
       if (path === `${ACTION_PATH}/view`) {
@@ -94,6 +106,9 @@ export function createActionRoute(source) {
         const scope = url.searchParams.get('scope') === 'all' ? '' : sessionId
         const rows = mem().viewRows()
         const view = buildView(rows, {
+          compact: url.searchParams.get('compact') === '1',
+          query: url.searchParams.get('query'),
+          offset: Math.min(10000000, Number(url.searchParams.get('offset'))||0),
           axis: url.searchParams.get('axis') ?? undefined,
           depth: url.searchParams.get('depth') ?? undefined,
           domain: url.searchParams.get('domain') ?? undefined,
@@ -106,6 +121,11 @@ export function createActionRoute(source) {
         // 主页面没有会话上下文。复用已读取的行，范围选项不随当前筛选消失。
         const result = { ok: true, inquiry: sessionId !== '', view }
         if (url.searchParams.get('sessions') === '1') {
+          const tags = new Set()
+          for (const q of rows.questions) {
+            for (const tag of topicsFor(q).domains) tags.add(tag)
+          }
+          result.domains = [...tags].sort((a,b)=>a.localeCompare(b,'zh'))
           const ids = new Set(rows.questions.map(row => row.sessionId))
           for (const line of rows.lines) ids.add(line.sessionId)
           result.sessionOptions = rows.sessions.filter(row => ids.has(row.id))

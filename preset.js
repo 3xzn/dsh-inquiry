@@ -7,7 +7,7 @@ import { protocolText, reflectionPrompt, dreamPrompt } from './protocol.js'
  *   2. inquiry_record：写事件 / 画像 / 形式案例 / 资料
  *   3. agent/pre-step 注入：首轮画像 + 形式案例；话题切换补一次案例
  *
- * 只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_trace / inquiry_read）
+ * 只读工具（inquiry_portrait / inquiry_methods / inquiry_open / inquiry_graph / inquiry_trace / inquiry_read）
  * 在宿主半边 host.js，所有模式可见。记忆存储与视图在 memory.js。
  */
 
@@ -288,7 +288,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
         portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
         links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
-        domains: { type: 'array', items: { type: 'string' }, description: '学科或领域，如「数学分析」「操作系统」。' },
+        domains: { type: 'array', items: { type: 'string' }, description: '多个有据可查的标签。主学科优先，再列分支、具体主题与交叉语境。例如数学、代数复杂度、计算复杂度、计算机科学。' },
         topic: { type: 'string', description: '仅 portrait：这条画像属于哪个主题（如「数学分析」「图像化」）。' },
         evidence: { type: 'array', items: { type: 'string' }, description: 'portrait 与 method：证据（事件 id 或一句情境）。' },
         supersedes: { type: 'string', description: 'question / portrait / method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。' },
@@ -710,6 +710,7 @@ function buildNote(mem, artifactDir) {
       properties: {
         title: { type: 'string', description: '笔记名（也是文件名前缀）。可省略，默认带时间。' },
         object: { type: 'string', description: '只取这个对象，完整名称匹配。' },
+        query: { type: 'string', description: '搜索原话、对象、解释、根据等，多个关键词用空格分隔。' },
         filter: { type: 'string', enum: ['pending'], description: '待继续：未答、不理解、未决或根据待复核。' },
         axis: { type: 'string', enum: ['time', 'qa', 'followup', 'topic'], description: '主轴，默认 qa。' },
         depth: { type: 'string', enum: ['map', 'index', 'argument', 'genesis'], description: '深度，默认 index。' },
@@ -735,7 +736,7 @@ function buildNote(mem, artifactDir) {
     },
     execute: async (args) => {
       const options = {
-        axis: args?.axis, depth: args?.depth, object: args?.object, filter: args?.filter,
+        axis: args?.axis, depth: args?.depth, object: args?.object, filter: args?.filter, query: args?.query,
         domain: args?.domain, sessionId: args?.sessionId, set: args?.set, k: args?.k,
       }
       const view = buildView(mem.viewRows(), { ...options, setId: options.set })
@@ -834,6 +835,7 @@ export async function apply(ctx, config = {}) {
         turnSeen: false,
         turnOrigin: '',
         turnEventFloor: 0,
+        prompts: [],
         turnSubstantive: false,
         turnSearched: false,
         titleFixed: false,
@@ -959,7 +961,13 @@ export async function apply(ctx, config = {}) {
         }
         state.reflecting = false
         // 新的一轮：记下事件水位；最终 assistant message 提交时，把这一轮写的 answer 绑到它。
-        if (state.turnOrigin !== 'user') state.turnEventFloor = mem.maxEventRowId(sid)
+        if (state.turnOrigin !== 'user') {
+          state.turnEventFloor = mem.maxEventRowId(sid)
+          state.prompts = []
+        }
+        for (const msg of humanMessages) {
+          if (msg.id && !state.prompts.some(p=>p.id===msg.id)) state.prompts.push({id:msg.id,text:textOf(msg)})
+        }
         state.turnOrigin = 'user'
         // 每一轮重新算「这一轮检索过没有」，供 commit 时的软检查用。
         state.turnSearched = false
@@ -1066,8 +1074,9 @@ export async function apply(ctx, config = {}) {
       if (messageId === '') return
 
       // 把这一轮写的 answer 事件绑到这条最终回复；动作栏靠它从 messageId 找到理解线。
-      const bound = mem.bindAnswerEventsToMessage(sid, messageId, state.turnEventFloor)
-      state.turnEventFloor = 0
+      const bound = mem.bindAnswerEventsToMessage(sid, messageId, state.turnEventFloor, state.prompts)
+      state.prompts=[]
+      state.turnEventFloor = mem.maxEventRowId(sid)
       state.lastAssistantMessageId = messageId
       state.replies.push({ id: messageId, prompt: state.lastUserText.slice(0,100), reply: text.slice(0,100) })
       if (state.replies.length > 8) state.replies.shift()
@@ -1118,6 +1127,7 @@ export async function apply(ctx, config = {}) {
       state.agent = agent
       state.turnOrigin = ''
       state.turnEventFloor = 0
+      state.prompts = []
       if (state.reflecting) {
         state.reflecting = false
         state.reflectSince = 0

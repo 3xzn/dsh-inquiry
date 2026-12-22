@@ -2,12 +2,13 @@
  * dsh-inquiry / host.js — 全局只读工具（宿主行）
  *
  * 注册在宿主层，所有模式可见，不注入：inquiry_portrait / inquiry_methods / inquiry_open /
- * inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
+ * inquiry_graph / inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
  *
  * 库是懒打开的：宿主行在每次启动时都会挂载，不该因为学习库暂时不可用而让整个启动多一处失败点；
  * 真正要读的时候才建连接、才做迁移。
  */
 
+import { graphParams } from './library.js'
 import { openMemory, EVENT_KINDS } from './memory.js'
 import { createActionRoute, createActionWrites } from './actions.js'
 import { buildView, renderView, VIEW_AXES, VIEW_DEPTHS } from './view.js'
@@ -39,12 +40,17 @@ export async function apply(ctx, config = {}) {
   // webServer 可能晚于本插件就绪（桌面版把它挂在 webStartup 之后），所以用 ctx.inject 等它出现；
   // 只在 apply 时 ctx.get 一次会拿不到服务，路由就永远不注册、动作栏也就永远拿不到数据。
   // 路由里用惰性 open()，不在启动时碰库。
+  const loadSession = async sid => {
+    const query=ctx.get?.('sessionQuery')
+    if (query?.readSession) return (await query.readSession(sid)).events
+    return ctx.get?.('sessions')?.get(sid)?.snapshotEvents?.() ?? []
+  }
   const registerRoute = (scope) => {
     scope.effect(() => {
       try {
         // 读走 resource（宿主只放行 GET/HEAD），写走 handler（node 风格，支持 POST）。
         // 0.6.2/0.6.3 把写也放在 resource 上，桌面宿主对 POST 直接 405，三个按钮全报「没有保存」。
-        const disposers = [scope.webServer.register(createActionRoute(() => open()))]
+        const disposers = [scope.webServer.register(createActionRoute(() => open(), loadSession))]
         for (const route of createActionWrites(() => open())) disposers.push(scope.webServer.register(route))
         scope.logger?.info?.('dsh-inquiry: 动作栏路由已注册 /api/dsh-inquiry（读 GET + 写 POST）')
         return () => {
@@ -119,6 +125,14 @@ export async function apply(ctx, config = {}) {
   })
 
   register({
+    name:'inquiry_graph',
+    description:'只读学习图 JSON v1。按 query、领域、会话、时间或类型分页读节点和相邻边。id 取单点，neighborOf 取邻居，detail=full 看库内正文。边另一端可能在别页，按 id 继续。时间为毫秒。默认 25 项。',
+    parameters:{type:'object',additionalProperties:false,properties:graphParams},
+    output,
+    execute:async args=>({text:JSON.stringify(open().graph(args))}),
+  })
+
+  register({
     name: 'inquiry_view',
     description:
       '只读学习记忆：把理解线按一条主轴展开。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链：只沿显式 follows 边，含未答的疑问）/ topic（主题）；'
@@ -130,6 +144,7 @@ export async function apply(ctx, config = {}) {
       additionalProperties: false,
       properties: {
         object: { type: 'string', description: '只取这个对象，完整名称匹配。' },
+        query: { type: 'string', description: '搜索原话、对象、解释、根据等，多个关键词用空格分隔。' },
         filter: { type: 'string', enum: ['pending'], description: '待继续：未答、不理解、未决或根据待复核。' },
         axis: { type: 'string', enum: VIEW_AXES, description: '主轴，默认 qa。' },
         depth: { type: 'string', enum: VIEW_DEPTHS, description: '深度，默认 index。' },
@@ -142,7 +157,7 @@ export async function apply(ctx, config = {}) {
     output,
     execute: async (args) => ({
       text: renderView(buildView(open().viewRows(), {
-        object: args.object, filter: args.filter,
+        object: args.object, filter: args.filter, query: args.query,
         axis: args.axis,
         depth: args.depth,
         domain: args.domain,
