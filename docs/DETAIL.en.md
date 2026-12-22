@@ -46,6 +46,10 @@ Use `inquiry_help` in any mode to consult the [agent manual](AGENT.en.md) or [co
 
 Seven other read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
 
+In Inquiry mode, `inquiry_batch` saves up to 24 new events, grounds and lines together using the individual writers. A failed item rolls back the batch. See the [agent manual](AGENT.en.md) for ID references.
+
+Automatic reflection checks receipts and a local index of up to eight new session events. A completion summary retires checked replies from the next automatic index. Manual reflection retains the last eight replies. Look up incomplete or ambiguous history as needed. Schedule, session context and model stay the same. No local inference service is contacted.
+
 In Inquiry mode, `inquiry_record` saves events, portrait entries, cases and materials. `inquiry_ground` and `inquiry_line` preserve explanations and revisions. `inquiry_set` groups questions by reference. `inquiry_note` exports a Markdown snapshot with selection parameters, generation time and source IDs. Rebuilding it reflects the current library. `inquiry_forget` handles requested deletions subject to references and revision checks. Clearing the whole library requires the exact confirmation `DELETE-ALL`.
 
 When enabled, reflection looks for gaps since the previous reflection. Idle review consolidates the portrait and recurring teaching cases. Both consume model calls. Inspect folded maintenance turns or run `/inquiry-reflect` and `/inquiry-dream` yourself. See [settings and recovery](GUIDE.en.md).

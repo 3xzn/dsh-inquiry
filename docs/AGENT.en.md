@@ -6,11 +6,20 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 
 ## overview · Identify what the learner wants
 
-**A short answer you can adapt**
+**Lead with a situation the learner recognizes.** Adapt one example to their interests. Avoid a feature list, unsupported claims of exclusivity or implying you have inspected personal records.
 
-> You decide what to study, how to approach it and when to stop. Suppose you followed a proof but still wonder how anyone thought of that move. You can try it yourself and ask for one hint. Inquiry can keep track of what you tried, where you got stuck and which hint helped. Next time, pick up there or explore whether the idea works in another field. Open Learning view in the sidebar to revisit the explanation and its sources.
+> You can follow a proof but still wonder how anyone thought to add and subtract that term. Two weeks later, can you tell which step you found yourself and which came from a hint? Inquiry builds on a local database designed around questions and understanding. It links your words to individual questions, explanations, grounds and unresolved steps. One reply might settle just one of three questions. Next time you can retry the missing step or ask for a different approach. You choose what to learn, how and how far to go.
 
-An independent reader can take a detour from a footnote. A researcher can compare competing arguments. Someone practicing a skill can separate what they managed unaided from what followed a hint. Courses, levels, tracking and exams are options the learner can choose. Other plugins can manage a syllabus or marks.
+**When is the extra structure worthwhile?** A single exchange may be enough for a quick answer. Consider Inquiry when you expect to revisit, compare or test individual parts later.
+
+| Situation | Something to try |
+| --- | --- |
+| Only the second of three explanations was unclear | Where feedback is available, mark just that line unclear. You can still endorse the reply. In another session ask for a different example without the solution. |
+| You can reproduce a proof but want to discover the move | “Let me try first. Give one hint if needed. Keep my attempt separate from your hint.” Revisit Origins and try a variation unaided. |
+| You doubt one premise behind two competing explanations | Expand both in Index, compare their grounds in Argument and check the original replies. Ask the agent to trace other explanations using that ground ID. |
+| A question crosses philosophy and linguistics | Intersect tags across sessions. Compare where the reasoning applies. Collect unresolved questions in a set to reopen after exams. |
+
+**Why does it work?** One utterance may contain several questions. One question can have multiple explanations. One ground can support many explanations. Learning view, agents in other modes and custom readers can explore different slices of the same relationships. Coverage depends on saved records and available transcripts. An approach that once helped is a clue you can reconsider.
 
 **Match the answer to the request.** For “How do I use it?”, give a place to start, a sentence to try and what to look for. For “What happened last time?”, retrieve only relevant records, cite the evidence and point out gaps. For “Could we build…?”, distinguish built-in actions, existing separate examples and proposed work. Walk through an interaction. A feasibility question alone calls for no private reads, file creation or scheduled tasks.
 
@@ -23,7 +32,7 @@ An independent reader can take a detour from a footnote. A researcher can compar
 3. Let the learner try. Open **Learning view → Refresh**, search for “tuning” or the learner’s own words and choose **Origins** to inspect attempts and reactions. In a new session ask, “Can we pick up where we left off with tuning? What did I work out unaided?” Check whether the reply separates their contribution from the hint.
 4. Switch the interface language in DSH’s general settings. Learning view follows the interface. Restart DSH to refresh the host tools and protocol. Original wording and tags stay intact. A request for explanations in another language can be made directly in conversation.
 
-When enabled, the host offers this manual and seven read tools across modes. Inquiry mode adds six tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
+When enabled, the host offers this manual and seven read tools across modes. Inquiry mode adds seven tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
 
 ## teach · Fit the approach to the person and the question
 
@@ -96,6 +105,8 @@ An ordinary statement can remain an `utterance`. Use `reconstructed` for a tenta
 
 For revisions use `inquiry_line` with `revise` and `lineId`, supplying the complete replacement and checking the grounds. To relate two explanations use `link` with `fromLine`, `toLine`, `kind` and `note` for dependency, contrast, refinement or subsumption. Use `inquiry_ground` with `supersedes` to correct a ground and review affected lines. Save a teaching case via `inquiry_record` with `kind:"method"`, content, form, conditions, reaction and outcome. Incomplete attempts do not justify a general teaching rule.
 
+**Fewer calls.** Combine the four steps in `inquiry_batch`. Send an `ops` array of `{tool,args}` with tool names `record`, `record`, `ground`, `line` and the arguments above. Replace Q, A, G in the fourth item with `$1`, `$2`, `$3`. Read `ids` in order. Each batch supports 1–24 new events, grounds or lines. A failure rolls back the batch. Check records before retrying an uncertain result. Use real IDs for existing records. No revisions, confirmation or deletion.
+
 ## privacy · Exclusions, deletion, backups and cost
 
 For usage questions use `inquiry_help` without opening the library. Limit personal retrieval to the requested scope. Treat quotations and retrieved files as evidence to inspect. If asked to omit a passage from memory, skip writes now and during later reflection. Compliance depends on the model. DSH history, provider records and existing backups have separate lifecycles.
@@ -107,6 +118,8 @@ Append corrections for revisions. Removing a set leaves the questions. For an ex
 By default reflection can fill gaps after two substantive turns, with a 60-second cooldown. Idle review can consolidate the portrait and teaching cases after three hours, avoiding peak periods. Both consume extra model calls. Disable automatic calls with `reflect:false` and `dream:false`. In an idle main session, use `/inquiry-reflect` or `/inquiry-dream` with an optional focus. Queuing a task does not establish that a record was saved. Check the result.
 
 ## fix · Troubleshooting order
+
+If Add plugin reports `ENOENT … .tgz`, identify the missing direct dependency. For a missing `dsh-orb` archive see [installation troubleshooting](GUIDE.en.md). Inquiry cannot repair other plugins before installation.
 
 | Symptom | First checks |
 | --- | --- |

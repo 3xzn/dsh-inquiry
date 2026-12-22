@@ -1,7 +1,7 @@
 {
   "name": "dsh-inquiry",
-  "version": "1.3.2",
-  "description": "问学 · Inquiry for DeepSeek Harness. Direct your own learning across disciplines. Revisit how an idea arose, what supported it and which teaching approaches helped you.",
+  "version": "1.4.0",
+  "description": "问学 · 按疑问找回原话、解释与根据，跨会话接着自己的尝试学。Inquiry for DeepSeek Harness connects questions, replies and grounds in a local database. Compare explanations or resume before a hint.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -34,6 +34,7 @@
   },
   "files": [
     "preset.js",
+    "batch.js",
     "protocol.js",
     "protocol-en.js",
     "language.js",

@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openMemory } from '../memory.js'
 import { createHarness } from './harness.mjs'
 
+import { checkEfficiency } from './efficiency.mjs'
 import { checkEnglish } from './english.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
@@ -109,7 +110,7 @@ try {
   check('protocol mentions the language contract', protocolSection.text.includes('语言契约') && protocolSection.text.includes('【本轮契约】'))
   check('protocol requires a search before external claims', protocolSection.text.includes('先检索') && protocolSection.text.includes('web_search'))
   check('contract section is empty without a language portrait', contractSection.text() === '')
-  check('six preset tools registered', tools.length === 6, tools.map((tool) => tool.name).join(','))
+  check('seven preset tools registered', tools.length === 7, tools.map((tool) => tool.name).join(','))
   const recorder = tools.find((tool) => tool.name === 'inquiry_record')
   const grounder = tools.find((tool) => tool.name === 'inquiry_ground')
   const liner = tools.find((tool) => tool.name === 'inquiry_line')
@@ -751,6 +752,7 @@ try {
   const groundRead = await readTool.execute({ kind: 'ground', id: ground.id }, { agent })
   check('host read ground', groundRead.text.includes('同一个 ε') && groundRead.text.includes('被这些线用过'), groundRead.text)
 
+  await checkEfficiency({preset,root,check,makeAgent,userMessage})
   await checkEnglish({root,check,makeAgent,userMessage})
   for (const dispose of dreamDisposers) dispose()
   for (const dispose of hostDisposers) dispose()

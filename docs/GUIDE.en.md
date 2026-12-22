@@ -22,6 +22,29 @@ For a first test, try this pair of messages in two sessions.
 
 Check the explanation against your own recollection. If the agent guessed wrong, give it an exact phrase or ask it to look up the original. To try another approach, say “Start fresh. Explain it directly this time.” Starting fresh suppresses matching resume suggestions. Your portrait and language preferences can still apply.
 
+## Installation troubleshooting · Missing local archive
+
+If the first fatal error is `ENOENT … stat … dsh-orb-0.0.0.tgz` and the direct dependency belongs to `profiles\desktop`, the installer cannot find an existing desktop dependency. Inquiry declares only a peer on `@deepseek-ai/dsh-llm`. Changing the Inquiry download location can still hit the same error.
+
+These read-only PowerShell checks report file existence and locations of references. Adjust the paths to your log and DSH home.
+
+```powershell
+$profileDir = Join-Path $HOME '.dsh\profiles\desktop'
+Test-Path -LiteralPath 'E:\dsh-orb-cordis\dsh-orb-0.0.0.tgz' -PathType Leaf
+foreach ($file in 'package.json','pnpm-lock.yaml') {
+    $path = Join-Path $profileDir $file
+    if (Test-Path -LiteralPath $path) {
+        Select-String -LiteralPath $path -SimpleMatch 'dsh-orb' |
+            Select-Object Path, LineNumber
+    }
+}
+```
+
+1. Check the drive. If keeping that plugin, restore the same trusted archive at its expected path or repair the reference through its installer. Do not substitute a renamed package.
+2. If retiring it, back up the profile and plugin data first, then uninstall that plugin through DSH. Disabling it can leave the dependency in place. If uninstalling is blocked too, ask its maintainer to repair the reference. Preserve the profile, learning data and lockfile.
+3. Retry `github:3xzn/dsh-inquiry`. Recheck the first remaining error. If downloads still fail, investigate GitHub connectivity, proxy and certificate configuration separately. The `store-dir` warning, upgrade notice and subsequent `UND_ERR_DESTROYED` do not explain a missing local archive. Keep certificate verification enabled.
+4. Enable Inquiry, start a session and ask “Use inquiry_help to show how to revisit just one unclear part of a reply.” Check the preset and Learning view too.
+
 ## Language
 
 The sidebar and learning view follow the DSH interface language. Change it under DSH’s general settings. A language change keeps the current search and filters. DSH may cache the sidebar label until the page reloads.

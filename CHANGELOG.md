@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.4.0] — 2026-12-23
+
+- Introduce Inquiry through individual questions within one reply, shared grounds, and attempts before a hint. Updated both languages, the preset, plugin metadata and agent manual.
+- Added `inquiry_batch` for atomic additions with positional ID references. The individual tools and database schema remain compatible.
+- Reduced repeated prompt text, scoped reflection lookups and avoided resending reviewed reply indexes. Kept the default schedule, model, manual review and source checks.
+- Documented how to diagnose missing local plugin archives during a desktop profile install.
+
 ## [1.3.2] — 2026-12-22
 
 - Original AI replies opened from the learning view now render through DSH's shared Markdown renderer, so headings, lists, tables, fenced code and TeX math display as formatted content instead of raw source. The user's own message stays literal for exact reading.

@@ -21,6 +21,9 @@ export async function checkHelp({root, load, check, tools, run}) {
     const ids = help.parameters.properties.topic.enum
     const examples = {}
     const contents = (await help.execute({locale})).text
+    check(locale+' overview explains what carries over', (locale==='zh'
+      ? ['本地数据库','第二条','提示','前提','自己开发']
+      : ['local database','second','hint','premise','custom readers']).every(word=>contents.includes(word)))
     for (const topic of ids) {
       const {text} = await help.execute({topic,locale})
       assert.ok(text.startsWith('## '+topic+' · ') && contents.includes(text.split('\n')[0].slice(3)))

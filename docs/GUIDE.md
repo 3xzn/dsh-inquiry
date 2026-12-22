@@ -12,6 +12,29 @@
 
 装好后按界面提示点 **立即启用** 或重启 DSH。新会话选择 **求索模式**。你可以从正在读的书、做过的尝试或自己的旧笔记开始。已有课程插件可以继续管理它的进度。第一次使用时，最值得试的是让 AI 在同一件事上换一次教法，再到下一次会话核对它能否接上。
 
+## 安装排障 · 添加插件时找不到另一个本地包
+
+如果首个致命错误是 `ENOENT … stat … dsh-orb-0.0.0.tgz`，且写明 `direct dependency` 属于 `profiles\desktop`，说明安装器在处理整个桌面配置时找不到现有依赖。问学只声明宿主的 `@deepseek-ai/dsh-llm` 为对等依赖。仅切换问学的下载地址仍可能遇到同一问题。
+
+以下 PowerShell 检查只读。路径按报错调整，自定义 DSH_HOME 时替换目录。第一项显示包是否存在，其余只列出引用所在文件与行号。
+
+```powershell
+$profileDir = Join-Path $HOME '.dsh\profiles\desktop'
+Test-Path -LiteralPath 'E:\dsh-orb-cordis\dsh-orb-0.0.0.tgz' -PathType Leaf
+foreach ($file in 'package.json','pnpm-lock.yaml') {
+    $path = Join-Path $profileDir $file
+    if (Test-Path -LiteralPath $path) {
+        Select-String -LiteralPath $path -SimpleMatch 'dsh-orb' |
+            Select-Object Path, LineNumber
+    }
+}
+```
+
+1. 若文件不存在，先看对应盘符是否可用。仍要用该插件时，从原安装来源恢复同一份可信安装包到原路径，或通过该插件的安装方式修复路径。不要拿别的包改名顶替。
+2. 不再使用时，备份桌面配置与相关插件数据后，用 DSH 插件管理卸载对应插件。卸载也被阻塞时，请原插件维护者协助修复本地依赖。只停用可能仍保留包引用。不要清空整个配置、学习库或锁文件。
+3. 重新添加 `github:3xzn/dsh-inquiry`。若仍失败，重新查看首个错误。若只剩下载错误，单独排查 GitHub 连接、代理和证书配置。`store-dir` 命名警告、升级提示和后续 `UND_ERR_DESTROYED` 都不足以解释本地文件缺失。不要关闭证书验证。
+4. 启用后在新会话问“请调 inquiry_help，举例说明如何从同一段回复里只找回我没懂的那一问。”确认能读到手册，再检查求索模式和学习视图。
+
 ## 让 AI 知道你这一次要什么
 
 下面是可以直接拿来改写的说法。每行都可以独立使用。

@@ -61,7 +61,7 @@ const places = [
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = manifest.version
 // Derive documented names from the host and preset declarations, including the compact name:'…' form.
-const toolSource = ['host.js', 'preset.js'].map(file => readFileSync(join(root, file), 'utf8')).join('\n')
+const toolSource = ['host.js', 'preset.js', 'batch.js'].map(file => readFileSync(join(root, file), 'utf8')).join('\n')
 const tools = [...toolSource.matchAll(/^\s*name:\s*['"](inquiry_\w+)['"]/gm)].map(match => match[1])
 const commands = [...toolSource.matchAll(/^const \w+_COMMAND\s*=\s*['"](inquiry-[\w-]+)['"]/gm)].map(match => '/' + match[1])
 if (!tools.length || !commands.length) throw new Error('无法读取工具或命令名，请检查声明格式')

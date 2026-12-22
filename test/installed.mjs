@@ -55,7 +55,7 @@ if (!process.versions.electron) {
     const locale = process.env.INQUIRY_TEST_LOCALE === 'en' ? 'en' : 'zh'
     mount(await import('../host.js'),{locale,homeDir})
     mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false})
-    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===14,'inquiry')
+    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===15,'inquiry')
     const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
     const makeSession=id=>({id,header:{id,origin:'user',agentPreset:'inquiry'}})
     const lesson=makeSession('installed-test')
@@ -80,10 +80,13 @@ if (!process.versions.electron) {
     const words = await run('inquiry_record',{kind:'event',eventKind:'utterance',quote:'总觉得中间有点悬。'})
     const history = await run('inquiry_trace',{eventKind:'utterance',query:'悬'})
     assert(history.text.includes(words.id) && history.text.includes('中间有点悬'))
-    const q = await run('inquiry_record',{kind:'event',eventKind:'question',sourceKind:'he_asked',question:'为什么这里需要停顿？',quote:'为什么这里需要停顿？',object:'节奏',objectType:'听感'})
-    const a = await run('inquiry_record',{kind:'event',eventKind:'answer',result:'留出换气的空间'})
-    const g = await run('inquiry_ground',{content:'长句之后的换气需要时间'})
-    const line=await run('inquiry_line',{action:'add',questionId:q.id,answerEventId:a.id,grounds:[{id:g.id}],connection:'适当留白才来得及换气',result:'此处需要短暂停顿'})
+    const batch = await run('inquiry_batch',{ops:[
+      {tool:'record',args:{kind:'event',eventKind:'question',sourceKind:'he_asked',question:'为什么这里需要停顿？',quote:'为什么这里需要停顿？',object:'节奏',objectType:'听感'}},
+      {tool:'record',args:{kind:'event',eventKind:'answer',result:'留出换气的空间'}},
+      {tool:'ground',args:{content:'长句之后的换气需要时间'}},
+      {tool:'line',args:{action:'add',questionId:'$1',answerEventId:'$2',grounds:[{id:'$3'}],connection:'适当留白才来得及换气',result:'此处需要短暂停顿'}},
+    ]})
+    const [q,,,line]=batch.ids.map(id=>({id}))
     const reply=createAssistantMessage({content:[{type:'text',text:'停顿给换气留出了时间。'}]})
     await ctx.parallel('session/event',lesson,{type:'assistant/message',data:{turn:1,message:reply}})
     sessionEvents.push({type:'user/message',data:first.messages.at(-1)},{type:'assistant/message',data:{message:reply}})
@@ -117,7 +120,7 @@ if (!process.versions.electron) {
     assert.equal(coursePosition,1)
     course()
     console.log('PASS two-session handoff, feedback and isolated course fixture')
-    console.log('PASS installed DSH libraries '+version+', 14 tools, two-way library and export')
+    console.log('PASS installed DSH libraries '+version+', 15 tools, two-way library and export')
   } finally {
     for (const plugin of plugins.reverse()) await plugin.dispose()
     hook.deregister()

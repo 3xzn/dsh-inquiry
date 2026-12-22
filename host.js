@@ -101,8 +101,8 @@ function registerHost(ctx, config, locale) {
   register({
     name: 'inquiry_help',
     description: tr(
-      '问学使用手册。回答用法、排障、外挂开发和体验可行性时按需查阅。省略 topic 看目录，extensions 看场景，graph 看图谱，develop 看接口。仅读内置文档，不查个人数据。',
-      'Inquiry manual for usage, troubleshooting and companion projects. Omit topic for an index, use extensions for experiences, graph for a viewer walkthrough or develop for APIs. Reads bundled docs only.'
+      '介绍问学插件、独特用途或与普通聊天的区别时先读 overview（默认）。本地库关联疑问、原话、解释与根据。也查用法、排障和外挂方案。只读手册。',
+      'Use overview (default) to introduce Inquiry and explain how linking questions, sources and grounds differs from chat history. Usage, fixes and companion designs. Manual only.'
     ),
     parameters: {
       type: 'object',
@@ -119,7 +119,7 @@ function registerHost(ctx, config, locale) {
   register({
     name: 'inquiry_portrait',
     description:
-      tr('只读学习记忆：他的学习者画像（边界、目标、最近状态、语言、自我描述、最近观察）。用于在其他模式里了解他的学习情况，或设计学习相关的东西；不写入、不注入。画像是学习关系里的判断，不是他的属性。', "Read the learner portrait across modes, including boundaries, goals, recent circumstances, language, self-descriptions and observations. Treat observations as contextual judgments. No writing or automatic injection."),
+      tr('只读画像：边界、目标、近况、语言、自述与观察。结合情境判断。', "Read contextual boundaries, goals, circumstances, language, self-descriptions and observations."),
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -135,7 +135,7 @@ function registerHost(ctx, config, locale) {
   register({
     name: 'inquiry_methods',
     description:
-      tr('只读学习记忆：形式案例（内容、形式、条件、反应、结果）。用于查「这个内容以前用什么形式试过、效果如何」。案例不是规则，条件不同就换。', "Look up past teaching approaches, including content, format, conditions, response and outcome. Reconsider the approach if circumstances have changed."),
+      tr('查试过的教法、内容、条件、反应与效果。条件不同就换。', "Read teaching cases and outcomes. Adapt to changed conditions."),
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -151,7 +151,7 @@ function registerHost(ctx, config, locale) {
 
   register({
     name:'inquiry_graph',
-    description:tr('只读学习图 JSON v1。按 query、领域、会话、时间或类型分页读节点和相邻边。id 取单点，neighborOf 取邻居，detail=full 看库内正文。边另一端可能在别页，按 id 继续。时间为毫秒。默认 25 项。', "Read learning graph JSON v1. Page through nodes and incident edges by query, domain, session, time or kind. Use id for one node, neighborOf for neighbors and detail=full for stored text. Fetch off-page endpoints by ID. Times in milliseconds. Default 25 nodes."),
+    description:tr('只读学习图 JSON v1。分页取节点与相邻边，按 id 补查页外端点。', "Read graph JSON v1. Page nodes with incident edges. Fetch off-page endpoints by ID."),
     parameters:{type:'object',additionalProperties:false,properties:graphParameters()},
     output,
     execute:async args=>({text:JSON.stringify(open().graph(args))}),
@@ -159,11 +159,7 @@ function registerHost(ctx, config, locale) {
 
   register({
     name: 'inquiry_view',
-    description:
-      tr('只读学习记忆：把理解线按指定方式分组。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链：只沿显式 follows 边，含未答的疑问）/ topic（主题）；', "Read lines of understanding grouped by time, qa (exchange), followup (explicit follows links only, including unanswered questions) or topic. ")
-      + tr('depth＝map（域地图）/ index（问题索引）/ argument（疑问＋根据＋连接＋结果）/ genesis（全字段）。', "Depth can be map (domains), index (questions), argument (question, grounds, reasoning and result) or genesis (full context). ")
-      + tr('set 传问题集 id 时只取该集合里的疑问。', "Use set to restrict results to a question set. ")
-      + tr('这是参考渲染，数据形状由视图模型给定；别的查看器可以换掉它。', "Other viewers can render the same data differently."),
+    description: tr('只读学习视图。按时间、问答、显式追问（含未答）或主题分组。读法为地图、索引、论证（疑问、根据、连接、结果）或发生（全字段）。','Read by time, exchange, explicit follow-up including unanswered questions, or topic. Map, index, argument (question, grounds, reasoning, result) or genesis (full).'),
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -215,8 +211,8 @@ function registerHost(ctx, config, locale) {
       type: 'object',
       additionalProperties: false,
       properties: {
-        eventKind: { type: 'string', enum: EVENT_KINDS, description: tr('只取指定事件，如原话 utterance、观察 observation、本人总括 totalization。省略时也检索理解线。', "Limit to a kind such as utterance, observation or totalization. Omit to include lines of understanding.") },
-        object: { type: 'string', description: tr('对象名包含的词（知识点、idea、数学能力等，自由文本）。可省略。', "Part of an object name in the learner’s own words.") },
+        eventKind: { type: 'string', enum: EVENT_KINDS, description: tr('限事件类型。省略也查理解线。', "Omit to include lines alongside events.") },
+        object: { type: 'string', description: tr('对象名部分匹配。', "Partial object name.") },
         domain: { type: 'string', description: tr('领域过滤。可省略。', "Optional domain filter.") },
         link: { type: 'string', description: tr('与这条 id 相关的事件或线（answer_to / method_ref / links / source_event / question_id / answer_event_id / from_line / to_line / ground_id）。可省略。', "Related record ID via answer_to, method_ref, links, source_event, question_id, answer_event_id, from_line, to_line or ground_id.") },
         query: { type: 'string', description: tr('关键词或句子。可省略。', "Optional keyword or sentence.") },

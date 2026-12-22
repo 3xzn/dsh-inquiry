@@ -18,7 +18,7 @@
       config:
         id: inquiry
         name: 求索模式 · Inquiry
-        description: Follow your own questions across disciplines. Ask for an explanation or try first. Inquiry remembers where you got stuck and which approaches helped. 从你想弄明白的事出发，跨学科追问，直接听解释或先自己试。AI 会参考以往的尝试与有效的教法。
+        description: Follow your questions across sessions. Compare answers, trace their grounds and resume where you got stuck before a hint. 自己选学法，跨会话追问。用本地学习库对照同一问的不同解释，追到各自的根据，找回提示前自己想到了哪一步。
         order: 5
         plugins:
           - id: persona

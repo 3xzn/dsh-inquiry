@@ -592,6 +592,24 @@ export function openMemory(options = {}) {
     })
   }
 
+  // A batch holds one write lock. Its synchronous single-record writers
+  // share the transaction so a failed final link rolls back even auto-quotes.
+  let adding = false
+  function addTogether(work) {
+    return transaction(() => {
+      adding = true
+      try {
+        const result = work()
+        if (result?.then) throw new TypeError('Expected synchronous writes')
+        return result
+      } finally { adding = false }
+    })
+  }
+
+  function addTogetherIfNeeded(work) {
+    return adding ? work() : transaction(work)
+  }
+
   function recordEvent(input) {
     const kind = String(input?.kind ?? '').trim()
     if (!EVENT_KINDS.includes(kind)) throw new Error(fmt("event kind 必须是 {}", "Expected an event kind from {}", EVENT_KINDS.join(' / ')))
@@ -687,8 +705,10 @@ export function openMemory(options = {}) {
 
     // question 没有显式 sourceEvent 但有原话：先建一条 utterance 承载完整原话。
     if (kind === 'question' && sourceEvent === '' && originalQuote !== '') {
-      db.exec('BEGIN IMMEDIATE')
-      ownsTransaction = true
+      if (!adding) {
+        db.exec('BEGIN IMMEDIATE')
+        ownsTransaction = true
+      }
       const utteranceId = `evt-${randomUUID()}`
       insertEvent.run(
         utteranceId, now(), workspace, sessionId, 'utterance', fields.object, fields.objectType, domains,
@@ -807,8 +827,7 @@ export function openMemory(options = {}) {
       throw new Error(fmt("sourceEvent 指向的事件不存在：{}", "No event for sourceEvent {}", sourceEvent))
     }
     const id = `gnd-${randomUUID()}`
-    db.exec('BEGIN IMMEDIATE')
-    try {
+    addTogetherIfNeeded(() => {
       db.prepare(`
         INSERT INTO grounds (id, at, kind, content, source, note, status, supersedes, legacy, addressable, source_event)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
@@ -816,15 +835,7 @@ export function openMemory(options = {}) {
       if (supersedes !== '') {
         db.prepare("UPDATE grounds SET status = 'superseded' WHERE id = ?").run(supersedes)
       }
-      db.exec('COMMIT')
-    } catch (error) {
-      try {
-        db.exec('ROLLBACK')
-      } catch {
-        /* ignore */
-      }
-      throw error
-    }
+    })
     return byId('grounds', id)
   }
 
@@ -960,21 +971,12 @@ export function openMemory(options = {}) {
   function recordLine(input) {
     const line = normalizeLineInput(input)
     line.supersedes = ''
-    db.exec('BEGIN IMMEDIATE')
-    try {
+    return addTogetherIfNeeded(() => {
       const row = insertLineRow(line)
       insertGroundLinks(row.id, input?.grounds)
       insertLineLinks(row.id, input?.links)
-      db.exec('COMMIT')
       return row
-    } catch (error) {
-      try {
-        db.exec('ROLLBACK')
-      } catch {
-        /* ignore */
-      }
-      throw error
-    }
+    })
   }
 
   function linkLines(input) {
@@ -2066,6 +2068,7 @@ export function openMemory(options = {}) {
     dbPath,
     graph:opts=>readGraph(db,opts),
     migration,
+    addTogether,
     recordEvent,
     recordPortrait,
     recordMethod,
@@ -2093,6 +2096,15 @@ export function openMemory(options = {}) {
     latestContractFailures,
     titleHint,
     maxEventRowId,
+    // Small, session-scoped deduplication index. Counts are signals to inspect
+    // a line, never proof of coverage or of the learner's understanding.
+    reflectionRows(sid, floor) {
+      return db.prepare(`
+        SELECT kind,id,substr(coalesce(nullif(question,''),nullif(result,''),nullif(quote,''),object),1,32) AS label,
+          (SELECT count(*) FROM understandings u WHERE u.question_id=e.id OR u.answer_event_id=e.id) AS n
+        FROM events e WHERE session_id=? AND rowid>? ORDER BY rowid DESC LIMIT 9
+      `).all(sid,floor)
+    },
     bindAnswerEventsToMessage,
     linesForMessage,
     messageFeedbackFor,

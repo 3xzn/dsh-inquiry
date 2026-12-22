@@ -12,8 +12,8 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.3.2](https://img.shields.io/badge/version-1.3.2-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-740-126555)](.github/workflows/ci.yml)
+[![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-750-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
@@ -164,15 +164,16 @@ $$
 
 按提示点 **立即启用** 或重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 
-[操作指南与配置](docs/GUIDE.md) · [数据与行为](docs/DETAIL.md) · [版本记录](CHANGELOG.md)
+[安装排障与配置](docs/GUIDE.md) · [数据与行为](docs/DETAIL.md) · [版本记录](CHANGELOG.md)
 
 ## 工具索引
 
 [Agent 使用手册](docs/AGENT.md) · [外挂设计手册](docs/COMPANIONS.md)
 
-| 求索模式中的 6 个工具 | 用途 |
+| 求索模式的 7 个工具 | 用途 |
 | --- | --- |
-| `inquiry_record` | 记录事件、画像、教学案例或资料。事件包括原话、疑问、回答、观察、总括和出处 |
+| `inquiry_record` | 记录事件、画像、教学案例或资料 |
+| `inquiry_batch` | 批量新增事件、根据和理解线，失败整批回滚 |
 | `inquiry_ground` | 建立可复用的根据，修订时指向被取代的旧根据 |
 | `inquiry_line` | 建立、关联或修订理解线，保留不同解释之间的关系 |
 | `inquiry_set` | 创建、增补、列出、读取或移除问题集 |
@@ -187,10 +188,10 @@ $$
 | `inquiry_open` | 分类查未答、未决、待复核和未确认的记录 |
 | `inquiry_trace` | 按对象、领域、关键词、事件类型或关联编号追溯记录 |
 | `inquiry_read` | 按编号核对一条完整记录 |
-| `inquiry_view` | 按选定范围、分组和读法生成可阅读的视图 |
+| `inquiry_view` | 按范围、分组和读法生成视图 |
 | `inquiry_graph` | 分页返回节点和关系的 JSON 数据，支持邻居查询与详细字段 |
 
-**反思与整理。** 默认每两个有效轮次可触发一次反思，补记对话中遗漏的内容。闲置三小时后可整理画像和教学案例。任务轮默认折叠，可以展开检查。会话空闲时可手动用 `/inquiry-reflect` 补记，或用 `/inquiry-dream` 整理。两者都会额外调用模型。可将 `reflect`、`dream` 分别设为 `false` 关闭自动任务。
+**反思与整理。** 默认每两轮有效对话可反思补漏，闲置三小时可整理画像和教学案例。任务默认折叠，可展开检查。空闲时用 `/inquiry-reflect` 补记，或用 `/inquiry-dream` 整理。两者都会额外调用模型。可将 `reflect`、`dream` 分别设为 `false` 关闭自动任务。
 
 **数据与隐私。** 默认目录 `$DSH_HOME/storages/dsh-inquiry/` 包含明文 SQLite 库与导出文件，各工作区默认共享，其他模式及同源插件可能读取。召回内容可能发给 DSH 配置的模型服务。你可以要求「这段别记」，教学协议要求当轮和后续反思都跳过它。这个要求依赖模型遵守。升级前退出 DSH，备份整个目录。删除学习记录不会同步删除宿主会话、笔记或备份。[隐私与安全](SECURITY.md)
 
@@ -198,6 +199,6 @@ $$
 
 能把一问带到下一次会话，和下一次真的教得更好，中间还有距离。一次有效的提示会不会变成以后处处套用的习惯？换一个领域，AI 能否说清原来的办法为何恰好在这里失效？一个人既想赶上考试，也想追究某个概念的来历，怎样兼顾？这些都是问学还要在实际使用中检验的事。
 
-运行 `npm test` 可执行九组常规测试，全量 740 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
+运行 `npm test` 可执行九组常规测试，全量 750 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
 [设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
