@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.2.3] — 2026-12-22
+
+- Added [a worked example](docs/EXAMPLE-graph.md) of a viewer built outside the plugin: the 2026-12-22 mathematics exploration, exported as 20 Obsidian-ready notes and a self-contained interactive graph with a grounds layer. The page records the data flow, view model, layout and interaction choices, and which parts were specific to that snapshot.
+- Both READMEs now show the example under the section on making the collection your own or building another tool: the notes in Obsidian, the standalone graph, the detail panel after selecting a node, and the graph with its grounds layer open.
+- Packaged the `docs/example-*.png` screenshots and gave them a 384 KiB ceiling in the pre-commit check. No runtime, read protocol or schema changes; tests remain 687.
+
 ## [1.2.2] — 2026-12-22
 
 - Made 范围 and 标签 searchable in place. Scope searches session topics, times and ids; remaining options update as you type, with arrow keys, Enter and Escape supported.

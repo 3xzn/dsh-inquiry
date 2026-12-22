@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "问学 · Inquiry for DeepSeek Harness. Direct your own learning across disciplines. Revisit how an idea arose, what supported it and which teaching approaches helped you.",
   "keywords": [
     "deepseek-harness",
@@ -49,6 +49,7 @@
     "docs/*.md",
     "docs/*.svg",
     "docs/learning-view.png",
+    "docs/example-*.png",
     "test/*.mjs",
     "test/*.html",
     "icon.svg",

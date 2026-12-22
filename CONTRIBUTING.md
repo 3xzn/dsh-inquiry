@@ -45,7 +45,7 @@ The optional integration checks are `node test/installed.mjs` and `node test/bro
 
 ## Commit hook
 
-The repository ships `.githooks/pre-commit`. Enable it once per clone with `git config core.hooksPath .githooks`. It rejects new files above 20 KiB and warns for existing files over the limit. The browser-generated `docs/learning-view.png` has a separate 128 KiB limit.
+The repository ships `.githooks/pre-commit`. Enable it once per clone with `git config core.hooksPath .githooks`. It rejects new files above 20 KiB and warns for existing files over the limit. The browser-generated `docs/learning-view.png` has a separate 128 KiB limit; the README example screenshots `docs/example-*.png` have a 384 KiB limit.
 
 ## Language
 

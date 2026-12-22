@@ -10,7 +10,7 @@
 
 Inquiry adds a learning mode (求索模式), a shared local library and a learning view (学习视图) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.2.2](https://img.shields.io/badge/version-1.2.2-126555)](CHANGELOG.md)
+[![Version 1.2.3](https://img.shields.io/badge/version-1.2.3-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
@@ -129,6 +129,24 @@ Open **学习视图** in the DSH sidebar. The actual client below uses synthetic
 Ask the agent to collect the questions where you wondered “How would I think of that?” and export a Markdown note in follow-up order with the supporting reasons. A question set stores references. Removing the set leaves the original records intact. Notes include source IDs, generation time and parameters for rebuilding them. For books, papers and personal notes you can record location, purpose, reliability and caveats.
 
 The same collection can support a review plugin that lists unanswered questions, a diagram that shows which explanations share a premise, or an agent tracing a claim to its source. **Agent tools, same-origin HTTP and a read-only Node.js module** expose paginated nodes and edges by ID, neighborhood, tag, session or time range. An external viewer can build an interactive network from this data. [Graph API and examples](docs/LIBRARY.md)
+
+The 2026-12-22 mathematics exploration is one example. Eighteen mathematics questions and one logic question linked by a line became 20 Markdown notes. Opened in Obsidian, they join the existing notes in the graph view:
+
+![Notes in Obsidian's graph view](docs/example-math-obsidian.png)
+
+The same records became a separate interactive graph: 19 question nodes in seven coloured groups, with 20 relations labelled as Inquiry line links, context continuations in the record, same-session or same-round links, or editorial notes:
+
+![The mathematics exploration graph](docs/example-math-graph.png)
+
+Selecting a node opens its details on the right: original question, recorded answer, reasoning, what remains open and linked notes. On the left, the node and its neighbours stay bright; the rest fade out:
+
+![Selected node](docs/example-math-graph-detail.png)
+
+The grounds layer starts collapsed. Turned on, it adds 29 grounds and 37 references:
+
+![Graph with grounds on](docs/example-math-graph-grounds.png)
+
+Both outputs used read-only library data; neither changed Inquiry. Architecture, design choices and build steps: [mathematics graph example](docs/EXAMPLE-graph.md).
 
 Course and exam plugins can keep their own chapters, levels, progress and grades. Inquiry records the learning that occurs along the way. Compatibility with a particular plugin combination needs testing.
 

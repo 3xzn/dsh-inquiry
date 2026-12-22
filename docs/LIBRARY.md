@@ -85,3 +85,7 @@ console.log(nodes.size, links.length)
 `GET /api/dsh-inquiry/view?sessions=1&axis=topic&depth=index&compact=1` 提供页面数据，顶层 `domains` 列出可选标签。`query` 同时检索原话摘录、会话主题、对象、理解线、回答摘要、根据和关系备注，最多 300 字符。可加 `domain`、`k` 和 `offset`。`domain` 可重复传入多个标签，记录须同时包含全部所选标签，重复标签会去重；`view.scope.domains` 保留去重后的列表，`view.scope.domain` 仍提供合并后的展示字符串。先过滤再分页，`compact=1` 在主题索引里按问题编号折叠解释。地图固定返回 `axis=topic`，按主标签计数，每条理解线、未答或已答未建线的疑问只计一次。领域筛选仍匹配全部标签。检索不遍历完整 DSH 会话。视图目前仍会读取库内全部相关行，大库需要单独评估性能。
 
 `parts=question,ground,connection,result` 供学习页面组合摘选，可取上述值的任意非空子集。服务端复用 `argument` 读法，在分页前排除不含任何所选内容的条目，按分组和疑问编号收拢附线，返回 `scope.parts`。客户端从条目及 `alternatives` 中显示所选字段。这个参数用于呈现，返回值仍可能包含其他字段。
+
+## 实际例子
+
+2026-12-22 的数学探索试跑把问学记录整理成 Obsidian 笔记，并另做了一个离线交互图谱：数据流、视图模型、布局与交互设计见 [EXAMPLE-graph.md](EXAMPLE-graph.md)，README 的「整理成自己的东西，或交给别的工具」一节有截图。那次试跑直接读取只读快照，没有经过本页的 HTTP 或 Node 模块；做可移植的工具时应从上面的入口取数。
