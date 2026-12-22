@@ -8,7 +8,7 @@
 
 **An experiment in open-ended, personal learning across disciplines, with the learner free to choose the direction, the method and the point of arrival.**
 
-Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
+Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
 [![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-740-126555)](.github/workflows/ci.yml)
