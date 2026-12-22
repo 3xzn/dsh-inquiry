@@ -1,3 +1,4 @@
+import { questionCue } from './asking.js'
 import { buildBatch } from './batch.js'
 import { tr, fmt, withLanguage, hostLanguage, localizedTool, bindLanguage, isEnglish } from './language.js'
 import { protocolText, reflectionPrompt, dreamPrompt } from './protocol.js'
@@ -1052,7 +1053,8 @@ function install(ctx, config, locale) {
         if (failures.length > 0) state.lastCheckShownFor = lastAssistantId
       }
       const feedback = lastAssistantId ? mem.feedbackDigest(sid, lastAssistantId) : ''
-      const digestText = contractDigest(mem, failures) +
+      const cue = questionCue(text,state)
+      const digestText = contractDigest(mem, failures) + (cue ? '\n'+cue : '') +
         (feedback && state.feedbackKey !== feedback ? '\n' + feedback : '')
       state.feedbackKey = feedback
 

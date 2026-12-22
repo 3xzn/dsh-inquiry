@@ -4,7 +4,7 @@ import { isEnglish, tr } from './language.js'
 // Section IDs are part of the tool contract. The same Markdown is readable
 // on GitHub and in DSH. Loading a section must never require a learning DB.
 export const helpTopics = [
-  'overview', 'start', 'teach', 'resume', 'view', 'sources', 'organize',
+  'overview', 'start', 'teach', 'ask', 'resume', 'view', 'sources', 'organize',
   'record', 'extensions', 'graph', 'develop', 'privacy', 'fix',
 ]
 
@@ -17,8 +17,8 @@ export function inquiryHelp({ topic = 'overview', locale } = {}) {
     throw new Error(english ? 'Unknown help topic. Omit topic for the index.' : '未知帮助主题。省略 topic 查看目录。')
   }
   const pages = english
-    ? ['./docs/AGENT.en.md', './docs/COMPANIONS.en.md']
-    : ['./docs/AGENT.md', './docs/COMPANIONS.md']
+    ? ['./docs/PRACTICE.en.md','./docs/AGENT.en.md', './docs/COMPANIONS.en.md']
+    : ['./docs/PRACTICE.md','./docs/AGENT.md', './docs/COMPANIONS.md']
   const sections = new Map()
   for (const file of pages) {
     const guide = readFileSync(new URL(file, import.meta.url), 'utf8')

@@ -1166,6 +1166,8 @@
   function InquiryViewer() {
     var locale = useLanguage()
     var React = ReactRef
+    var questionDrafts = React.useRef(new Map())
+    var draftOpen = React.useState('')
     var sessionState = React.useState('')
     var sessionId = sessionState[0]
     var setSessionId = sessionState[1]
@@ -1474,6 +1476,29 @@
         kids.push(React.createElement('div', { key: 'object', className: 'dsh-inquiry-viewer-meta' }, tr('对象：未标', "Object unspecified")))
       }
 
+      if (sourceKind === 'reconstructed') {
+        var h = React.createElement
+        var draftId = e.questionId || e.id
+        var expanded = draftOpen[0] === draftId
+        kids.push(h('div',{key:'ask-'+draftId,className:'dsh-inquiry-entry-block'},
+          h('button',{type:'button',className:'dsh-inquiry-pill','aria-expanded':expanded,
+            onClick:function(){draftOpen[1](expanded?'':draftId)}},tr('换成我的问法','Put it in my words')),
+          expanded && h('div',null,
+          h('p',null,tr('哪一个词不贴切？可以只写半句。草稿不写入学习库，离开前请复制到对话。','Which word feels wrong? A fragment is fine. Copy the draft into chat before changing views.')),
+          h('textarea',{rows:4,style:{width:'100%',font:'inherit',color:'inherit',background:'transparent',resize:'vertical'},
+            'aria-label':tr('我的疑问草稿','My question draft'),
+            onChange:function(event){questionDrafts.current.set(draftId,event.target.value)},
+            defaultValue:questionDrafts.current.has(draftId)?questionDrafts.current.get(draftId):tr('关于候选疑问 ','About the suggested question ')+draftId+tr('，我想问的是：',', what I want to ask is ')}),
+          h('button',{type:'button',className:'dsh-inquiry-pill',onClick:function(ev){
+            var button=ev.currentTarget
+            var input=button.previousElementSibling
+            input.focus();input.select()
+            var feedback=button.nextElementSibling
+            feedback.textContent=tr('已选中，可手动复制。','Selected for manual copying.')
+            if(navigator.clipboard && navigator.clipboard.writeText)
+              navigator.clipboard.writeText(input.value).then(function(){feedback.textContent=tr('已复制，请粘贴到对话。','Copied. Paste into chat.')},function(){})
+          }},tr('复制草稿','Copy draft')),h('small',{role:'status'}))))
+      }
       var resultText = safeText(e.result)
       if (statusValue !== 'unanswered') kids.push(React.createElement('div', { key: 'result', className: 'dsh-inquiry-entry-result' },
         tr('结果：', "Result: ") + (resultText !== '' ? resultText : (statusValue === 'unanswered' ? tr('（还没回答）', "(Unanswered)") : tr('（还没写结果）', "(No result recorded)")))))

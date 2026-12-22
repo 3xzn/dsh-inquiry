@@ -87,5 +87,19 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
     const words=await run('record',{kind:'event',eventKind:'utterance',quote:'我想听听原声。'})
     check('preserve originals',(await run('read',{kind:'event',id:words.id})).text.includes('我想听听原声。'))
     await checkHelp({root, load, check, tools, run})
+    const cue=(await load('asking')).questionCue
+    const stage={}
+    check('specific discomfort invites a contrast',cue('总觉得这里有点怪',stage).includes('预期'))
+    check('contrast invites one tentative question',cue('我本来以为会继续',stage).includes('试拟'))
+    check('drop a rejected hypothesis',cue('都不是',stage).includes('撤回') && !stage.askStep)
+    check('direct requests and topic switches take priority',!cue('哪里不对？直接解释',stage) && !cue('帮我改格式',stage))
+    const msg=userMessage('Something feels off.')
+    const guided=await hooks.get('agent/pre-step')({agent,messages:[msg]},async()=>({kind:'enter',messages:[msg]}))
+    check('localized coaching in existing notice',guided.messages.at(-2).content[0].text.includes('expectation'))
+    const u=await run('record',{kind:'event',eventKind:'utterance',quote:'Something feels off.'})
+    const candidate=await run('record',{kind:'event',eventKind:'question',sourceKind:'reconstructed',sourceEvent:u.id,question:'A timing error?'})
+    const changed=await run('record',{kind:'event',eventKind:'question',sourceKind:'he_asked',quote:'Why did I expect a sound?',question:'Why did I expect a sound?',supersedes:candidate.id})
+    const edges=JSON.parse((await run('graph',{id:candidate.id})).text).edges
+    check('two distinct utterances and one revision',changed.sourceEvent!==u.id && edges.some(e=>e.kind==='quoted_from' && e.to===u.id) && edges.some(e=>e.kind==='supersedes' && e.from===changed.id))
   } finally {for (const close of dispose.reverse()) close()}
 }

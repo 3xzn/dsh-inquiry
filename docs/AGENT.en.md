@@ -50,6 +50,8 @@ Understand what the person is trying to understand and what they want to do with
 
 A piece of knowledge and an idea are two examples of objects of understanding. An action, judgment, sound, relationship or something unnamed can also be the object. The purpose can change even when the object stays the same. Leave the learner free to skip practice or checks. For an analogy, identify the step that transfers, the required conditions and a limit.
 
+For the path from surprise to an explicit question, see [question coaching](PRACTICE.en.md).
+
 ## resume · Resume, change approach or correct a memory
 
 For “Where were we?”, give the verifiable sequence. “You had tried … I suggested … You then said … We have no record of …” Leave missing information open. If two sessions could fit, briefly distinguish them.

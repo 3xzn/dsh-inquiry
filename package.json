@@ -36,6 +36,7 @@
   "files": [
     "preset.js",
     "batch.js",
+    "asking.js",
     "protocol.js",
     "protocol-en.js",
     "language.js",

@@ -22,6 +22,8 @@ For a first test, try this pair of messages in two sessions.
 
 Check the explanation against your own recollection. If the agent guessed wrong, give it an exact phrase or ask it to look up the original. To try another approach, say “Start fresh. Explain it directly this time.” Starting fresh suppresses matching resume suggestions. Your portrait and language preferences can still apply.
 
+Try “Something feels off, but I can’t phrase it. Help me find the question.” In Learning view expand **Put it in my words** on an inferred question. Edit the draft and copy it into chat. See [question coaching](PRACTICE.en.md).
+
 ## Installation troubleshooting · Missing local archive
 
 If the first fatal error is `ENOENT … stat … dsh-orb-0.0.0.tgz` and the direct dependency belongs to `profiles\desktop`, the installer cannot find an existing desktop dependency. Inquiry declares only a peer on `@deepseek-ai/dsh-llm`. Changing the Inquiry download location can still hit the same error.
