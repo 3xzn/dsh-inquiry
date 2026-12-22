@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.1.0] — 2026-12-22
+
+- Added the v1 graph read model for Node clients, DSH resources and the global `inquiry_graph` tool. Existing schema 6 libraries remain compatible.
+- Added primary and related tags with separate recorded and inferred values, multi-term search, paging and a compact topic index.
+- Added on-demand text lookup for each side of an exchange. Historic quote matches, tentative replies and saved excerpts carry distinct labels.
+- Added coverage for read-only access, tag derivation, paging, session lookup, original messages and browser interactions.
+
 ## [1.0.1] — 2026-12-21
 
 - Moved 学习视图 to the native DSH sidebar and main panel to prevent the composer from clipping the viewer.

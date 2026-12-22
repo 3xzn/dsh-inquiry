@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-<img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2f6fb0">
+<img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-2f6fb0">
   <img alt="DSH 0.2.3-alpha.4 or newer" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.3--alpha.4-4a5568">
   <img alt="Node 22.13 or newer" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-<img alt="Tests: 622" src="https://img.shields.io/badge/tests-622-2f855a">
+<img alt="Tests: 655" src="https://img.shields.io/badge/tests-655-2f855a">
 </p>
 
 **问学 (Inquiry)** is an agent preset for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plus one local library. The preset's display name is 求索模式; the project, package, preset id, tool prefix and storage keep the name 问学 / `dsh-inquiry` / `inquiry` / `inquiry_*`. It remembers what a person asked, how it was answered, and what is still open, so that a second session continues a relation. Courses, levels, progress tracking and exams are forms the learner can choose; the mode's own library does not copy that state.
@@ -72,6 +72,12 @@ Plugins that provide courses, levels, progress or exams can stay installed and s
 
 One boundary to know: installing or removing plugins inside this preset goes back to Standard mode, because the preset declares its own tool set. That is a tool-set boundary, not a rejection of other plugins.
 
+## Search and external readers
+
+The sidebar opens a compact topic index across sessions. Search saved excerpts, answers, grounds and objects with space-separated terms. Each record has one display group and can match several tags. Expand a row to inspect the original messages on demand. Candidate matches and excerpts are labelled.
+
+See the [v1 read protocol](docs/LIBRARY.md) for Node, HTTP and agent examples. Consumers can build their own graph views using stable node IDs and typed edges.
+
 ## Tools
 
 | Tool | Scope | Purpose |
@@ -85,6 +91,7 @@ One boundary to know: installing or removing plugins inside this preset goes bac
 | `inquiry_portrait` | global, read-only | portrait view, by topic; entries carry their topic |
 | `inquiry_methods` | global, read-only | form cases, by content or domain |
 | `inquiry_open` | global, read-only | reported gaps, open issues, grounds to review, unanswered questions, unconfirmed new and legacy lines, and legacy open text |
+| `inquiry_graph` | global, read-only | paginated graph data with tags, filters, neighbours and optional full records |
 | `inquiry_view` | global, read-only | view model: four axes (time / Q&A / follow-up / topic) × four depths (map / index / argument / genesis), filtered by domain, session, question set, exact object or pending status; the reference rendering is Markdown and replaceable |
 | `inquiry_trace` | global, read-only | events and lines by object, domain, link or query, with an optional `eventKind` selector; `link` accepts event, line and ground ids |
 | `inquiry_read` | global, read-only | one record by id (event / portrait / method / material / line / ground) |
@@ -131,11 +138,11 @@ A command enqueues only while the session is idle. If a task is already running 
 
 ## Tests
 
-Run `node test/counts.mjs` for eight suites with 622 checks in total. A separate drift check runs when DSH is present. See the [release guide](docs/RELEASE-1.0.md) for browser and installed-host checks.
+Run `node test/counts.mjs` for nine suites with 655 checks in total. A separate drift check runs when DSH is present. See the [release guide](docs/RELEASE-1.0.md) for browser and installed-host checks.
 
 ## Status
 
-1.0.1 targets individual use with a Chinese-first interface. Tests cover a temporary library, simulated lessons, installed host components and a browser. Long-term learning outcomes and interaction with a real course plugin remain open. See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
+1.1.0 targets individual use with a Chinese-first interface. Tests cover a temporary library, simulated lessons, installed host components and a browser. Long-term learning outcomes and interaction with a real course plugin remain open. See the [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 ## Contributing
 

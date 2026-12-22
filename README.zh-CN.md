@@ -16,10 +16,10 @@
 
 <p align="center">
   <img alt="许可证 MIT" src="https://img.shields.io/badge/license-MIT-2f6fb0">
-<img alt="版本 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2f6fb0">
+<img alt="版本 1.1.0" src="https://img.shields.io/badge/version-1.1.0-2f6fb0">
   <img alt="DSH 0.2.3-alpha.4 以上" src="https://img.shields.io/badge/DSH-%E2%89%A5%200.2.3--alpha.4-4a5568">
   <img alt="Node 22.13 以上" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.13-4a5568">
-<img alt="测试 622" src="https://img.shields.io/badge/tests-622-2f855a">
+<img alt="测试 655" src="https://img.shields.io/badge/tests-655-2f855a">
 </p>
 
 问学是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）上的一个 Agent 预设（显示名「求索模式」），加一个本地库。它记住这个人问过什么、怎么答的、还开着什么，让第二次会话能接续一段关系。课程、等级、进度、考试都可以是学习的一种形式，由他决定要不要；这个模式自己的库不复制这些状态。
@@ -76,6 +76,12 @@
 
 有一条边界要说清：在问学里装卸插件要回标准模式，因为预设自己声明了一整套工具。这是工具集的边界，不是对别的插件的排斥。
 
+## 检索和外部读取
+
+学习视图默认按主标签折叠。同一记录可以从多个标签找到。空格分隔的关键词一起匹配原话摘录、对象、回答和根据。展开后点「查看双方原文」，可核对消息编号、引文匹配、同轮候选或库内摘要。
+
+[只读协议 v1](docs/LIBRARY.md) 给出了 Node、同源 HTTP 和 AI 工具调用示例。其他插件可以按需取节点和关系，自行绘图。
+
 ## 工具
 
 | 工具 | 作用域 | 用途 |
@@ -89,6 +95,7 @@
 | `inquiry_portrait` | 全局，只读 | 画像视图，可按主题；每条带主题标签 |
 | `inquiry_methods` | 全局，只读 | 形式案例，按内容或领域 |
 | `inquiry_open` | 全局，只读 | 本人标记不理解、仍有疑问、根据待复核、未答、新线未确认、旧回答未确认、旧未决文本 |
+| `inquiry_graph` | 全局，只读 | 分页读取节点和关系，支持标签、邻居、时间及详细数据 |
 | `inquiry_view` | 全局，只读 | 视图模型：四轴（时间/问答/追问/主题）× 四档（地图/索引/论证/发生），可按领域、会话、问题集、对象与待继续状态筛选；参考渲染是 Markdown，可替换 |
 | `inquiry_trace` | 全局，只读 | 按对象、领域、链接或关键词取事件与线，`eventKind` 可只查一类事件；`link` 也认 ground / question / answer / line id |
 | `inquiry_read` | 全局，只读 | 按 id 读一条完整记录（event / portrait / method / material / line / ground） |
@@ -135,11 +142,11 @@ plugin_manager install_bundle /绝对路径/dsh-inquiry
 
 ## 测试
 
-`node test/counts.mjs` 运行八组检查，全量 622 项，另按本机 DSH 安装情况比对预设插件清单。浏览器和已安装宿主的隔离测试见 [1.0 验收记录](docs/RELEASE-1.0.md)。
+`node test/counts.mjs` 运行九组检查，全量 655 项，另按本机 DSH 安装情况比对预设插件清单。浏览器和已安装宿主的隔离测试见 [1.0 验收记录](docs/RELEASE-1.0.md)。
 
 ## 状态
 
-1.0.1 面向个人使用，中文优先。实测覆盖临时学习库、模拟教学会话、真实宿主组件与浏览器。模型记录质量、真人长期学习效果和第三方课程插件共用仍需实测。见 [更新记录](CHANGELOG.md)、[后续计划](docs/ROADMAP.md) 和 [早期会话摘录](docs/DEMO.md)。
+1.1.0 面向个人使用，中文优先。实测覆盖临时学习库、模拟教学会话、真实宿主组件与浏览器。模型记录质量、真人长期学习效果和第三方课程插件共用仍需实测。见 [更新记录](CHANGELOG.md)、[后续计划](docs/ROADMAP.md) 和 [早期会话摘录](docs/DEMO.md)。
 
 ## 参与
 
