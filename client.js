@@ -48,6 +48,29 @@
   // 客户端 bundle 的 React 只在 factory 里 require 得到；动作栏组件定义在工厂外，
   // 直接写 React.createElement 会 ReferenceError（0.6.2 真机上动作栏整个崩掉的原因）。
   var ReactRef = null
+  // 问学自己的宿主在共享基座里提供 MarkdownText；旧宿主没有它时退回纯文本。
+  var MarkdownRef = null
+  var ORIGINAL_MARKDOWN_LABELS = {
+    zh: {
+      code: {
+        copyLabel: '复制',
+        copiedLabel: '已复制',
+        toolbarLabels: { codeLabel: '代码', wrapLabel: '自动换行', unwrapLabel: '取消自动换行' },
+      },
+      footnotes: '脚注',
+    },
+    en: {
+      code: {
+        copyLabel: 'Copy',
+        copiedLabel: 'Copied',
+        toolbarLabels: { codeLabel: 'Code', wrapLabel: 'Wrap lines', unwrapLabel: 'Unwrap lines' },
+      },
+      footnotes: 'Footnotes',
+    },
+  }
+  function originalMarkdownLabels() {
+    return ORIGINAL_MARKDOWN_LABELS[language()] || ORIGINAL_MARKDOWN_LABELS.zh
+  }
   var STYLE_ID = 'dsh-inquiry-fold-css'
   var TASK_REPLY_RE = /(?:^|\n)\s*(?:问学(反思|整理)[：:]|Inquiry (reflection|review):)/
   // 0.5.6 及以前的问学回复没有前缀；`已补记`/`整理：` 只有问学用，保留兼容。
@@ -955,7 +978,9 @@
     '}',
     '.dsh-inquiry-search,.dsh-inquiry-tags { display:flex; align-items:center; gap:6px; margin:5px 0 10px; flex-wrap:wrap; }',
     '.dsh-inquiry-search input { flex:1; min-width:150px; background:var(--inq-soft); border:1px solid var(--inq-border); border-radius:9px; padding:9px 12px; font:inherit; color:inherit; }',
-    '.dsh-inquiry-original { margin:6px 0; padding:10px; background:var(--inq-soft); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }',
+    '.dsh-inquiry-original { margin:6px 0; padding:10px; background:var(--inq-soft); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; border-radius:8px; }',
+    '.dsh-inquiry-original.is-markdown { white-space:normal; }',
+    '.dsh-inquiry-original-markdown { min-width:0; white-space:normal; }',
     '.dsh-inquiry-row { display:flex; align-items:center; gap:10px; cursor:pointer; padding:9px 0; font-size:14px; }',
     '.dsh-inquiry-row::before { content:"›"; color:var(--inq-muted); font-size:18px; line-height:1; }',
     'details[open] > .dsh-inquiry-row::before { transform:rotate(90deg); }',
@@ -1098,18 +1123,23 @@
         .then(function (record) { state[1](record) })
         .catch(function () { state[1]({error:true}) })
     }
-    function message(label, value, fallback) {
+    function message(label, value, fallback, markdown) {
       var match = value && ({id:tr('按消息编号', "Matched by message ID"), quote:tr('按唯一引文', "Matched by unique quote"), paired:tr('按引文与回复编号', "Matched by quote and reply ID"), candidate:tr('同轮候选，未经确认', "Possible match in the same turn, unverified")})[value.match]
-      return h('div', {className:'dsh-inquiry-original'},
+      var renderMarkdown = !!(value && markdown && MarkdownRef)
+      var body = renderMarkdown
+        ? h('div', {className:'dsh-inquiry-original-markdown'},
+            h(MarkdownRef, {text:safeText(value.text), streaming:false, labels:originalMarkdownLabels()}))
+        : h('div', {className:'dsh-inquiry-original-text'}, value ? value.text : fallback || tr('未找到可核对的原文', "No original text available to verify"))
+      return h('div', {className:'dsh-inquiry-original' + (renderMarkdown ? ' is-markdown' : '')},
         h('strong', null, label + ' · ' + (match || (fallback ? tr('仅存摘录', "Excerpt only") : tr('未定位', "Not located")))),
-        h('div', null, value ? value.text : fallback || tr('未找到可核对的原文', "No original text available to verify")),
+        body,
         value && h('small', null, value.sessionId + ' / ' + value.id))
     }
     return h('div', null,
       h('button', {type:'button',className:'dsh-inquiry-object',onClick:toggle,'aria-expanded':show[0]},
         show[0] ? tr('收起原文', "Hide originals") : tr('查看双方原文', "Show original exchange")),
       show[0] && data && (data.loading ? tr(' 正在读取…', " Loading…") : data.error ? tr(' 读取失败，请重试。', " Could not load. Try again.") :
-        h('div', null, message(tr('用户', "You"),data.user,data.quote),message('AI',data.assistant,data.summary && tr('记录摘要 · ', "Saved summary · ") + data.summary))))
+        h('div', null, message(tr('用户', "You"),data.user,data.quote,false),message('AI',data.assistant,data.summary && tr('记录摘要 · ', "Saved summary · ") + data.summary,true))))
   }
 
   function InquiryViewer() {
@@ -2060,6 +2090,13 @@
       factory: function (require) {
         var React = require('react')
         ReactRef = React
+        try {
+          var primitives = require('@deepseek-ai/dsh-client-ui-primitives/client')
+          // MarkdownText 是 React.memo 包装后的组件，typeof 为 object，不能按函数判断。
+          MarkdownRef = primitives && primitives.MarkdownText ? primitives.MarkdownText : null
+        } catch (error) {
+          MarkdownRef = null
+        }
 
         function InquiryFoldDock() {
           var locale = useLanguage()

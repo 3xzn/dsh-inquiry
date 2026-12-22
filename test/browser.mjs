@@ -18,8 +18,10 @@ const react = require('esbuild').buildSync({
     import {createRoot} from 'react-dom/client'
     const slots={}
     const h=React.createElement
+    const MarkdownText=React.memo(({text,labels})=>h('div',{'data-test-markdown':labels&&labels.code&&labels.code.copyLabel?'ready':'labels-missing'},text))
     window.__ModuleLoader__={load({factory}){
-      factory(()=>React).apply({slots:{
+      const shared=name=>name==='react'?React:name==='@deepseek-ai/dsh-client-ui-primitives/client'?{MarkdownText}:{}
+      factory(shared).apply({slots:{
         inject(k,f){return f()}, register(def,fn){slots[def.name]={...def,fn};return ()=>{}}
       }})
       const entry=slots['sidebar.panellist']
@@ -39,7 +41,7 @@ const homeDir=mkdtempSync(join(tmpdir(),'inquiry-browser-'))
 const m=openMemory({homeDir})
 const read=createActionRoute(m,async()=>[
   {type:'user/message',data:{id:'prompt',source:{kind:'user'},content:[{type:'text',text:'这里一停顿我反而紧张，为什么？'}]}},
-  {type:'assistant/message',data:{message:{id:'reply',content:[{type:'text',text:'试着听听这一拍的低音。'}]}}}
+  {type:'assistant/message',data:{message:{id:'reply',content:[{type:'text',text:'## 听觉提示\n\n- **低音**：试着听听这一拍的低音。\n- 留意下一拍\n\n```js\nconst beat = 1\n```\n\n$$x^2$$'}]}}}
 ])
 const writes=createActionWrites(m)
 const server=createServer(async (req,res)=>{
@@ -65,6 +67,7 @@ const server=createServer(async (req,res)=>{
   </style><nav></nav><div id="main"></div><script src="/react.js"></script><script src="/client.js"></script>`)
 })
 let browser
+let errors=[]
 try {
   m.saveSession('session',{topic:'音乐'})
   const event=data=>m.recordEvent({sessionId:'session',domains:['音乐'],...data})
@@ -80,7 +83,6 @@ try {
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXE,headless:true})
   const page=await browser.newPage({viewport:{width:1200,height:800}})
   page.setDefaultTimeout(4500)
-  const errors=[]
   page.on('pageerror',e=>errors.push(String(e)))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
   await page.goto(root+'/test/fold-fixture.html')
@@ -109,6 +111,13 @@ try {
   await click('查看双方原文')
   await seen('这里一停顿我反而紧张，为什么？')
   await seen('试着听听这一拍的低音。')
+  const markdownOriginal=page.locator('.dsh-inquiry-original.is-markdown').filter({hasText:'试着听听这一拍的低音。'}).first()
+  await markdownOriginal.locator('[data-test-markdown]').waitFor()
+  assert.equal(await markdownOriginal.locator('[data-test-markdown]').getAttribute('data-test-markdown'),'ready')
+  const userOriginal=page.locator('.dsh-inquiry-original').filter({hasText:'这里一停顿我反而紧张，为什么？'}).first()
+  assert.equal(await userOriginal.locator('[data-test-markdown]').count(),0)
+  assert.equal(await userOriginal.locator('.dsh-inquiry-original-text').count(),1)
+  console.log('PASS original messages use Markdown only for the AI reply')
   await capture('original')
   await page.getByLabel('搜索学习记录').fill('')
   await seen('换掉低音')
@@ -275,6 +284,9 @@ try {
   console.log('PASS English feedback, filters, search, originals and live language switching')
   assert.deepEqual(errors,[])
   console.log('PASS sidebar, main page, searchable scope and multi-tag filters, responsive scrolling, pending, refresh and return')
+} catch (error) {
+  console.error('page errors:', errors)
+  throw error
 } finally {
   await browser?.close()
   server.close()

@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.3.2] — 2026-12-22
+
+- Original AI replies opened from the learning view now render through DSH's shared Markdown renderer, so headings, lists, tables, fenced code and TeX math display as formatted content instead of raw source. The user's own message stays literal for exact reading.
+- If an older host does not expose `MarkdownText`, the original view falls back to plain text. The browser regression checks the Markdown path, localized labels and literal user text; the nine unit suites remain at 740 checks.
+
 ## [1.3.1] — 2026-12-22
 
 - Added a bilingual manual for DSH agents. The new `inquiry_help` tool looks up individual sections in any mode without opening a learning library.
