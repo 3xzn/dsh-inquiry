@@ -106,6 +106,7 @@ export function createActionRoute(source, loadSession) {
         const scope = url.searchParams.get('scope') === 'all' ? '' : sessionId
         const rows = mem().viewRows()
         const view = buildView(rows, {
+          parts: (url.searchParams.get('parts') || '').split(','),
           compact: url.searchParams.get('compact') === '1',
           query: url.searchParams.get('query'),
           offset: Math.min(10000000, Number(url.searchParams.get('offset'))||0),

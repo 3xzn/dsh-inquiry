@@ -186,6 +186,7 @@ function viewerView(depth, entry, extra = {}) {
   }
   rt.resolve(call, 200, { ok: true, view: mapView }); await flush()
   check('viewer: the map shows domain aggregation and sessions', has(rt.tree, '3 条线 · 未答 2 · 仅回答 1 · 1 个会话') && has(rt.tree, '线段树') && has(rt.tree, '数学分析'))
+  check('viewer: map explains equivalent grouping and disables time',has(rt.tree,'其他分组效果相同') && buttonByText(rt.tree,'时间').props.disabled)
   clickButton(rt, '索引')
   check('viewer: leaving map for index shows loading instead of crashing on the old shape', has(rt.tree, '载入中'))
   rt.resolve(pendingCall(rt, 'GET', '/api/dsh-inquiry/view'), 200, { ok: true, view: followupView }); await flush()

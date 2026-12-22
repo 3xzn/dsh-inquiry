@@ -36,12 +36,15 @@ function setList(rows) {
  * 把原始行整理成视图模型。
  * @param {{sessions: object[], lines: object[], grounds: object[], links: object[]}} rows
  * @param {{axis?: string, depth?: string, domain?: string, sessionId?: string, setId?: string,
- *   object?: string, filter?: string, query?: string, compact?: boolean, offset?: number, k?: number, now?: number}} options
+ *   object?: string, filter?: string, query?: string, compact?: boolean, parts?: string[], offset?: number, k?: number, now?: number}} options
  *   object：按对象精确匹配（===）；filter：只有 'pending' 生效，默认不筛。
  */
 export function buildView(rows, options = {}) {
   const axis = VIEW_AXES.includes(options.axis) ? options.axis : 'qa'
-  const depth = VIEW_DEPTHS.includes(options.depth) ? options.depth : 'index'
+  // 摘选复用论证层的字段，按内容筛掉空行后再分组、分页。
+  const parts = Array.isArray(options.parts)
+    ? ['question','ground','connection','result'].filter(key => options.parts.includes(key)) : []
+  const depth = parts.length ? 'argument' : VIEW_DEPTHS.includes(options.depth) ? options.depth : 'index'
   const domain = text(options.domain)
   const sessionId = text(options.sessionId)
   const setId = text(options.setId)
@@ -214,6 +217,16 @@ export function buildView(rows, options = {}) {
     viewQuestions=viewQuestions.filter(q=>ids.has(q.id)||(!linesByQuestionAll.has(q.id)&&match(q)))
   }
 
+  if (parts.length && !parts.includes('question')) {
+    viewLines = viewLines.filter(line =>
+      (parts.includes('ground') && line.grounds.length) ||
+      (parts.includes('connection') && line.connection) ||
+      (parts.includes('result') && line.result))
+    const ids = new Set(viewLines.map(line => line.questionId))
+    viewQuestions = viewQuestions.filter(q => ids.has(q.id) ||
+      (!linesByQuestionAll.has(q.id) && parts.includes('result') && text(q.answer?.result)))
+  }
+
   const lineById = new Map(viewLines.map((line) => [line.id, line]))
   const linesByQuestion = new Map()
   for (const line of viewLines) {
@@ -237,7 +250,7 @@ export function buildView(rows, options = {}) {
     confirmed: viewLines.filter((line) => line.status === 'confirmed').length,
     rejected: viewLines.filter((line) => line.status === 'rejected').length,
   }
-  const scope = { domain, sessionId, setId, object, filter, query }
+  const scope = { domain, sessionId, setId, object, filter, query, ...(parts.length ? {parts} : {}) }
 
   const entry = (line) => {
     const base = {
@@ -339,14 +352,13 @@ export function buildView(rows, options = {}) {
       const category = line.questionId !== undefined ? 'lines' : line.answer ? 'answerOnly' : 'unanswered'
       if (!bySession.has(line.sessionId)) bySession.set(line.sessionId, { lines: 0, unanswered: 0, answerOnly: 0 })
       bySession.get(line.sessionId)[category] += 1
-      const keys = line.domains.length > 0 ? line.domains : ['未标领域']
-      for (const key of keys) {
-        if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, unanswered: 0, answerOnly: 0, sessions: new Set(), objects: new Set() })
-        const group = byDomain.get(key)
-        group[category] += 1
-        group.sessions.add(line.sessionId)
-        if (line.object !== '') group.objects.add(line.object)
-      }
+      // 交叉标签和同义词都是查找入口，每条记录只在主标签下计数一次。
+      const key = line.primaryDomain || '未标领域'
+      if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, unanswered: 0, answerOnly: 0, sessions: new Set(), objects: new Set() })
+      const group = byDomain.get(key)
+      group[category] += 1
+      group.sessions.add(line.sessionId)
+      if (line.object !== '') group.objects.add(line.object)
     }
     groups = [...byDomain.values()]
       .map((group) => ({
@@ -357,11 +369,11 @@ export function buildView(rows, options = {}) {
         unanswered: group.unanswered,
         answerOnly: group.answerOnly,
         sessions: group.sessions.size,
-        objects: [...group.objects].slice(0, 8),
+        objects: [...group.objects],
       }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .sort((a, b) => (b.count+b.unanswered+b.answerOnly) - (a.count+a.unanswered+a.answerOnly) || a.label.localeCompare(b.label))
     return {
-      axis,
+      axis: 'topic',
       depth,
       generatedAt: now,
       scope,
@@ -395,20 +407,24 @@ export function buildView(rows, options = {}) {
   }
 
   // 先按记录编号折叠再分页。相同文字的不同学习经历仍各占一条。
+  const foldByQuestion = parts.length > 0 || (options.compact && axis === 'topic' && depth === 'index')
   const shown = new Map()
   for (const { item, domains, key } of sorted) {
+    if (foldByQuestion && item.questionId) {
+      // 主题下的同一疑问只出现一次。时间与问答保留不同日期、不同回答的边界。
+      const bucket = axis === 'time' ? item.date : axis === 'qa' ? key : ''
+      const identity = JSON.stringify([bucket,item.questionId])
+      const first = shown.get(identity)
+      if (first) {
+        ;(first.alternatives ??= []).push(item)
+        continue
+      }
+      shown.set(identity,item)
+    }
     if (axis === 'time') push(item.date, item.date, item)
     else if (axis === 'qa') push(key, item.time + ' · ' + (item.sessionTopic || '未标主题'), item, { subtitle: item.object })
     else {
       const domain = domains[0] || '未标领域'
-      if (options.compact && depth==='index' && item.questionId) {
-        const first=shown.get(item.questionId)
-        if (first) {
-          ;(first.alternatives ??= []).push(item)
-          continue
-        }
-        shown.set(item.questionId,item)
-      }
       push(domain, domain, item)
     }
   }

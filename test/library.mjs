@@ -75,6 +75,15 @@ try {
   const byDomain=await view({domain:'计算复杂度'})
   check('one primary group, retains alternatives',byDomain.view.groups[0].key==='数学' && byDomain.view.entries.length===1 && byDomain.view.entries[0].alternatives.length===1)
   check('all tags in options',byDomain.domains.includes('数学') && byDomain.domains.includes('计算复杂度'))
+  const map=await view({depth:'map',axis:'time',domain:'代数复杂性'})
+  check('map counts an alias-rich question under one primary group',map.view.groups.length===1 && map.view.groups[0].key==='数学' && map.view.groups[0].count===2 && map.view.groups[0].objects.length===1)
+  const filtered=(await view({domain:'计算复杂度',parts:'question,ground'})).view
+  check('combined selection keeps alternatives',filtered.entries.length===1 && filtered.entries[0].alternatives.length===1 && filtered.entries[0].grounds[0].id===ground.id)
+  const grounds=(await view({parts:'ground',k:1})).view
+  check('empty rows excluded before paging',grounds.entries.length===1 && !grounds.truncated && grounds.counts.questionEvents===1)
+  check('question-only includes answer-only records', (await view({parts:'question'})).view.entries.length===2)
+  check('connection excludes records with no line', (await view({parts:'connection'})).view.entries.length===1)
+  check('result includes answer-only records', (await view({parts:'result'})).view.entries.length===2)
   const rows=m.viewRows()
   for(let i=0;i<210;i++) rows.questions.push({id:'x'+i,at:q.at+1+i,question:'其他'})
   const hit=buildView(rows,{axis:'topic',compact:true,query:'我在想 算例 摘要',k:1})

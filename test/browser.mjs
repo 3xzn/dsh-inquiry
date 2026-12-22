@@ -56,7 +56,7 @@ const server=createServer(async (req,res)=>{
   if(url.pathname==='/test/fold-fixture.html') return res.end(readFileSync(new URL('./fold-fixture.html',import.meta.url)))
   if(url.pathname!=='/') return res.writeHead(204).end()
   res.end(`<!doctype html><meta charset="utf-8"><style>
-  body{margin:0;font:16px sans-serif;display:flex;height:100vh;color-scheme:light dark;color:CanvasText;background:Canvas}
+  body{margin:0;font:16px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;display:flex;height:100vh;color-scheme:light dark;color:CanvasText;background:Canvas}
   *{box-sizing:border-box}nav{width:226px;background:rgba(128,128,128,.06);padding:20px 12px}
   nav button{background:none;border:none;padding:12px;font:inherit;display:flex;align-items:center;gap:8px}
   #main{min-width:0;flex:1;height:100%;overflow:hidden}
@@ -131,6 +131,27 @@ try {
   await seen('这里一停顿我反而紧张，为什么？')
   await click('追问')
   await seen('换掉低音')
+  await click('地图')
+  const byGroup=page.getByRole('group',{name:'分组',exact:true})
+  await seen('地图按主标签汇总')
+  for(const name of ['时间','问答','追问'])assert(await byGroup.getByRole('button',{name}).isDisabled())
+  assert.equal(await byGroup.getByRole('button',{name:'主题'}).getAttribute('aria-pressed'),'true')
+  await click('发生')
+  await seen('追问 · 发生')
+  assert(await byGroup.getByRole('button',{name:'追问'}).isEnabled())
+  await click('疑问')
+  await page.locator('.dsh-inquiry-extract').filter({hasText:q.question}).waitFor()
+  assert.equal(await page.getByText(g.content).count(),0)
+  await click('根据')
+  await seen(g.content)
+  await seen(q.question)
+  await click('疑问')
+  await seen('只看根据')
+  await seen(g.content)
+  assert.equal(await page.getByText(q.question).count(),0)
+  assert.equal(await page.getByText('换掉低音',{exact:false}).count(),0)
+  await click('发生')
+  await seen(q.quote)
   await page.setViewportSize({width:390,height:800})
   await page.emulateMedia({colorScheme:'dark'})
   await capture('mobile')
@@ -144,7 +165,7 @@ try {
   await seen('换掉低音')
   assert.equal(await page.getByLabel('会话范围').inputValue(),'')
   for(let i=0;i<25;i++)event({kind:'question',question:'第 '+i+' 个额外问题',sourceKind:'he_asked'})
-  event({kind:'question',domains:['代数复杂性','计算复杂性'],question:'多项式电路',sourceKind:'he_asked'})
+  event({kind:'question',domains:['代数复杂性','计算复杂性'],question:'多项式电路',object:'代数电路',sourceKind:'he_asked'})
   await click('刷新')
   await page.locator('[data-group="数学"] > summary').waitFor()
   await page.locator('[data-group="音乐"] > summary').click()
@@ -156,6 +177,12 @@ try {
   assert(await page.locator('.dsh-inquiry-viewer-main').evaluate(el=>el.scrollTop>0))
   await page.locator('[data-group="音乐"] > summary').click()
   await capture('index')
+  await click('地图')
+  await seen('主题地图')
+  assert.equal(await page.locator('.dsh-inquiry-map-group').count(),2)
+  assert.equal(await page.getByRole('button',{name:'代数电路',exact:true}).count(),1)
+  await click('索引')
+  await page.locator('[data-group="数学"] > summary').waitFor()
   await page.getByLabel('领域标签').selectOption('计算复杂度')
   await seen('多项式电路')
   await page.locator('.dsh-inquiry-entry summary').click()
@@ -167,6 +194,27 @@ try {
   await page.getByLabel('搜索学习记录').fill('停顿 总谱')
   await seen(q.question)
   assert.equal(await page.getByText('第 2 页',{exact:false}).count(),0)
+  // README example. This uses the real client in a fresh fixture, never a personal library.
+  const beat=(domains,question,reason,link,result)=>{
+    const ask=event({kind:'question',domains,question,sourceKind:'he_asked'})
+    const reply=event({kind:'answer',answerTo:ask.id,result})
+    const premise=m.recordGround({content:reason})
+    m.recordLine({questionId:ask.id,answerEventId:reply.id,grounds:[premise],connection:link,result})
+  }
+  beat(['音乐','声学','物理学'],'调琴时，怎样听出两根弦越来越接近？',
+    '把两个音的频率从 440 和 442 Hz 调到 440 和 441 Hz。','频率差从 2 Hz 降到 1 Hz。','声音的强弱起伏从每秒两次变成每秒一次。')
+  beat(['物理学','声学','音乐'],'两个稳定的音叠在一起，为什么会忽响忽轻？',
+    '两个音的频率不同，波峰有时相遇，有时与波谷相遇。','振动交替加强和减弱。','听到的强弱起伏叫作「拍」。')
+  await page.setViewportSize({width:1240,height:680})
+  await page.emulateMedia({colorScheme:'light'})
+  await page.getByLabel('搜索学习记录').fill('')
+  await page.getByLabel('领域标签').selectOption('声学')
+  for (const field of ['疑问','根据','结果']) await click(field)
+  await seen('听到的强弱起伏叫作')
+  await seen('从每秒两次')
+  assert.equal(await page.locator('.dsh-inquiry-extract').count(),2)
+  assert.equal(await page.locator('[data-field="连接"]').count(),0)
+  if (process.env.INQUIRY_SHOTS) await page.locator('.dsh-inquiry-viewer').screenshot({path:join(process.env.INQUIRY_SHOTS,'learning-view.png')})
   assert.deepEqual(errors,[])
   console.log('PASS sidebar, main page, scopes, responsive scrolling, pending, refresh and return')
 } finally {
