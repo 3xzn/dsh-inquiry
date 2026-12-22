@@ -1,5 +1,7 @@
 # From a mathematics discussion to an interactive graph
 
+**Try the bundled [Atlas project](../examples/atlas/README.md).** Open the fictional example or export a selected slice of your library as interactive HTML, JSON and linked notes.
+
 [Read the graph API](LIBRARY.en.md) · [Original walkthrough in Chinese](EXAMPLE-graph.md)
 
 The December 22, 2026 experiment began with 18 mathematics questions. One explanation refined an argument about logic, so following that relationship brought a nineteenth question into the selection. The result was a collection of 20 Markdown notes, including an overview, and a separate offline viewer. The repository includes screenshots. The private snapshot, generated files and project-specific scripts stay outside it.

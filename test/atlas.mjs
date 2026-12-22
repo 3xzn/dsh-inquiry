@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { readFileSync, existsSync } from 'node:fs'
+import { openMemory } from '../memory.js'
+import { main, collect } from '../examples/atlas/export.mjs'
+
+export function testAtlas(check,root){
+  const homeDir=join(root,'atlas')
+  const db=openMemory({homeDir})
+  const out=join(root,'graph')
+  const run=(...args)=>main(['--db',db.dbPath,'--out',out,...args])
+  try{
+    const ground=db.recordGround({content:'Same evidence'})
+    const answer=db.recordEvent({kind:'answer',result:'PRIVATE REPLY'})
+    const add=(question,domain,follows)=>{
+      const q=db.recordEvent({kind:'question',question,sourceKind:'he_asked',domains:[domain],follows})
+      db.recordLine({questionId:q.id,answerEventId:answer.id,result:'Result',grounds:[ground]})
+      return q
+    }
+    const q1=add('</script><script>throw 1</script>','Acoustics')
+    const q2=add('Tuning','Acoustics',q1.id)
+    add('PRIVATE QUESTION','Other')
+    db.recordEvent({kind:'question',question:'Unanswered',sourceKind:'reconstructed',domains:['Acoustics']})
+    const before=db.stats().rows
+    assert.throws(()=>run('--domain','Absent'))
+    check('empty selection creates no snapshot',!existsSync(out))
+    const html=readFileSync(run('--domain','Acoustics'),'utf8')
+    const data=JSON.parse(readFileSync(join(out,'graph-data.json')))
+    check('one ground across two questions, no outsiders',data.questions.length===3 && data.grounds.length===1 && !html.includes('PRIVATE'))
+    check('explicit direction',data.relations.some(r=>r.from===q2.id && r.to===q1.id && r.kind==='follows'))
+    check('candidate preserved',data.questions.some(q=>q.source==='reconstructed' && !q.lines.length))
+    check('inline export escapes markup',!html.includes('<script>throw 1') && !html.includes('src="viewer.js"'))
+    const notes=data.questions.map((_,i)=>readFileSync(join(out,'notes','Q00'+(i+1)+'.md'),'utf8'))
+    check('notes link shared evidence',notes.filter(s=>s.includes('共用根据') && s.includes('[[Q')).length===2)
+    assert.throws(()=>run('--domain','Acoustics'),{code:'EEXIST'})
+    assert.throws(()=>run('--max','0'))
+    check('reruns preserve files and library',readFileSync(join(out,'index.html'),'utf8')===html && JSON.stringify(before)===JSON.stringify(db.stats().rows))
+    const paged=params=>db.graph({...params,limit:1})
+    check('pages and cap',collect(paged,{},5).questions.length===4 && collect(paged,{},2).more)
+    const demo=main(['--demo','--out',join(root,'demo'),'--lang','en'])
+    check('demo without personal data',readFileSync(demo,'utf8').includes('"sample":true'))
+  } finally{db.close()}
+}

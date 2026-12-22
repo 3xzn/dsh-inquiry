@@ -11,7 +11,7 @@
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
 [![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-750-126555)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-759-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -146,7 +146,7 @@ The grounds layer starts collapsed. Turned on, it adds 29 grounds and 37 referen
 
 ![Graph with grounds on](docs/example-math-graph-grounds.png)
 
-See how the [mathematics graph was built](docs/EXAMPLE-graph.en.md).
+[Build your own offline graph and notes](examples/atlas/README.md) · [Math example](docs/EXAMPLE-graph.en.md)
 
 Course and exam plugins can keep their own chapters, levels, progress and grades. Inquiry records the learning that occurs along the way. Compatibility with a particular plugin combination needs testing.
 
@@ -197,6 +197,6 @@ Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [compani
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for nine suites with 750 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for nine suites with 759 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

@@ -8,7 +8,9 @@ Start with the action someone wants to take. Each section is available via the `
 
 **Available now.** Use Learning view and the tools to explore a topic across sessions, compare explanations, find unanswered questions or export selected notes. A separate reader can offer a canvas, synchronize with other materials or bring a custom practice routine to those records.
 
-**Separate example.** A mathematics experiment turned 18 mathematics questions and one neighboring logic question into 19 notes and an overview. A standalone offline HTML viewer let the reader select a question, highlight neighbors, open an explanation and toggle a grounds layer. It displayed 20 annotated relations, 29 grounds and 37 ground references. The [walkthrough and screenshots](EXAMPLE-graph.en.md) describe a read-only snapshot. The standalone viewer, its private data and automatic Obsidian syncing are outside the installed plugin.
+**Bundled Atlas.** Open `examples/atlas/index.html` for the fictional demo. From the package run `node examples/atlas/export.mjs --demo --out ./demo-01 --lang en` to build standalone HTML, JSON and linked notes. For a requested personal export replace `--demo` with `--db "PATH" --setId "ID"` and use a fresh output directory. Filter with `--domain`. Default 60 questions. No write-back. See [examples](EXAMPLE-graph.en.md).
+
+**Earlier experiment.** A mathematics experiment turned 18 mathematics questions and one neighboring logic question into 19 notes and an overview. A standalone offline HTML viewer let the reader select a question, highlight neighbors, open an explanation and toggle a grounds layer. It displayed 20 annotated relations, 29 grounds and 37 ground references. The [walkthrough and screenshots](EXAMPLE-graph.en.md) describe a read-only snapshot. The standalone viewer, its private data and automatic Obsidian syncing are outside the installed plugin.
 
 **Possible projects requiring development.** Start by asking which action would help the learner.
 
@@ -31,7 +33,7 @@ A concrete first offer could be “Let’s start with one question set. Select a
 
 “Can I see which questions share the same premise?”
 
-> A separate page could start with just the questions. Pick one, turn on Grounds and select a premise. The page highlights other explanations using it and the questions they address. A side panel shows evidence for each connection. Similar wording alone would earn a suggestion label. You can check the source records in Learning view today. The interactive canvas requires a companion.
+> A separate page could start with just the questions. Pick one, turn on Grounds and select a premise. The page highlights other explanations using it and the questions they address. A side panel shows evidence for each connection. The bundled examples/atlas provides this offline interaction. Check original replies in Learning view. Similarity suggestions require separate work.
 
 **Build the smallest useful version.** Parse JSON from the tool’s `text` result. Replace example IDs with the actual returned IDs.
 

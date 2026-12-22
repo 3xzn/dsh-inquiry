@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>问学 · Atlas</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#faf9f4;--ink:#183b37;--sub:#586d69;--rule:#d9dfd9;--teal:#14665b;--rust:#a65427;--card:#fffefa}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+header,.bar,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:18px 3%;border-bottom:1px solid var(--rule)}
+header b{font:700 22px Georgia,serif;letter-spacing:1px}
+header svg{width:33px}#count{margin-right:auto}
+main{display:grid;grid-template-columns:minmax(225px,21%) 1fr minmax(308px,28%);height:calc(100dvh - 80px)}
+aside,article,section{padding:22px;overflow:auto}
+article{background:var(--card);border-left:1px solid var(--rule)}
+aside{border-right:1px solid var(--rule)}
+button,select,input{font:inherit;color:inherit;border-radius:9px;background:var(--card);border:1px solid var(--rule);padding:7px 11px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--teal);background:#e4f1e9}
+button:disabled{opacity:.5;cursor:default}
+input,select{width:100%;margin-bottom:10px}
+input{cursor:text}
+small,label,summary,#count,#hint{font-size:13px;color:var(--sub)}
+h1,h2,p{margin:0 0 13px;overflow-wrap:anywhere}
+h1{font:600 24px/1.45 Georgia,"Songti SC","SimSun",serif}
+h2{font-size:16px;margin-top:22px}
+small{display:block;overflow-wrap:anywhere}
+.list button,article button{display:block;width:100%;text-align:left;margin:6px 0;overflow-wrap:anywhere}
+.list button{background:transparent;border-color:transparent;padding:10px 9px}
+.list button:hover,.list button[aria-pressed=true]{background:#e1eee6}
+#panel{display:flex;flex-direction:column;min-width:0;background:radial-gradient(#cad6cd88 .8px,transparent .9px) 0 0 / 18px 18px}
+#net{width:100%;flex:1;min-height:330px;max-height:78vh}
+#net g{cursor:pointer;outline:none}
+#net g:hover rect,#net g:focus rect{stroke-width:3}
+#hint{background:var(--paper);padding:6px}
+.bar{justify-content:space-between}
+#ground,.premise{color:var(--rust)}
+.line{border-top:1px solid var(--rule);margin-top:18px;padding-top:14px}
+.line p{white-space:pre-wrap}
+summary{cursor:pointer}
+blockquote{margin:10px 0;border-left:3px solid #aecbc0;padding-left:12px;overflow-wrap:anywhere}
+.warn{color:var(--rust);font-weight:600}
+:focus-visible{outline:3px solid #b97229;outline-offset:2px}
+@media(max-width:1130px){main{grid-template-columns:1fr 330px;height:auto}aside{grid-column:1/-1;border-bottom:1px solid var(--rule);padding:12px 18px}aside input,select{width:45%;margin-right:6px}.list{display:flex;overflow:auto}.list button{min-width:210px;max-width:210px}article,#panel{max-height:80vh}}
+@media(max-width:760px){header{gap:6px;padding:10px 14px}header b{font-size:18px}#count{order:4;width:100%}main{display:block}article,#panel{max-height:none;padding:16px}#net{min-height:0;flex:none;height:auto}#net text{font-size:21px}#net text[y="-19"]{font-size:18px}.list button{font-size:14px;padding:6px;margin:0;min-width:174px}#panel{border-bottom:1px solid var(--rule)}button{padding:7px 9px}.bar{gap:5px}.bar button{font-size:13px}aside input,select{width:47%;font-size:14px}}
+</style></head><body>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 31L18 8 34 25Z" stroke="#14665b" fill="none" stroke-width="2"/><circle cx="6" cy="31" r="5" fill="#14665b"/><circle cx="18" cy="8" r="6" fill="#a65427"/><circle cx="34" cy="25" r="5" fill="#14665b"/></svg><b>问学 · Atlas</b><span id="count"></span><button id="lang"></button></header>
+<main>
+<aside><input type="search" id="search"><select id="mode"></select><div id="list" class="list"></div></aside>
+<section id="panel"><div class="bar"><button id="back"></button><button id="ground"></button><button id="next"></button></div>
+<svg id="net" viewBox="0 0 600 500"></svg><div id="hint"></div></section>
+<article id="details" aria-live="polite"></article>
+</main>
+<script id="data" type="application/json">{"version":1,"sample":true,"questions":[{"id":"Q1","text":"两根弦一起响，声音为什么忽强忽弱？","tags":["声学","调音"],"source":"he_asked","quote":"两根弦一起响，声音为什么忽强忽弱？","lines":[{"id":"L10","answer":"A1","reason":"一开始两列波的峰碰在一起，过一会儿波峰遇到波谷。","result":"两列波交替相长、相消，听起来像有节奏的起伏。","open":"两根弦振幅不等时，谷底还有声音吗？","status":"proposed","grounds":[{"id":"G1"},{"id":"G2"}]},{"id":"L11","answer":"A1","reason":"把两根弦看成两根转速稍有不同的指针。每次赶上一圈，指针又朝同一个方向。","result":"相对位置不断重复，所以起伏也会重复。","open":"这个比喻没有解释声压怎样叠加。","status":"rejected","grounds":[{"id":"G1"},{"id":"G3"}]}]},{"id":"Q2","text":"每秒听到三次起伏，能知道差几赫兹吗？","tags":["物理学","调音"],"source":"he_asked","quote":"每秒听到三次起伏，能知道差几赫兹吗？","lines":[{"id":"L20","answer":"A2","reason":"相位差每秒多走三圈，频率差的绝对值就是 3 Hz。","result":"在两个相近纯音的模型中，差 3 Hz。","open":"","status":"proposed","grounds":[{"id":"G1"},{"id":"G3"}]}]},{"id":"Q3","text":"拍越来越慢，应该继续拧紧吗？","tags":["音乐","调音"],"source":"he_asked","quote":"拍越来越慢，应该继续拧紧吗？","lines":[{"id":"L30","answer":"A3","reason":"只听变慢能知道在靠近，越过同音后方向会反转。","result":"微调后再听变化，避免只凭拍频判断方向。","open":"怎样判断哪根弦偏高？","status":"proposed","grounds":[{"id":"G4"}]}]},{"id":"Q4","text":"为什么差值相同，方向却可能相反？","tags":["数学","调音"],"source":"he_asked","quote":"为什么差值相同，方向却可能相反？","lines":[{"id":"L40","answer":"A4","reason":"440 与 443、440 与 437 的距离都是 3。","result":"取绝对值时符号被舍去了。","open":"","status":"proposed","grounds":[{"id":"G4"}]}]},{"id":"Q5","text":"两根弦一样响才会完全抵消吗？","tags":["声学","调音"],"source":"he_asked","quote":"两根弦一样响才会完全抵消吗？","lines":[{"id":"L50","answer":"A5","reason":"反相时相加，剩下两个振幅的差。","result":"在这个模型中，还需要振幅相等。","open":"","status":"proposed","grounds":[{"id":"G2"}]}]},{"id":"Q6","text":"听不清起伏时，怎样区分同音和极慢的拍？","tags":["音乐","调音"],"source":"reconstructed","quote":"好像平了，又不敢说已经调准。","lines":[]},{"id":"Q7","text":"指针追及能解释为什么会有安静的瞬间吗？","tags":["模型","调音"],"source":"he_asked","quote":"指针追及能解释为什么会有安静的瞬间吗？","lines":[{"id":"L70","answer":"A7","reason":"追及模型给出相对相位。要推出声压，还需要叠加规律。","result":"比喻可以解释周期，不能单独推出响度。","open":"","status":"proposed","grounds":[{"id":"G1"},{"id":"G2"}]}]}],"grounds":[{"id":"G1","text":"频率差使两列波的相位差随时间改变。","source":"Δφ = 2π Δf t + φ₀","status":"active"},{"id":"G2","text":"同一点的声压可以线性叠加。","source":"小振幅近似","status":"active"},{"id":"G3","text":"相位差每增加一整圈，叠加的强弱就重复一次。","source":"相位的周期性","status":"active"},{"id":"G4","text":"相同的拍频既可能来自偏高，也可能来自偏低。","source":"绝对值丢失方向","status":"active"}],"relations":[{"from":"Q2","to":"Q1","kind":"follows","note":""},{"from":"Q5","to":"Q1","kind":"follows","note":""},{"from":"Q7","to":"Q1","kind":"refines","note":"指针只描述相位。"},{"from":"Q3","to":"Q2","kind":"follows","note":""},{"from":"Q6","to":"Q3","kind":"follows","note":""},{"from":"Q4","to":"Q3","kind":"contrasts_with","note":"距离与方向"}]}</script>
+<script src="viewer.js"></script></body></html>

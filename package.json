@@ -54,6 +54,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs/*.md",
+    "examples/atlas/*",
     "docs/*.svg",
     "docs/learning-view.png",
     "docs/learning-view.en.png",
@@ -79,6 +80,8 @@
   },
   "scripts": {
     "test": "node test/counts.mjs",
+    "atlas": "node examples/atlas/export.mjs",
+    "test:atlas-browser": "node test/atlas-browser.mjs",
     "test:browser": "node test/browser.mjs",
     "test:installed": "node test/installed.mjs"
   },
