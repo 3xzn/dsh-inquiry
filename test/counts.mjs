@@ -3,7 +3,7 @@
  * 测试数与文档的对账。
  *
  * 套件自己打印 `<名字>: <N> checks, all passed`（见 test/harness.mjs）。
- * 这里把常跑套件跑一遍、汇总，再对两语 README 的四处数字：徽章与正文。
+ * 对照两语 README 的版本与测试计数，同时检查工具索引、手动命令和本地链接。
  * 对不上就退出 1，并写出「哪一处写的是多少、实际是多少」。
  *
  * `standard-drift` 要本机装了 DSH 才能比，数目随机器而变，所以只跑、不计入总数。
@@ -60,9 +60,33 @@ const places = [
 
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const version = manifest.version
+// Derive documented names from the host and preset declarations, including the compact name:'…' form.
+const toolSource = ['host.js', 'preset.js'].map(file => readFileSync(join(root, file), 'utf8')).join('\n')
+const tools = [...toolSource.matchAll(/^\s*name:\s*['"](inquiry_\w+)['"]/gm)].map(match => match[1])
+const commands = [...toolSource.matchAll(/^const \w+_COMMAND\s*=\s*['"](inquiry-[\w-]+)['"]/gm)].map(match => '/' + match[1])
+if (!tools.length || !commands.length) throw new Error('无法读取工具或命令名，请检查声明格式')
 let failed = false
 for (const file of ['README.md', 'README.zh-CN.md']) {
   const source = readFileSync(join(root, file), 'utf8')
+  const indexed = new Set([...source.matchAll(/^\|\s*`(inquiry_\w+)`\s*\|/gm)].map(match => match[1]))
+  for (const name of tools) {
+    if (!indexed.has(name)) {
+      console.error(file, '工具索引缺少', name)
+      failed = true
+    }
+  }
+  for (const name of indexed) {
+    if (!tools.includes(name)) {
+      console.error(file, '索引中有未注册的工具', name)
+      failed = true
+    }
+  }
+  for (const name of commands) {
+    if (!source.includes('`' + name + '`')) {
+      console.error(file, '缺少手动命令', name)
+      failed = true
+    }
+  }
   if (!source.includes('badge/version-' + version + '-')) {
     console.error(file, '版本号与 package.json 不一致')
     failed = true
@@ -78,7 +102,7 @@ for (const file of ['README.md', 'README.zh-CN.md']) {
 for (const [label, file, pattern] of places) {
   const found = readFileSync(join(root, file), 'utf8').match(pattern)
   if (found === null) {
-    console.error(`  ${label}: 没找到数字（期望的写法见 docs/CONTRIBUTING？不，见本脚本）`)
+    console.error(`  ${label}: 未找到预期的测试计数`)
     failed = true
   } else if (Number(found[1]) !== total) {
     console.error(`  ${label}: 写的是 ${found[1]}，实际是 ${total}`)
@@ -87,7 +111,7 @@ for (const [label, file, pattern] of places) {
 }
 
 if (failed) {
-  console.error(`\ncounts: 数字对不上。把两语 README 的徽章与正文都改成 ${total} 再提交。`)
+  console.error(`\ncounts: 请检查上面的文档差异。当前测试总数为 ${total}。`)
   process.exit(1)
 }
-console.log(`\ncounts: ${total} 项，两语 README 的四处数字一致`)
+console.log(`\ncounts: ${total} 项，两语 README 已核对 ${tools.length} 个工具和 ${commands.length} 条手动命令`)

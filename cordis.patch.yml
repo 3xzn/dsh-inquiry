@@ -18,7 +18,7 @@
       config:
         id: inquiry
         name: 求索模式
-        description: 从你感兴趣的事开始，记下你的问题、尝试和卡住的地方。下次接着学，也可以换方向。课程、等级、进度、考试都由你选。
+        description: 从你想弄明白的事出发，跨学科追问，直接听解释，或先自己试。AI 会参考你上次的尝试、疑问和有用的教法。课程、练习和考试由你选择。
         order: 5
         plugins:
           - id: persona

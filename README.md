@@ -4,83 +4,175 @@
 
 ![问学 · Inquiry for DeepSeek Harness](docs/inquiry.svg)
 
-# Inquiry · Pick up where the question changed
+# Inquiry · How should we learn with AI?
 
-**Inquiry is a learning plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).** Start with a question, an attempt or something you can hear but cannot yet explain. Inquiry keeps a local record of your words, the reasoning behind each explanation and what you still want to understand.
+**An experiment in open-ended, personal learning across disciplines, with the learner free to choose the direction, the method and the point of arrival.**
 
-[![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-126555)](CHANGELOG.md)
+Inquiry adds a learning mode (求索模式), a shared local library and a learning view (学习视图) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
+
+[![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-662-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
-[Install](#install) · [Try it](#try-it) · [Learning view](#learning-view) · [Build a viewer](#build-a-viewer) · [Data and usage](#data-and-usage)
+[Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
 
-## Try it
+## Why Inquiry
 
-> **Day one · Tuning an instrument**<br>
-> When I play two strings together, the sound swells and fades. Give me one thing to listen for before you explain it.
+A textbook has a last chapter before you open the first. Its author has to decide what goes there. How could that author know which footnote in chapter three will occupy you for the next three months?
 
-Keep one tone at 440 Hz. Lower the other from 442 Hz to 441 Hz. Do the pulses get faster or slower?
+Teaching many people within a fixed number of pages or classroom hours, often for a common exam, calls for compromises about sequence, pace and subject matter. An AI can follow one person's question, change examples halfway through an explanation, revisit a premise or cross several disciplines in a single conversation. **Which of the old compromises still serve the learner when those conditions change?**
 
-> **Day two · A new session**<br>
-> Back to the strings. I heard the pulses slow down. How can the sound fade if neither tone is getting quieter?
+> Knowledge and ideas form a complex, varied, open network. As people learn, they naturally develop interests along the way. What teaching in the age of AI should seek is the freedom for each person to immerse themselves in their own intellectual journey, to bring what they learn together for themselves and arrive at something distinctly their own.
+>
+> — Translated excerpt from the author's [statement of intent](docs/INTENT.md)
 
-Yesterday’s listening experiment has become a question about wave interference. Ask for a diagram, try another pair of tones or go back to tuning. **Hearing a pattern, explaining it and using it to tune an instrument are three different goals.** You choose which one to pursue.
+**The freedom to direct your own learning comes first.** You can ask an AI to choose a book and teach it chapter by chapter. You can also leave the book open at that footnote. Courses, levels, progress tracking, practice and exams all have a place when you choose them. A proposed route should come with reasons, and you should be free to change it.
 
-Inquiry looks up related records when you return. You can check what it recalled, correct its interpretation or leave the question open. The [design notes](docs/DESIGN.md) explain how this shapes the library.
+That freedom creates a practical problem. A book has a table of contents. A course keeps track of where you are. **What holds your work together when you discover its order as you go?** You need a way to recover how a question arose, what made an explanation convincing, where it later broke down and how something you learned elsewhere might help. You also need room to put the pieces together in your own terms. This is the reason for Inquiry's teaching protocol, memory and reading tools.
 
-## Learning view
+That is also why Inquiry preserves **relationships between questions**. Read the same work in chronological order and you can see how your question changed. Follow a shared premise and you may find several explanations that depend on it. Put questions from philosophy, mathematics and programming into a set of your own and you may discover that you have been pursuing the same difficulty for months. What those connections mean is yours to say.
 
-Open **学习视图** in the sidebar. The screenshot shows the actual client with synthetic records. One acoustics tag brings physics and music together. The learner has selected questions, evidence and results.
+## Who it helps
 
-![The Chinese learning view showing physics and music together in an acoustics search](docs/learning-view.png)
+| When you are… | What Inquiry helps you do |
+| --- | --- |
+| Studying independently with your own books and notes | Follow a digression and find your way back to the question that led you away from the text |
+| Reading primary sources, doing research or developing an argument of your own | Preserve your terminology, your starting assumptions and your corrections to the AI. Compare competing explanations and counterexamples |
+| Trying to acquire a skill | Separate what you managed unaided, what changed after a hint and what you can do in a different setting |
+| Preparing for an exam while pursuing questions beyond the syllabus | Collect recurring difficulties in a question set you can revisit after the exam |
+| Building a learning tool | Read a selection of questions, grounds and connections for your own diagram, review interface or agent |
+
+### What should the AI know the next time you meet?
+
+In [two early sessions on semiotics](docs/DEMO.md), a learner first asked to study semiotic analysis. They had already read the major texts relevant to their project. They wanted a procedure they could bring into their own investigation of how meaning comes into being. It took work to establish why the conversation could begin with their notes and skip a survey of the field.
+
+In a new session they asked, “How does anchoring actually happen?” The earlier goal and boundary were already available on the first turn. The reply began by examining which effects existing accounts described and which part of the process still needed an explanation.
+
+The useful memory here was **what this learner wanted semiotics for, and what they meant by asking how something comes into being**. That changed where the second conversation could begin. The redacted account shows the context supplied and the openings of the two replies. Whether it improved long-term learning is a separate question.
+
+## What counts as understanding
+
+Even when learners choose their own direction, they face a difficult question. When the AI has produced a fluent answer, how do we know which of our difficulties it resolved?
+
+> Understanding arises when we answer a question of our own by connecting grounds to a result.
+>
+> — From the author's notes on mathematical training, quoted in [section 3 of the design statement](docs/INTENT.md)
+
+It often starts with a feeling that something is off. You may already be searching for an explanation before you can say what the question is. Inquiry can preserve your words at that point. Once the question takes shape, you can examine the grounds for an answer, the step that connects them to a conclusion and exactly which question that step resolves.
+
+### “I followed the proof. How would I ever have thought of it?”
+
+Consider a familiar move in factoring $a^4+4b^4$. A textbook adds a term and subtracts it again.
+
+$$
+a^4+4b^4=(a^2+2b^2)^2-(2ab)^2
+$$
+
+Why does the equality hold? Expand the square. Subtracting $4a^2b^2$ cancels the extra term. The expression on the right is a difference of squares, ready to factor. **Reading that argument can genuinely resolve the question you had.**
+
+Now ask how you might have thought to add that term in the first place. The goal is a product. The expression already contains two squares. Completing the larger square introduces a cross term that happens to be a square itself. Replace the coefficient 4 with 1. Completing $(a^2+b^2)^2$ now leaves $2a^2b^2$ to subtract. If we stay with rational coefficients, where does the original method run into trouble?
+
+Calling this a need for “deeper understanding” can obscure a change in **what you are trying to understand**. The first question concerned the validity of a step in the proof. The second concerns the origin of an idea. You may have fully answered the first by the time the second even occurs to you.
+
+| Object of inquiry | Questions it raises | A useful activity |
+| --- | --- | --- |
+| A fact, definition or proof | What does the notation mean? What justifies this step? How does the proof work? | Read, expand and check. An explanation may settle the matter |
+| An **idea**, here the move that creates a difference of squares | How does the idea arise? What makes it applicable or necessary here? How far does it generalize? | Try to generate it, recall it when needed, vary the conditions and investigate the point of failure |
+
+These are two examples. The object could also be someone's decision, a sound, a relationship or something you cannot yet name. Even with the same object, you may want an explanation today and independent use tomorrow. The evidence that matters depends on the object and your intention.
+
+This gives practice a particular purpose. Changing a condition yourself can reveal a question you never thought to ask while reading the proof. Discovering what made an idea possible and where it fails is itself a gain from practice.
+
+This has consequences for teaching. Recognizing a structure, thinking of a suitable move and carrying it out are different difficulties. Each calls for different help. Someone asking only to check an equality deserves a direct calculation. A hint that helped once is worth trying again when the relevant conditions still hold.
+
+## How it works
+
+### Decide how to study in the conversation
+
+“I can expand it. Let me try to construct the factorization. If I get stuck, give me one hint.” On another day you might say, “I have five minutes. Show me the whole proof.” The teaching protocol asks the AI to consider your immediate purpose before choosing an explanation, a hint, an exercise, a variation, a counterexample or a return to your material.
+
+Two kinds of memory help the AI choose.
+
+- **A learner portrait** records goals, terminology, boundaries, current circumstances and observations supported by evidence. “Keep my use of the word *genesis* when we discuss this essay” can change the very next reply. You can ask why a judgment was recorded and correct it.
+- **Teaching cases** preserve what you were working on, the approach tried, the conditions, your response and the outcome. “Once the learner had decided to factor, asking which term was missing was enough” is useful precisely because it says when the hint worked.
+
+The first turn supplies the portrait and up to five relevant cases. A topic change can bring in more. Asking to resume can surface up to three related questions you actually asked, including recorded attempts, hints, responses and unresolved points. Asking to start fresh can suppress those candidates while the portrait and language preferences still apply. Recall depends on saved records and wording, so you can redirect it with a quotation or a revised question.
+
+**You can also agree on how to communicate.** For example, ask the AI to keep technical terms in English while explaining them in Chinese. Saved language preferences inform later responses. Lightweight checks can flag some missed preferences or prompt the AI to verify a claim. Their scope is limited and they cannot establish whether a claim is true.
+
+### Review one question at a time
+
+Inquiry calls a proposed explanation for one question an **understanding line**. It records the grounds, the reasoning connecting them to a result and anything still open. One reply may settle the algebra while leaving you wondering how to discover the move. You can return months later and ask, “What premise convinced me at the time? Which other explanations relied on it?”
+
+- **Give or withdraw feedback.** 认可 / 不认可 applies to the whole reply. 理解与否 lets you respond separately to explanations linked to your own explicit questions and the reply. Click again to withdraw. Feedback about a specific point of confusion can inform the next turn. Only the learner can confirm understanding. Questions inferred from statements are labelled. Rephrase them in your own words and keep the earlier wording accessible by ID.
+- **Compare and revise.** Several explanations can address one question. They can share grounds, depend on one another, contrast, refine or subsume earlier work. When a premise is refuted or superseded, you can revisit the affected reasoning with its earlier version and feedback intact.
+- **Follow a thought across subjects.** Continue from an earlier question or answer. Recover an original remark, an observation or a synthesis of your own. When a technique travels across fields, record which step carries over and which condition fails.
+
+### Bring work from different sessions together
+
+Open **学习视图** in the DSH sidebar. The actual client below uses synthetic records. The pulsing sound you hear while tuning an instrument leads to a question about wave interference. Filtering by acoustics (声学) and selecting questions, grounds and results brings the two subjects into one view.
+
+![The learning view connects physics and music through an acoustics tag and shows selected parts of each explanation](docs/learning-view.png)
 
 | Goal | In the Chinese interface |
 | --- | --- |
-| Find a passage across sessions | Search saved excerpts, objects, grounds and results. Space-separated terms must all match |
-| Get an overview | Choose 地图. Each record has one primary group and several searchable tags. ⁺ marks inferred tags |
-| Trace a question | Select 疑问 under 只看, then group by 追问 to see recorded follow-ups. Reconstructed questions are labelled |
-| Check the reasoning | Filter by subject and select 根据 for grounds. Add 连接 for reasoning or 结果 for conclusions. Choose a reading mode to restore the full view |
-| Check the exchange | Expand an entry and choose 查看双方原文. The viewer distinguishes matched messages, tentative replies and saved excerpts |
-| Resume unfinished work | 待继续 finds unanswered questions, explanations you marked unclear, open issues and grounds that need review |
+| Find a particular step | Search saved excerpts, objects, explanations and grounds. All space-separated terms must match. Combine a session, question set, tag and object |
+| Change the order | Group by time (时间), reply (问答), follow-up (追问) or topic (主题). Follow-ups use explicit links. The topic index folds alternative explanations together |
+| Choose a reading mode | 地图 gives a primary-tag overview. 索引 locates entries. 论证 shows the reasoning. 发生 adds original wording, intentions, attempts, hints and responses |
+| Approach a record from several fields | A primary tag gives it one place on the map. Every related tag remains searchable. ⁺ marks inferred tags |
+| Select just the parts you need | Under 只看 combine questions (疑问), grounds (根据), reasoning (连接) and results (结果). Try filtering by philosophy and examining only the grounds |
+| Check the exchange | 查看双方原文 looks up both sides using message IDs or quotations. Tentative matches, excerpts and summaries are labelled. Full text depends on retained DSH history |
+| Resume unfinished work | 待继续 collects unanswered questions, explanations marked unclear, unresolved points and grounds that need review |
 
-Use 理解与否 below a reply to give feedback on individual explanations. You can withdraw it later. A follow-up experiment can help you check whether you can use the explanation on your own.
+### Make your own collection or build another tool
+
+Ask the agent to collect the questions where you wondered “How would I think of that?” and export a Markdown note in follow-up order with the supporting reasons. A question set stores references. Removing the set leaves the original records intact. Notes include source IDs, generation time and parameters for rebuilding them. For books, papers and personal notes you can record location, purpose, reliability and caveats.
+
+The same collection can support a review plugin that lists unanswered questions, a diagram that shows which explanations share a premise, or an agent tracing a claim to its source. **Agent tools, same-origin HTTP and a read-only Node.js module** expose paginated nodes and edges by ID, neighborhood, tag, session or time range. An external viewer can build an interactive network from this data. [Graph API and examples](docs/LIBRARY.md)
+
+Course and exam plugins can keep their own chapters, levels, progress and grades. Inquiry records the learning that occurs along the way. Compatibility with a particular plugin combination needs testing.
 
 ## Install
 
-You need DSH ≥ 0.2.3-alpha.4 and a host runtime with Node.js ≥ 22.13. The library uses the built-in `node:sqlite` module. **The interface, teaching prompts and tool descriptions are primarily in Chinese.**
+Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and a host runtime with Node.js ≥ 22.13. The library uses built-in `node:sqlite`. **The interface, teaching protocol and tool descriptions are primarily in Chinese.**
 
-1. Clone the repository or use **Code → Download ZIP** on GitHub. Extract it and locate the directory containing both `package.json` and `cordis.patch.yml`.
-2. In DSH Standard mode, give the agent that directory’s absolute path and ask it to install the local bundle with `plugin_manager` and `install_bundle`. After an upgrade, restart DSH if the viewer reports an older backend.
-3. Start a new session in **求索模式**. Try the tuning question above. Once Inquiry records it, open **学习视图** in the sidebar.
+1. Clone the repository or choose **Code → Download ZIP** on GitHub and extract it. Locate the folder containing both `package.json` and `cordis.patch.yml`.
+2. In DSH Standard mode, give the agent the absolute path and ask it to install the local bundle with `plugin_manager` and `install_bundle`. Restart DSH if the viewer reports an older backend after an upgrade.
+3. Start a session in **求索模式**. Bring a question, a failed attempt or a feeling you have yet to put into words.
 
-Close DSH and back up the whole library directory before upgrading. See the [operations guide](docs/GUIDE.md) for settings, recovery and troubleshooting.
+[Operations guide](docs/GUIDE.md) · [Implementation](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 
-## Build a viewer
+## Tool reference
 
-Use `inquiry_graph` from an agent, the same-origin HTTP API from a DSH plugin or the read-only Node module from a local application. This example reads the first 20 questions tagged with acoustics.
+You can ask for these operations in ordinary language. The names below are useful when inspecting an agent's actions or connecting another tool.
 
-```js
-import { openLibrary } from 'dsh-inquiry/library'
+| Six tools in the Inquiry preset | Purpose |
+| --- | --- |
+| `inquiry_record` | Record an event, portrait entry, teaching case or material. Events include utterances, questions, answers, observations, syntheses and sources |
+| `inquiry_ground` | Store a reusable ground or supersede an earlier one |
+| `inquiry_line` | Create, link or revise explanations for individual questions |
+| `inquiry_set` | Create, extend, list, read or remove question sets |
+| `inquiry_note` | Export a Markdown note with source IDs for a selected scope, grouping and reading mode |
+| `inquiry_forget` | Delete specified records, subject to reference and revision checks. Clearing the entire library requires explicit confirmation |
 
-const library = openLibrary(process.argv[2])
-try {
-  const page = library.graph({ kind: 'question', domain: '声学', limit: 20 })
-  console.log(page.nodes.length, page.edges.length)
-} finally {
-  library.close()
-}
-```
+| Seven read-only tools available across modes | Purpose |
+| --- | --- |
+| `inquiry_portrait` | Retrieve goals, boundaries, current circumstances, language preferences and observations by topic |
+| `inquiry_methods` | Look up teaching cases, conditions and outcomes |
+| `inquiry_open` | Review unanswered, unresolved, disputed and unconfirmed records by category |
+| `inquiry_trace` | Trace events and explanations by object, domain, keyword, event type or linked ID |
+| `inquiry_read` | Inspect an individual record by ID |
+| `inquiry_view` | Read a filtered view in a chosen grouping and reading mode |
+| `inquiry_graph` | Page through nodes and edges as JSON, including neighbors and optional details |
 
-[Graph API v1 and examples](docs/LIBRARY.md) · [Implementation](docs/DESIGN.md) · [Roadmap](docs/ROADMAP.md)
+**Reflection and consolidation.** By default, reflection can fill gaps after two substantive turns. Consolidation can revisit the portrait and teaching cases after three idle hours. Background turns are folded and can be expanded for inspection. Run `/inquiry-reflect` or `/inquiry-dream` manually in an idle session. Both use extra model calls. Set `reflect` and `dream` to `false` to disable automatic calls.
 
-## Data and usage
+**Data and privacy.** The plaintext SQLite library and exports live in `$DSH_HOME/storages/dsh-inquiry/` by default. Workspaces share the library. Other modes and same-origin plugins may read it. Recalled content can reach the model provider configured in DSH. A request to skip recording applies to the teaching turn and later reflection. It depends on model compliance. Close DSH and back up the entire directory before upgrading. Host conversations, notes and backups have separate lifecycles. [Security and privacy](SECURITY.md)
 
-- The default library lives in `$DSH_HOME/storages/dsh-inquiry/`. SQLite files and exports are plaintext. Workspaces share this directory by default. Other modes and same-origin plugins can access the library.
-- Recalled content can reach the model provider configured in DSH. Original messages depend on retained session history. Search covers the content stored in the learning library.
-- Automatic reflection and consolidation use additional model calls. Both are enabled by default. Set `reflect` and `dream` to `false` in the preset to disable them. See [security and privacy](SECURITY.md).
+## Open questions
 
-## Verification
+Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for nine suites with 662 checks in total. Browser and installed-host checks run separately. They cover software behavior. Long-term learning outcomes remain an open question.
+Run `npm test` for nine suites with 662 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
-[Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Author's statement](docs/INTENT.md) · [Data and tools](docs/DETAIL.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

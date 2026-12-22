@@ -1,6 +1,20 @@
 # 问学（dsh-inquiry）· 数据与行为
 
-在 DSH 里新增一个与标准、创造并列的 Agent 预设 **问学**（显示名「求索模式」）。它为什么存在、主张什么，见 `docs/INTENT.md`；这里只写它怎么装、记什么、什么时候动。
+问学探索的是一种由学习者决定方向、教法能随具体问题改变、允许领域自由交叉的人机共学方式。DSH 中的入口叫 **求索模式**。项目的主张和原文见[设计意图](INTENT.md)，安装和日常操作见[操作指南](GUIDE.md)。
+
+## 这些记录怎样改变下一次教学
+
+假如你说「式子我会展开，我想知道为什么有人会想到这么凑」，一段对话里已经涉及两个不同的理解对象。核对展开的根据，能解决等式是否成立的疑问。想自己找到这种构造，还要追问最初的目标、可利用的条件和办法失效的地方。下一次倘若只找回「学过配方」，就很容易把已经懂的步骤再讲一遍。
+
+| 下次需要知道什么 | 在哪里找 | 对教学的影响 |
+| --- | --- | --- |
+| 当时实际说过什么，后来怎样改问 | 原话、疑问来源、追问和修订关系 | 对照本人的话，核对 AI 的提炼是否恰当 |
+| 哪一步已有解释，哪条理由仍可疑 | 理解线、共用根据、未决项和本人反馈 | 可以只重查受影响的那一步 |
+| 提示前试过什么，哪一句帮助了这次尝试 | 回答的情境与反应，带条件的教学案例 | 决定下一轮是直接讲解、只给提示，还是让学习者继续试 |
+| 这次想得到什么，哪些旧判断已经改了 | 对象、意向、目标、边界与画像修订 | 即使同一个人问同一件事，教法也可以改变 |
+| 哪些收获能带到别处 | 自己的总括、跨领域标签、线间关系和资料出处 | 重新组织问题，核对类比成立与失效的条件 |
+
+学习者可以从一段听感、一个动作或任意尚难以名状的经验出发。`object_type` 和 `intent` 使用自由文本。画像与教学案例作为上下文交给模型，实际选用哪种教法仍取决于这次对话。
 
 ## 内容表与理解线
 
@@ -25,8 +39,8 @@
 - `inquiry_ground`：记一条可引用的根据，返回 id；同一条根据可挂多条线，反思一条根据用 `supersedes` 指向旧条。
 - `inquiry_line`：`add` 建一条理解线（questionId + answerEventId + connection/result/open + grounds/links）；`link` 连两条线；`revise` 新建一条线并取代旧线，旧线内容不改。
 - `inquiry_forget`：删一条记录（event / portrait / method / material / line / ground）；`kind=all` 时清空整个学习库，必须把 `confirm` 逐字写成 `DELETE-ALL`。删除不可撤销，返回删掉的 id 与行数；有替代关系的线/根据会拒绝删除。
-- `inquiry_set`：问题集（`PD-0155=D`）。`create` / `add` / `read` / `list` / `remove`；集合只存 question id，是索引不是层级，删集合不删疑问。
-- `inquiry_note`：把一份视图写成 `artifacts/` 里的 Markdown 正本（`PD-0159=A`）：生成时间、读法、范围、来源 id 与重建参数都在文件里。
+- `inquiry_set`：问题集。`create` / `add` / `read` / `list` / `remove`；集合只存 question id，是索引不是层级，删集合不删疑问。
+- `inquiry_note`：把一份视图写成 `artifacts/` 里的 Markdown 正本：生成时间、读法、范围、来源 id 与重建参数都在文件里。
 
 **宿主全局（所有模式可见，只读，不注入）**
 
@@ -34,7 +48,7 @@
 - `inquiry_methods`：形式案例，按内容关键词或领域。
 - `inquiry_open`：按七组查看不同来源的未决与未确认记录，详见下节。
 - `inquiry_graph` 通过[只读协议 v1](LIBRARY.md)提供节点、关系和来源编号。
-- `inquiry_view`：使用层的视图模型。`axis` 取 time / qa / followup / topic（时间踪迹、问答对、追问链、主题），`depth` 取 map / index / argument / genesis（地图、索引、论证、发生），可再按领域、会话、对象、待继续状态或问题集过滤，`k` 截断。`followup` 只沿显式的 `events.follows` 边建链，含未答的疑问；没有边的老数据标「未标追问」。输出的 Markdown 只是参考渲染：换查看器只换 `renderView`，`buildView` 的形状不变（`PD-0153=C`、`PD-0154=A`、`PD-0157=C`）。
+- `inquiry_view`：使用层的视图模型。`axis` 取 time / qa / followup / topic（时间踪迹、问答对、追问链、主题），`depth` 取 map / index / argument / genesis（地图、索引、论证、发生），可再按领域、会话、对象、待继续状态或问题集过滤，`k` 截断。`followup` 只沿显式的 `events.follows` 边建链，含未答的疑问；没有边的老数据标「未标追问」。工具输出 Markdown。学习页面读取 `buildView` 的结构化结果，独立查看器也可以直接使用图接口。
 - `inquiry_trace`：按对象、领域、链接或关键词取事件与理解线。`eventKind` 可限制到一类事件。`link` 也认 `ground_id` / `question_id` / `answer_event_id` / `from_line` / `to_line`。
 - `inquiry_read`：按 id 读一条完整记录，`kind` 包含 event / portrait / method / material / line / ground。
 

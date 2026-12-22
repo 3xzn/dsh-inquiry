@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.2.1] — 2026-12-22
+
+- Rewrote both introductions around learner-directed study, the distinction between understanding a proof and discovering an idea, and the teaching choices that carry across sessions.
+- Documented the learning workflow, all thirteen tools and both manual commands. Aligned the preset, plugin cards, implementation notes and contributor guidance with the project's purpose.
+- Added a documentation check against registered tools and command names. Teaching behavior, the read protocol and database schema remain unchanged.
+
 ## [1.2.0] — 2026-12-22
 
 - Fixed multiple map entries for a record with several subjects or spelling variants. All tags still work as filters.

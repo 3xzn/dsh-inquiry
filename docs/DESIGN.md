@@ -1,59 +1,55 @@
-# How the content tables and understanding lines carry the blueprint
+# How the design of Inquiry follows from its view of learning
 
-[INTENT.md](INTENT.md) describes the learning theory behind Inquiry. This document explains how the data model, the teaching preset and the viewer implement it.
+The [author's statement of intent](INTENT.md) starts with the freedom to choose what to study, how to study it and when to stop. This document traces the consequences of that choice through the preset, the library and the client. For implementation details in Chinese, see [数据与行为](DETAIL.md).
 
-## 0 The design in one page
+## 1 What gives a freely chosen course of study continuity?
 
-A learner brings an object of attention and an intention. Someone listening to two tones might want to hear the pulses, explain them or tune an instrument. Each goal calls for different evidence. An utterance can stay an utterance until a question takes shape.
+A syllabus can identify the next chapter. It cannot predict which question a learner will carry from that chapter into another field or which part of a past conversation will matter there. Inquiry therefore keeps the content of an encounter and the circumstances under which it took place. A later session can start from the learner's own question, inspect the reasons for an answer and reconsider the teaching approach.
 
-When a learner does ask a question, the library links it to explanations. Each explanation can cite reusable grounds, explain the connection and state a result. The learner's feedback, the reliability of those grounds and an independent attempt remain separate. These distinctions let a later session resume at a specific point or try another approach.
+Three things can change independently.
 
-The preset records events, relevant preferences, teaching cases and references. The host exposes read tools across modes. The client groups records for review. The [graph API](LIBRARY.md) also lets a separate viewer select a subset of nodes and follow their edges. A record has one primary display tag and can be found through several subjects. The library derives additional tags at read time and preserves the recorded tags.
+- **The learner.** A goal, a boundary, a prior attempt or a recent correction can affect the next step.
+- **The object.** A definition, the origin of a technique, a sound, a gesture or a choice may call for quite different evidence. The learner may still be looking for words to describe it.
+- **The form of teaching.** A proof, a counterexample, a single hint, a listening comparison and an entire course can all be appropriate under different conditions.
 
-## 1 Learning is an activity between three things
+The schema keeps `object_type` and `intent` as free text. It leaves course enrollment, chapter position and grades to tools chosen for those purposes. Learners can organize their own questions into sets, look across several domains or take a selection away as Markdown. None of these arrangements changes how future events must be recorded.
 
-A learning session has three moments:
+## 2 From a question to an explanation
 
-1. **The learner** — his state, goals, existing grasp, language, boundaries.
-2. **The content** — the item of knowledge or the idea itself, which does not change because of who is learning it.
-3. **The form** — how it is presented: order, examples, materials, rhythm, what to do with the hands.
+The project's working account of understanding starts with a difficulty. An explanation resolves a particular question when the learner can connect its grounds to a result. The question may only become clear after an attempt to answer it. This matters for both capture and feedback.
 
-Understanding happens in the relation: he meets the content through a form, a question gets connected to its grounds. A curriculum is that relation projected onto a timeline, and it freezes the form before the person has spoken.
+Consider the [factorization example](../README.md#what-counts-as-understanding). Expansion can settle why an equality holds. To discover why someone would construct that square, the learner has to examine the goal, what the original expression already offers and the conditions under which the move works. A global mark of “partly understood” loses the distinction. The next teacher needs to know which question survived.
 
-That is why the schema refuses to make that projection the default: no path, level, progress or mastery column exists. A course, a level, a progress view or an exam enters when the learner or another plugin brings it, and then it is data the mode works with, not a structure the mode imposes.
+| Decision | Representation | Consequence |
+| --- | --- | --- |
+| Keep a remark before it becomes a question | An `utterance` event can stand alone. A question can point to its source and a span of text | The original wording survives a later interpretation |
+| Distinguish interpretation from a learner's own question | `source_kind` separates `he_asked`, `reconstructed` and legacy `unknown` | Only questions explicitly asked by the learner are eligible for line feedback |
+| Let a reply address several questions | An answer event can support several rows in `understandings`. Each row links one question to its grounds, reasoning, result and outstanding concerns | The learner can confirm one explanation and dispute another |
+| Keep a change of mind inspectable | `supersedes` records a replacement. `line_links` records dependency, contrast, refinement or subsumption | A later correction has a traceable predecessor |
+| Revisit a shared premise | `understanding_grounds` associates a ground with each explanation that uses it | A refuted or replaced ground can prompt review even if the learner previously confirmed the explanation |
+| Trace an actual follow-up | `follows` points to a preceding question or answer | A shared subject alone cannot manufacture a conversation chain |
 
-## 2 `events` and `understandings` — questions and possible explanations
+The data can record what the learner tried before a hint and what happened afterwards. A self-report, the validity of a premise and an independent attempt provide different evidence. The plugin cannot infer independent competence from an accepted reply.
 
-An event records an utterance, a question, an answer, an observation, a totalization or a source. A line records the connection: question → grounds → connection → result. A question is one self-contained row; an answer is the source it came from, not the understanding itself. Several questions in one utterance get several questions and several lines.
+## 3 The portrait records what could change a teaching decision
 
-Three distinctions matter.
+A portrait entry should answer a practical question. What would we do differently with this learner in this situation? In the [semiotics example](DEMO.md), knowing why the learner wanted semiotic analysis allowed a later conversation to begin with a problem about how meaning arises. A subject label by itself would not have justified skipping the introductory survey.
 
-- **An answer is a source row.** It may point at a question (`answerTo`, legacy) or stand alone; a line records an explanation. Revisions keep the earlier account and feedback changes have their own history. `supersedes` replaces a line; `subsumes` keeps the old one as a moment of a higher result. What was open stays visible as history; no status column pretends the movement did not happen.
-- **A diary line is not an event.** "Taught X today" is rejected: it contains neither what he asked nor what changed.
-- **A question carries its provenance and its predecessor.** `source_kind` separates a question he actually asked from one reconstructed out of a statement; only the former is offered for confirmation. `follows` is one explicit edge to the question or answer it continues — the chain records what was asked next, and rows without an edge stay unlabelled rather than being guessed from their object.
+The six entry kinds cover the learner's words, observations with context and evidence, boundaries, goals, current state and language preferences. A correction supersedes the earlier judgment. The older record remains available for inspection.
 
-## 3 `portrait` — a judgment about the relation, not a profile of the person
+## 4 A teaching method has conditions
 
-The portrait answers one question: *when studying with this person, what should I do?* The test for every entry is whether it can change the form. If it cannot, it is a fact, not a portrait.
+A `methods` entry binds the content, approach, conditions, response and outcome of an attempt. “Ask what term is missing” can be useful when the learner has already decided to construct a square. Earlier in the same problem that hint might give away exactly what they wanted to discover. The preset asks the agent to check whether the circumstances still apply before borrowing a method.
 
-- Six kinds: `self` (his words, verbatim), `observation` (mine, with situation and evidence), `boundary`, `goal`, `state`, `language`.
-- Scores and levels are not stored here. The blueprint's account of understanding explains why the scale is a mistake about the object, not a matter of tone; an exam plugin can keep its own grades.
-- Corrections add a row that supersedes the old one. The old one stays readable.
+## 5 What the next session receives
 
-## 4 `methods` — a case, never a rule
+The first turn receives the current portrait and up to five relevant teaching cases. A topic change can bring in additional cases. An explicit request to resume can add up to three prior questions from the learner. Matching uses text, unresolved status and recency. The agent can query utterances and observations separately. Absence of a record says little about ability.
 
-A method row binds content, form, conditions, reaction and effect: what worked, for what, under which conditions. Calling it a rule would make the agent classify the current situation under an old form instead of looking at it.
+### The learning view and other readers
 
-## 5 The injection is asymmetric for that reason
+`view.js` groups records by topic, time, reply or explicit follow-up. Its map counts each record under a single primary subject. All related tags remain searchable. The viewer can select questions, grounds, connections and results in combination. A question set holds chosen references, while a note captures a particular reading of them at a point in time.
 
-At the first turn the plugin injects two blocks:
-
-- **The portrait, directly.** It is a concrete determination of this relation and can be given as background.
-- **Up to five relevant cases with conditions and effects.** With the instruction: these are past attempts, check whether the conditions still hold, keep it if they do, change it if they do not, record the result afterwards.
-
-Injecting the cases as rules would make the agent apply them blindly. Not injecting them at all would leave it unaware of what has already been tried. Cases do both jobs: they say what was tried, and they force a judgment about the present.
-
-Explicit requests to pick up a thread can add up to three prior questions from the learner. Matching uses lexical overlap, pending status and recency. A missing record says little about ability. The agent can also query original utterances or observations by event kind.
+`library.js` provides a separate [read protocol](LIBRARY.md) for clients that want other arrangements. Its stable IDs and typed edges allow a reader to follow an argument across subjects. The same-origin source endpoint resolves visible text from retained DSH messages on demand. Historic candidate replies carry a distinct label. The graph does not include complete chat transcripts.
 
 ## 6 The language contract is a prompt section, checked on the finished reply
 
@@ -97,7 +93,7 @@ Consequences worth knowing:
 
 ## 9 Icon and sidebar
 
-The author supplied the original 门 and question mark design under MIT. The package icon uses the same three strokes for 门, with a larger question mark for small tiles. The native sidebar uses a single-colour version that follows the host theme. The waveform in the README illustrates the beats example.
+The author supplied the original 门 and question mark design under MIT. The package icon uses the same three strokes for 门, with a larger question mark for small tiles. The native sidebar uses a single-colour version that follows the host theme. The waveform in the README illustrates the acoustics example in the learning view.
 
 ## 10 Working with other learning plugins
 
@@ -107,7 +103,7 @@ The preset declares its own tool list (see `cordis.patch.yml`), so a plugin's to
 
 ## What this design gives up
 
-- The library holds no path, level, progress or mastery state, including "where he is in a subject". It cannot answer "how far along is he" from its own data. If a course plugin holds that state, ask that plugin.
+- A course plugin can report progress through its own curriculum. Inquiry cannot supply a universal measure of a learner’s progress from the contents of its library.
 - No automatic rewriting of events. Duplication is resolved by `supersedes` on portraits and methods, not by a rewrite pass.
-- One global library, not per-workspace: the learning relation is the unit, not the repository.
+- Workspaces share a library by default. Continuity across projects comes with a privacy cost. See [Security](../SECURITY.md).
 - No compatibility shim across preset ids.

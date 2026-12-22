@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inquiry (问学)",
-    "description": "Return to a question, an attempt or an experience in another session. Check an explanation against its sources and explore related subjects. All modes can read the local library. The interface is in Chinese.",
+    "description": "Choose what to study and how far to take it. Follow a question across disciplines, test an explanation and return to an unfinished attempt in another session. Inquiry recalls what helped in context. Its local library is readable across modes. Chinese interface.",
     "detail": "docs/DETAIL.md"
   }
 }

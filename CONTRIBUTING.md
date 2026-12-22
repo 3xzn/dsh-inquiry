@@ -1,10 +1,16 @@
 # Contributing
 
-中文摘要：欢迎 bug、兼容性修复、测试与文档。开始前先读 `docs/INTENT.md`；不要提交把课程、等级、进度、考试设成默认或唯一路径的改动；不要在 issue 里放真实学习库、`-wal`/`-shm` 或会话原文。
+问学希望学习者可以自己决定追究什么、采用什么形式、怎样把跨学科的收获组织起来。欢迎从一次具体的教学经历提改进。请写清当时想理解什么、自己试过什么、AI 做了什么，以及你希望下次在哪一步有所不同。用虚构或充分脱敏的例子，保留关键差别就好。
 
-## What this project is
+## What a good contribution makes possible
 
-问学 (Inquiry) is an agent preset for DeepSeek Harness plus one local SQLite library. The blueprint is [`docs/INTENT.md`](docs/INTENT.md): it states the thesis, what the project refuses, and where there is no single criterion. It is the governance document for design changes. [`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/DETAIL.md`](docs/DETAIL.md) describe the implementation.
+Inquiry explores how a learner can direct a course of study that takes shape during the conversation. When proposing a change, describe a decision it helps the learner or teacher make. A question from a real encounter often reveals more than a list of features.
+
+- **Preserve the learner's choice.** Can someone ask for a full explanation today, try independently tomorrow and bring a course or an exam into either session?
+- **Distinguish the objects of inquiry.** If someone can check a proof but cannot discover the move, can they keep the first achievement and pursue the second question? What if the starting point is a sound or a gesture?
+- **Make continuity accountable.** Which past observation would change the next response? Can the learner inspect and correct that observation? Does a technique borrowed from another field carry its conditions with it?
+
+Read the [design statement](docs/INTENT.md), [implementation notes](docs/DESIGN.md) and [data reference](docs/DETAIL.md). The [read protocol](docs/LIBRARY.md) is a starting point for independent viewers.
 
 ## Welcome
 
