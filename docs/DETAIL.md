@@ -46,6 +46,7 @@
 
 **宿主全局（所有模式可见，只读，不注入）**
 
+- `inquiry_help` 按需查[使用手册](AGENT.md)和[外挂设计手册](COMPANIONS.md)。省略参数看目录，`{"topic":"extensions"}` 看外挂体验示例。只读取随插件安装的文档。
 - `inquiry_portrait`：画像视图（边界、目标、最近状态、语言、自我描述、最近观察），可按主题过滤。
 - `inquiry_methods`：形式案例，按内容关键词或领域。
 - `inquiry_open`：按七组查看不同来源的未决与未确认记录，详见下节。

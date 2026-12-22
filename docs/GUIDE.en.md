@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Data and behavior](DETAIL.en.md) · [中文](GUIDE.md)
 
+In any mode, try asking “Check the Inquiry manual. How can I find the original reply behind an explanation? Could I explore related questions on a clickable map?” With `inquiry_help` the agent can consult the [manual](AGENT.en.md) and [companion guide](COMPANIONS.en.md) without opening your library.
+
 ## Your first conversation
 
 1. In DeepSeek Harness (DSH), open **Plugins → Add plugin**. Enter `github:3xzn/dsh-inquiry` and choose **Install**. For a local copy, enter the absolute path to the cloned directory.

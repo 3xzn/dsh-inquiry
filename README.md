@@ -10,8 +10,8 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-725-126555)](.github/workflows/ci.yml)
+[![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-740-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -166,7 +166,7 @@ Click **Enable now** or restart DSH if prompted. Start a session in **求索模�
 
 ## Tool reference
 
-You can ask for these operations in ordinary language. The names below are useful when inspecting an agent's actions or connecting another tool.
+Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [companion project guide](docs/COMPANIONS.en.md) for examples.
 
 | Six tools in the Inquiry preset | Purpose |
 | --- | --- |
@@ -177,8 +177,9 @@ You can ask for these operations in ordinary language. The names below are usefu
 | `inquiry_note` | Export a Markdown note with source IDs for a selected scope, grouping and reading mode |
 | `inquiry_forget` | Delete specified records, subject to reference and revision checks. Clearing the entire library requires explicit confirmation |
 
-| Seven read-only tools available across modes | Purpose |
+| Eight read-only tools available across modes | Purpose |
 | --- | --- |
+| `inquiry_help` | Look up a section of the manual without opening the learning library |
 | `inquiry_portrait` | Retrieve goals, boundaries, current circumstances, language preferences and observations by topic |
 | `inquiry_methods` | Look up teaching cases, conditions and outcomes |
 | `inquiry_open` | Review unanswered, unresolved, disputed and unconfirmed records by category |
@@ -195,6 +196,6 @@ You can ask for these operations in ordinary language. The names below are usefu
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for nine suites with 725 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for nine suites with 740 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

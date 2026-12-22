@@ -55,7 +55,7 @@ if (!process.versions.electron) {
     const locale = process.env.INQUIRY_TEST_LOCALE === 'en' ? 'en' : 'zh'
     mount(await import('../host.js'),{locale,homeDir})
     mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false})
-    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===13,'inquiry')
+    await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===14,'inquiry')
     const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
     const makeSession=id=>({id,header:{id,origin:'user',agentPreset:'inquiry'}})
     const lesson=makeSession('installed-test')
@@ -74,6 +74,9 @@ if (!process.versions.electron) {
       execute:async()=>({position:++coursePosition})})
     assert.equal((await tools.get('example_course').execute({})).position,1)
     const run = (name,args) => tools.get(name).execute(args,{agent:{session:{header:{id:'installed-test'}}}})
+    const manual = await run('inquiry_help',{topic:'graph'})
+    assert.match(manual.text,/neighborOf/)
+    assert.match(manual.text,locale==='en'?/clickable network/:/可点开的网络/)
     const words = await run('inquiry_record',{kind:'event',eventKind:'utterance',quote:'总觉得中间有点悬。'})
     const history = await run('inquiry_trace',{eventKind:'utterance',query:'悬'})
     assert(history.text.includes(words.id) && history.text.includes('中间有点悬'))
@@ -114,7 +117,7 @@ if (!process.versions.electron) {
     assert.equal(coursePosition,1)
     course()
     console.log('PASS two-session handoff, feedback and isolated course fixture')
-    console.log('PASS installed DSH libraries '+version+', 13 tools, two-way library and export')
+    console.log('PASS installed DSH libraries '+version+', 14 tools, two-way library and export')
   } finally {
     for (const plugin of plugins.reverse()) await plugin.dispose()
     hook.deregister()

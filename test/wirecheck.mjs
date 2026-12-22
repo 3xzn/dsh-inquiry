@@ -37,6 +37,9 @@ export function boundContextSummary(text) {
 for (const file of JSON.parse(readFileSync(join(packageRoot,'package.json'),'utf8')).files) {
   if (file.endsWith('.js')) cpSync(join(packageRoot,file), join(root,file))
 }
+for (const guide of ['AGENT.md','AGENT.en.md','COMPANIONS.md','COMPANIONS.en.md']) {
+  cpSync(join(packageRoot,'docs',guide), join(root,'docs',guide))
+}
 const home = join(root, 'data')
 const disposers = []
 const sections = []
@@ -719,7 +722,7 @@ try {
   }
   await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { locale: 'zh', homeDir: home }))
   check('host waits for webServer instead of probing once', hostInject !== null && hostInject.deps.join(',') === 'webServer')
-  check('host registers seven read-only tools', hostTools.length === 7 && hostTools.every((tool) => tool.name.startsWith('inquiry_')), hostTools.map((tool) => tool.name).join(','))
+  check('host registers eight read-only tools', hostTools.length === 8 && hostTools.every((tool) => tool.name.startsWith('inquiry_')), hostTools.map((tool) => tool.name).join(','))
   hostInject.callback({ webServer: webServerStub, effect: hostCtx.effect, logger })
   const readRoute = hostRoutes.find((route) => route.path === '/api/dsh-inquiry')
   const writeRoutes = hostRoutes.filter((route) => route.kind === 'exact')

@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.3.1] — 2026-12-22
+
+- Added a bilingual manual for DSH agents. The new `inquiry_help` tool looks up individual sections in any mode without opening a learning library.
+- Documented how to teach, resume, check sources, correct records and export notes. The companion guide separates built-in experiences, a working export example and ideas for new viewers.
+- Added tests that run examples from the manual against a temporary library, including tracing a shared ground back to multiple questions. The database schema and graph protocol are unchanged.
+
 ## [1.3.0] — 2026-12-22
 
 - Added English to the sidebar, learning view, search, filters, feedback, original-message checks and folded maintenance turns. Switching the DSH interface language preserves the active search.

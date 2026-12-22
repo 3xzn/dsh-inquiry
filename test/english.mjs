@@ -1,3 +1,4 @@
+import { checkHelp } from './help.mjs'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -36,7 +37,7 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
     })))
     check('parallel calls preserve quotes',mixed.join('/')==='原文 {} 原文/Original {} 原文')
     for(const name of ['host','preset'])await (await load(name)).apply(ctx,{homeDir,locale:'en',dream:false,reflect:false})
-    check('English tools and schemas', tools.size===13 && clean([...tools.values()]))
+    check('English tools and schemas', tools.size===14 && clean([...tools.values()]))
     const prompt=sections.get('dsh-inquiry:protocol')
     check('open objects of understanding',clean(prompt)&&prompt.includes('Anything can be an object')&&prompt.includes('two examples'))
     check('English prompt honors exclusions',prompt.includes('skip all writes'))
@@ -85,5 +86,6 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
     check('HTTP error language',response.status===405&&(await response.json()).error.includes('GET required'))
     const words=await run('record',{kind:'event',eventKind:'utterance',quote:'我想听听原声。'})
     check('preserve originals',(await run('read',{kind:'event',id:words.id})).text.includes('我想听听原声。'))
+    await checkHelp({root, load, check, tools, run})
   } finally {for (const close of dispose.reverse()) close()}
 }

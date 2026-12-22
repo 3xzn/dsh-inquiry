@@ -2,13 +2,14 @@ import { tr, fmt, withLanguage, hostLanguage, localizedTool } from './language.j
 /**
  * dsh-inquiry / host.js — 全局只读工具（宿主行）
  *
- * 注册在宿主层，所有模式可见，不注入：inquiry_portrait / inquiry_methods / inquiry_open /
+ * 注册在宿主层，所有模式可见，不注入：inquiry_help / inquiry_portrait / inquiry_methods / inquiry_open /
  * inquiry_graph / inquiry_trace / inquiry_read。写入工具在预设半边（preset.js）。
  *
  * 库是懒打开的：宿主行在每次启动时都会挂载，不该因为学习库暂时不可用而让整个启动多一处失败点；
  * 真正要读的时候才建连接、才做迁移。
  */
 
+import { helpTopics, inquiryHelp } from './help.js'
 import { graphParameters } from './library.js'
 import { openMemory, EVENT_KINDS } from './memory.js'
 import { createActionRoute, createActionWrites } from './actions.js'
@@ -98,6 +99,24 @@ function registerHost(ctx, config, locale) {
   })
 
   register({
+    name: 'inquiry_help',
+    description: tr(
+      '问学使用手册。回答用法、排障、外挂开发和体验可行性时按需查阅。省略 topic 看目录，extensions 看场景，graph 看图谱，develop 看接口。仅读内置文档，不查个人数据。',
+      'Inquiry manual for usage, troubleshooting and companion projects. Omit topic for an index, use extensions for experiences, graph for a viewer walkthrough or develop for APIs. Reads bundled docs only.'
+    ),
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        topic: { type: 'string', enum: helpTopics, description: tr('手册章节，默认 overview。', 'Section ID. Defaults to overview.') },
+        locale: { type: 'string', enum: ['zh','en'], description: tr('本次手册语言，默认跟随宿主。', 'Manual language for this call. Defaults to the host language.') },
+      },
+    },
+    output,
+    execute: async args => ({ text: inquiryHelp(args) }),
+  })
+
+  register({
     name: 'inquiry_portrait',
     description:
       tr('只读学习记忆：他的学习者画像（边界、目标、最近状态、语言、自我描述、最近观察）。用于在其他模式里了解他的学习情况，或设计学习相关的东西；不写入、不注入。画像是学习关系里的判断，不是他的属性。', "Read the learner portrait across modes, including boundaries, goals, recent circumstances, language, self-descriptions and observations. Treat observations as contextual judgments. No writing or automatic injection."),
@@ -141,7 +160,7 @@ function registerHost(ctx, config, locale) {
   register({
     name: 'inquiry_view',
     description:
-      tr('只读学习记忆：把理解线按一条主轴展开。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链：只沿显式 follows 边，含未答的疑问）/ topic（主题）；', "Read lines of understanding grouped by time, qa (exchange), followup (explicit follows links only, including unanswered questions) or topic. ")
+      tr('只读学习记忆：把理解线按指定方式分组。axis＝time（时间踪迹）/ qa（问答对）/ followup（追问链：只沿显式 follows 边，含未答的疑问）/ topic（主题）；', "Read lines of understanding grouped by time, qa (exchange), followup (explicit follows links only, including unanswered questions) or topic. ")
       + tr('depth＝map（域地图）/ index（问题索引）/ argument（疑问＋根据＋连接＋结果）/ genesis（全字段）。', "Depth can be map (domains), index (questions), argument (question, grounds, reasoning and result) or genesis (full context). ")
       + tr('set 传问题集 id 时只取该集合里的疑问。', "Use set to restrict results to a question set. ")
       + tr('这是参考渲染，数据形状由视图模型给定；别的查看器可以换掉它。', "Other viewers can render the same data differently."),
@@ -152,7 +171,7 @@ function registerHost(ctx, config, locale) {
         object: { type: 'string', description: tr('只取这个对象，完整名称匹配。', "Exact object name.") },
         query: { type: 'string', description: tr('搜索原话、对象、解释、根据等，多个关键词用空格分隔。', "Search quotes, objects, explanations and grounds using space-separated keywords.") },
         filter: { type: 'string', enum: ['pending'], description: tr('待继续：未答、不理解、未决或根据待复核。', "Include only unanswered, unclear or open items and grounds awaiting review.") },
-        axis: { type: 'string', enum: VIEW_AXES, description: tr('主轴，默认 qa。', "Grouping. Default qa.") },
+        axis: { type: 'string', enum: VIEW_AXES, description: tr('分组，默认 qa。', "Grouping. Default qa.") },
         depth: { type: 'string', enum: VIEW_DEPTHS, description: tr('深度，默认 index。', "View depth. Default index.") },
         domain: { type: 'string', description: tr('只按领域标签过滤。可省略。', "Optional domain tag.") },
         sessionId: { type: 'string', description: tr('只按会话过滤。可省略。', "Optional session ID.") },

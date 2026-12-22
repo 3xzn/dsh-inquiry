@@ -42,7 +42,9 @@ Select **Origins → Show original exchange**. Check whether the match came from
 
 ## Tools and automation
 
-Seven read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
+Use `inquiry_help` in any mode to consult the [agent manual](AGENT.en.md) or [companion guide](COMPANIONS.en.md) without accessing personal records. Omit parameters for the index or pass `{"topic":"extensions"}` for examples.
+
+Seven other read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
 
 In Inquiry mode, `inquiry_record` saves events, portrait entries, cases and materials. `inquiry_ground` and `inquiry_line` preserve explanations and revisions. `inquiry_set` groups questions by reference. `inquiry_note` exports a Markdown snapshot with selection parameters, generation time and source IDs. Rebuilding it reflects the current library. `inquiry_forget` handles requested deletions subject to references and revision checks. Clearing the whole library requires the exact confirmation `DELETE-ALL`.
 
