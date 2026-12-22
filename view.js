@@ -1,23 +1,16 @@
-/**
- * dsh-inquiry / view.js — 使用层的视图模型（纯函数）。
- *
- * 吃 memory.viewRows() 的原始行，吐 view-model；renderView 是参考渲染。换查看器只换
- * renderView，不动 buildView。决定来源：PD-0153=C / PD-0154=A / PD-0157=C /
- * PD-0155=D / PD-0159=A（见 docs/DETAIL.md）。
- * 0.7.3：追问轴读 events.follows 的边；setId 按 question_set_items 过滤；没有 follows
- * 的老数据不推断，单独标「未标追问」。
- */
+import { tr } from './language.js'
+// Build the view independently of the renderer. Only explicit follows links form chains.
 
 export const VIEW_AXES = ['time', 'qa', 'followup', 'topic']
 export const VIEW_DEPTHS = ['map', 'index', 'argument', 'genesis']
 
-import { topicsFor } from './topics.js'
+import { topicsFor, hasDomain } from './topics.js'
 import { buildChains } from './view-chains.js'
 import { text, dayKey, clock } from './view-format.js'
 export { AXIS_LABELS, DEPTH_LABELS, renderView } from './view-format.js'
 
 function questionOf(line) {
-  return text(line.question) || text(line.object) || text(line.quote) || '（这条线没写疑问）'
+  return text(line.question) || text(line.object) || text(line.quote) || tr('（这条线没写疑问）', "(No question recorded)")
 }
 
 function resultOf(line) {
@@ -51,7 +44,7 @@ export function buildView(rows, options = {}) {
     const name = text(value).trim()
     if (name && !selectedDomains.includes(name)) selectedDomains.push(name)
   }
-  const hasDomains = (item) => selectedDomains.every((name) => item.domains.includes(name))
+  const hasDomains = (item) => selectedDomains.every((name) => hasDomain(item.domains, name))
   const sessionId = text(options.sessionId)
   const setId = text(options.setId)
   const object = text(options.object)
@@ -211,7 +204,7 @@ export function buildView(rows, options = {}) {
       const answer=l?answerById.get(l.answerId):q?.answer
       const domains=l?.domains??q?.domains??[]
       const haystack=[q?.id,q?.question,q?.quote,q?.sourceQuote,q?.intent,q?.object,q?.objectType,
-        ...domains, domains[0] || '未标领域',sessions.get(q?.sessionId)?.topic,l?.id,l?.question,l?.sessionTopic,
+        ...domains, domains[0] || tr('未标领域', "No domain"),sessions.get(q?.sessionId)?.topic,l?.id,l?.question,l?.sessionTopic,
         l?.object,l?.connection,l?.result,l?.response,l?.situation,l?.openText,answer?.result,answer?.quote,
         answer?.connection,answer?.grounds,answer?.response,answer?.situation,answer?.open,
         ...(l?.grounds??[]).flatMap(g=>[g.content,g.source]),...(l?.links??[]).map(link=>link.note)]
@@ -256,7 +249,7 @@ export function buildView(rows, options = {}) {
     confirmed: viewLines.filter((line) => line.status === 'confirmed').length,
     rejected: viewLines.filter((line) => line.status === 'rejected').length,
   }
-  const scope = { domain: selectedDomains.join('、'), domains: selectedDomains, sessionId, setId, object, filter, query, ...(parts.length ? {parts} : {}) }
+  const scope = { domain: selectedDomains.join(tr('、', ', ')), domains: selectedDomains, sessionId, setId, object, filter, query, ...(parts.length ? {parts} : {}) }
 
   const entry = (line) => {
     const base = {
@@ -319,7 +312,7 @@ export function buildView(rows, options = {}) {
       sessionTopic: text(sessions.get(question.sessionId)?.topic),
       sessionId: question.sessionId,
       object: question.object,
-      question: question.question || question.object || '（这条疑问没写正文）',
+      question: question.question || question.object || tr('（这条疑问没写正文）', "(No question text)"),
       result: text(question.answer?.result),
       status: question.answer ? 'answerOnly' : 'unanswered',
       questionId: question.id,
@@ -359,7 +352,7 @@ export function buildView(rows, options = {}) {
       if (!bySession.has(line.sessionId)) bySession.set(line.sessionId, { lines: 0, unanswered: 0, answerOnly: 0 })
       bySession.get(line.sessionId)[category] += 1
       // 交叉标签和同义词都是查找入口，每条记录只在主标签下计数一次。
-      const key = line.primaryDomain || '未标领域'
+      const key = line.primaryDomain || tr('未标领域', "No domain")
       if (!byDomain.has(key)) byDomain.set(key, { label: key, lines: 0, unanswered: 0, answerOnly: 0, sessions: new Set(), objects: new Set() })
       const group = byDomain.get(key)
       group[category] += 1
@@ -428,9 +421,9 @@ export function buildView(rows, options = {}) {
       shown.set(identity,item)
     }
     if (axis === 'time') push(item.date, item.date, item)
-    else if (axis === 'qa') push(key, item.time + ' · ' + (item.sessionTopic || '未标主题'), item, { subtitle: item.object })
+    else if (axis === 'qa') push(key, item.time + ' · ' + (item.sessionTopic || tr('未标主题', "Untagged")), item, { subtitle: item.object })
     else {
-      const domain = domains[0] || '未标领域'
+      const domain = domains[0] || tr('未标领域', "No domain")
       push(domain, domain, item)
     }
   }

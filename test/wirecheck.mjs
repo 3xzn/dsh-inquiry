@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openMemory } from '../memory.js'
 import { createHarness } from './harness.mjs'
 
+import { checkEnglish } from './english.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = join(here, '..')
 
@@ -85,7 +86,7 @@ try {
   const preset = await import(pathToFileURL(join(root, 'preset.js')).href)
   check('preset module has apply', typeof preset.apply === 'function')
 
-  await preset.apply(ctx, { homeDir: home, reflectEveryTurns: 1 })
+  await preset.apply(ctx, { locale: 'zh', homeDir: home, reflectEveryTurns: 1 })
 
   // —— 注册面 ——
   const protocolSection = sections.find((section) => section.name === 'dsh-inquiry:protocol')
@@ -534,7 +535,7 @@ try {
     on: (event, listener) => dreamListeners.push({ event, listener }),
     logger,
   }
-  await preset.apply(dreamCtx, { homeDir: join(root, 'dream'), reflect: false, dream: true, dreamIdleMs: 80, avoidPeakHours: false })
+  await preset.apply(dreamCtx, { locale: 'zh', homeDir: join(root, 'dream'), reflect: false, dream: true, dreamIdleMs: 80, avoidPeakHours: false })
   const dreamPre = dreamListeners.find((entry) => entry.event === 'agent/pre-step').listener
   const dreamStatus = dreamListeners.find((entry) => entry.event === 'agent/status').listener
   const dreamAgent = makeAgent({ id: 'sess-dream' })
@@ -579,7 +580,7 @@ try {
       on: (event, listener) => n2Listeners.push({ event, listener }),
       logger,
     }
-    await preset.apply(n2Ctx, {
+    await preset.apply(n2Ctx, { locale: 'zh',
       homeDir: join(root, 'reflect-n2'),
       reflectEveryTurns: 2,
       reflectCooldownMs: 1,
@@ -621,7 +622,7 @@ try {
         : undefined),
       logger,
     }
-    await preset.apply(manualCtx, {
+    await preset.apply(manualCtx, { locale: 'zh',
       homeDir: join(root, 'manual-command'),
       reflectEveryTurns: 1,
       reflectCooldownMs: 1,
@@ -672,7 +673,7 @@ try {
     on: (event, listener) => cancelListeners.push({ event, listener }),
     logger,
   }
-  await preset.apply(cancelCtx, { homeDir: join(root, 'dream-cancel'), reflect: false, dream: true, dreamIdleMs: 120, avoidPeakHours: false })
+  await preset.apply(cancelCtx, { locale: 'zh', homeDir: join(root, 'dream-cancel'), reflect: false, dream: true, dreamIdleMs: 120, avoidPeakHours: false })
   const cancelPre = cancelListeners.find((entry) => entry.event === 'agent/pre-step').listener
   const cancelStatus = cancelListeners.find((entry) => entry.event === 'agent/status').listener
   const cancelAgent = makeAgent({ id: 'sess-dream-cancel' })
@@ -716,7 +717,7 @@ try {
     on: () => {},
     logger,
   }
-  await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { homeDir: home }))
+  await import(pathToFileURL(join(root, 'host.js')).href).then((host) => host.apply(hostCtx, { locale: 'zh', homeDir: home }))
   check('host waits for webServer instead of probing once', hostInject !== null && hostInject.deps.join(',') === 'webServer')
   check('host registers seven read-only tools', hostTools.length === 7 && hostTools.every((tool) => tool.name.startsWith('inquiry_')), hostTools.map((tool) => tool.name).join(','))
   hostInject.callback({ webServer: webServerStub, effect: hostCtx.effect, logger })
@@ -747,6 +748,7 @@ try {
   const groundRead = await readTool.execute({ kind: 'ground', id: ground.id }, { agent })
   check('host read ground', groundRead.text.includes('同一个 ε') && groundRead.text.includes('被这些线用过'), groundRead.text)
 
+  await checkEnglish({root,check,makeAgent,userMessage})
   for (const dispose of dreamDisposers) dispose()
   for (const dispose of hostDisposers) dispose()
   for (const dispose of disposers) dispose()

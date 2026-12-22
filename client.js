@@ -23,18 +23,38 @@
 (function () {
   'use strict'
 
+  // DSH reflects its active locale on <html lang>, including live preference changes.
+  function language() {
+    var lang = typeof document !== 'undefined' && document.documentElement && document.documentElement.lang
+    if (!lang && typeof navigator !== 'undefined') lang = navigator.language
+    return !lang || /^zh\b/i.test(lang) ? 'zh' : 'en'
+  }
+  function tr(zh, en) { return language() === 'en' ? en : zh }
+  function countText(n, zh, en) {
+    return n + tr(zh, ' ' + en + (n === 1 ? '' : 's'))
+  }
+  function subscribeLanguage(update) {
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.documentElement) return function () {}
+    var observer = new MutationObserver(update)
+    observer.observe(document.documentElement, {attributes:true, attributeFilter:['lang']})
+    return function () { observer.disconnect() }
+  }
+  function useLanguage() {
+    return ReactRef.useSyncExternalStore ? ReactRef.useSyncExternalStore(subscribeLanguage, language) : language()
+  }
+
   var FOLD_ATTR = 'data-dsh-inquiry-folded'
   var BAR_ATTR = 'data-dsh-inquiry-bar'
   // 客户端 bundle 的 React 只在 factory 里 require 得到；动作栏组件定义在工厂外，
   // 直接写 React.createElement 会 ReferenceError（0.6.2 真机上动作栏整个崩掉的原因）。
   var ReactRef = null
   var STYLE_ID = 'dsh-inquiry-fold-css'
-  var TASK_REPLY_RE = /(?:^|\n)\s*问学(反思|整理)[：:]/
+  var TASK_REPLY_RE = /(?:^|\n)\s*(?:问学(反思|整理)[：:]|Inquiry (reflection|review):)/
   // 0.5.6 及以前的问学回复没有前缀；`已补记`/`整理：` 只有问学用，保留兼容。
   // `无需记忆`/`无需整理` 不在此列：meow-memory 的无操作反思也回「无需记忆」。
   var LEGACY_REPLY_RE = /(?:^|\n)\s*(已补记|整理[：:])/
-  var LABEL_REFLECT = '问学 · 学习反思（轮末）'
-  var LABEL_DREAM = '问学 · 学习记忆整理（闲置）'
+  function LABEL_REFLECT() { return tr('问学 · 学习反思（轮末）', "Inquiry · End-of-turn reflection") }
+  function LABEL_DREAM() { return tr('问学 · 学习记忆整理（闲置）', "Inquiry · Idle memory review") }
 
   var CSS = [
     '[' + FOLD_ATTR + '="true"] { display: none !important; }',
@@ -109,7 +129,7 @@
           var text = String(own[j].textContent || '')
           var hit = text.match(TASK_REPLY_RE)
           if (hit !== null) {
-            reply = hit[1]
+            reply = hit[1] || (hit[2] === 'review' ? '整理' : '反思')
           } else if (reply === '') {
             var legacy = text.match(LEGACY_REPLY_RE)
             if (legacy !== null) reply = legacy[1] === '已补记' ? '反思' : '整理'
@@ -117,7 +137,7 @@
         }
       }
       if (hasHuman || !hasTrigger || reply === '') continue
-      out[key] = { label: reply === '整理' ? LABEL_DREAM : LABEL_REFLECT }
+      out[key] = { label: reply === '整理' ? LABEL_DREAM() : LABEL_REFLECT() }
     }
     return out
   }
@@ -217,10 +237,10 @@
         }
         if (button !== null) {
           var text = turns[turn].label
-          var label = open ? text + ' · 收起' : text
+          var label = open ? text + tr(' · 收起', " · Collapse") : text
           if (button.textContent !== label) button.textContent = label
           button.setAttribute('aria-expanded', open ? 'true' : 'false')
-          button.title = open ? '收起这一轮' : '展开这一轮的全文'
+          button.title = open ? tr('收起这一轮', "Collapse this turn") : tr('展开这一轮的全文', "Show this turn in full")
         }
       }
     }
@@ -230,7 +250,7 @@
       function tick() {
         frame = 0
         cancelFrame = null
-        try { apply() } catch (error) { console.warn('[dsh-inquiry] 折叠失败（不改动消息）：', error) }
+        try { apply() } catch (error) { console.warn(tr('[dsh-inquiry] 折叠失败（不改动消息）：', "[dsh-inquiry] Could not fold messages. No changes made."), error) }
       }
       // 页面不可见时 rAF 会被节流到几乎不跑，改用定时器
       var useRaf = root.hidden !== true && typeof view.requestAnimationFrame === 'function'
@@ -253,7 +273,7 @@
       observer = new Observer(schedule)
       observer.observe(root.body || root.documentElement, { childList: true, subtree: true })
     }
-    try { apply() } catch (error) { console.warn('[dsh-inquiry] 首次折叠失败（不改动消息）：', error) }
+    try { apply() } catch (error) { console.warn(tr('[dsh-inquiry] 首次折叠失败（不改动消息）：', "[dsh-inquiry] Initial fold failed. No changes made."), error) }
 
     return function () {
       disposed = true
@@ -273,16 +293,16 @@
 
   if (typeof window !== 'undefined') window.__dshInquiry = { createFold: createFold }
 
-  var STATUS_TEXT = { proposed: '待确认', confirmed: '已理解', rejected: '不理解', open: '未决', unanswered: '未答', answerOnly: '已答，未建线', superseded: '已取代' }
-  var SOURCE_TEXT = { he_asked: '本人提问', reconstructed: '从陈述重构', unknown: '未标' }
-  var SOURCE_TITLE = {
-    he_asked: '这个疑问是他自己提出的',
-    reconstructed: '记录者从陈述里提炼的疑问，不是他亲口发问',
-    unknown: '旧数据没有记录这个疑问的来源',
-  }
-  var GROUND_STATUS_TEXT = { active: '有效', refuted: '已被反驳', superseded: '已被取代' }
-  var LINK_KIND_TEXT = { depends_on: '依赖', contrasts_with: '对照', refines: '细化', subsumes: '收编', other: '其它' }
-  var PENDING_REASON_TEXT = { unanswered: '未答', rejected: '不理解', 'status-open': '未决', 'open-text': '还有未决文本', ground: '根据已失效' }
+  function STATUS_TEXT() { return { proposed: tr('待确认', "Unconfirmed"), confirmed: tr('已理解', "Understood"), rejected: tr('不理解', "Not understood"), open: tr('未决', "Open"), unanswered: tr('未答', "Unanswered"), answerOnly: tr('已答，未建线', "Answer only"), superseded: tr('已取代', "Superseded") } }
+  function SOURCE_TEXT() { return { he_asked: tr('本人提问', "Asked by you"), reconstructed: tr('从陈述重构', "Reconstructed"), unknown: tr('未标', "Unknown") } }
+  function SOURCE_TITLE() { return {
+    he_asked: tr('这个疑问是他自己提出的', "You asked this question directly"),
+    reconstructed: tr('记录者从陈述里提炼的疑问，不是他亲口发问', "Inferred from a statement and awaiting your review"),
+    unknown: tr('旧数据没有记录这个疑问的来源', "This older record has no source information"),
+  } }
+  function GROUND_STATUS_TEXT() { return { active: tr('有效', "Active"), refuted: tr('已被反驳', "Refuted"), superseded: tr('已被取代', "Superseded") } }
+  function LINK_KIND_TEXT() { return { depends_on: tr('依赖', "Depends on"), contrasts_with: tr('对照', "Contrasts with"), refines: tr('细化', "Refines"), subsumes: tr('收编', "Subsumes"), other: tr('其它', "Other") } }
+  function PENDING_REASON_TEXT() { return { unanswered: tr('未答', "Unanswered"), rejected: tr('不理解', "Not understood"), 'status-open': tr('未决', "Open"), 'open-text': tr('还有未决文本', "Open issues"), ground: tr('根据已失效', "Grounds need review") } }
 
   function statusClass(value) {
     var known = { proposed: 1, confirmed: 1, rejected: 1, open: 1, unanswered: 1, superseded: 1 }
@@ -298,14 +318,14 @@
     var source = g.source === undefined || g.source === null ? '' : String(g.source)
     var contentKids = []
     if (kind !== '' && kind !== 'other') contentKids.push(React.createElement('span', { key: 'kind', className: 'dsh-inquiry-ground-kind' }, kind))
-    contentKids.push(React.createElement('span', { key: 'text', className: 'dsh-inquiry-ground-content-text' }, content !== '' ? content : '（没有正文）'))
+    contentKids.push(React.createElement('span', { key: 'text', className: 'dsh-inquiry-ground-content-text' }, content !== '' ? content : tr('（没有正文）', "(No text)")))
     var children = [
       React.createElement('div', { key: 'content', className: 'dsh-inquiry-ground-content' }, contentKids),
-      React.createElement('div', { key: 'meta', className: 'dsh-inquiry-ground-meta' }, '来源：' + (source !== '' ? source : '未标')),
+      React.createElement('div', { key: 'meta', className: 'dsh-inquiry-ground-meta' }, tr('来源：', "Source: ") + (source !== '' ? source : tr('未标', "Unknown"))),
     ]
     if (status !== '' && status !== 'active') {
       children.push(React.createElement('div', { key: 'warn', className: 'dsh-inquiry-ground-warning', role: 'note' },
-        '⚠ 这条根据已失效（' + (GROUND_STATUS_TEXT[status] || status) + '），不再能支撑结论。'))
+        tr('⚠ 这条根据已失效（', "⚠ This ground is ") + (GROUND_STATUS_TEXT()[status] || status) + tr('），不再能支撑结论。', " and can no longer support the conclusion.")))
     }
     return React.createElement('li', { key: key, className: 'dsh-inquiry-ground', 'data-status': status }, children)
   }
@@ -372,6 +392,7 @@
   }
 
   function InquiryActions(props) {
+    var locale = useLanguage()
     var React = ReactRef
     if (React === null) return null
     var sessionId = props && props.sessionId !== undefined && props.sessionId !== null ? String(props.sessionId) : ''
@@ -453,7 +474,7 @@
       var alive = true
       setReadFailure('')
       var url = '/api/dsh-inquiry/action?sessionId=' + encodeURIComponent(sessionId) + '&messageId=' + encodeURIComponent(messageId)
-      fetch(url, { credentials: 'same-origin' })
+      fetch(url, { headers:{'Accept-Language':language()}, credentials: 'same-origin' })
         .then(function (response) {
           return response.json()
             .catch(function () { return {} })
@@ -480,7 +501,7 @@
             // 暂时不可用：保留闸门判断，不把上一次的线当成这次的。
             setView(null)
             setLoadedKey('')
-            setReadFailure('读取失败' + (result.status ? '（HTTP ' + result.status + '）' : ''))
+            setReadFailure(tr('读取失败', "Could not load data") + (result.status ? '（HTTP ' + result.status + '）' : ''))
             if (knownRef.current !== 'inquiry') setKnown('unknown')
           }
         })
@@ -488,11 +509,11 @@
           if (!alive || token !== reqRef.current || keyRef.current !== key) return
           setView(null)
           setLoadedKey('')
-          setReadFailure('读取失败：网络不可用')
+          setReadFailure(tr('读取失败：网络不可用', "Could not load data. Check your connection."))
           if (knownRef.current !== 'inquiry') setKnown('unknown')
         })
       return function () { alive = false }
-    }, [sessionId, messageId, tick])
+    }, [sessionId, messageId, tick, locale])
 
     React.useEffect(function () {
       if (!open) {
@@ -549,7 +570,7 @@
       fetch('/api/dsh-inquiry/' + path, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'Accept-Language': language(), 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       })
         .then(function (response) {
@@ -581,16 +602,16 @@
             if (!announced) setTick(function (value) { return value + 1 })
           } else {
             if (typeof console !== 'undefined' && console.warn) {
-              console.warn('[dsh-inquiry] 写入没有保存：', result.status, result.data && result.data.error)
+              console.warn(tr('[dsh-inquiry] 写入没有保存：', "[dsh-inquiry] Changes were not saved."), result.status, result.data && result.data.error)
             }
-            setFailure('没有保存')
+            setFailure(tr('没有保存', "Not saved"))
             setBusy('')
           }
         })
         .catch(function (error) {
-          if (typeof console !== 'undefined' && console.warn) console.warn('[dsh-inquiry] 写入失败：', error)
+          if (typeof console !== 'undefined' && console.warn) console.warn(tr('[dsh-inquiry] 写入失败：', "[dsh-inquiry] Write failed."), error)
           if (keyRef.current === keyAtStart) {
-            setFailure('没有保存')
+            setFailure(tr('没有保存', "Not saved"))
             setBusy('')
           }
         })
@@ -606,11 +627,11 @@
     }
 
     function statusLabel(status) {
-      if (status === 'confirmed') return '已理解'
-      if (status === 'rejected') return '不理解'
-      if (status === 'superseded') return '已取代'
-      if (status === 'open') return '未决'
-      return '待确认'
+      if (status === 'confirmed') return tr('已理解', "Understood")
+      if (status === 'rejected') return tr('不理解', "Not understood")
+      if (status === 'superseded') return tr('已取代', "Superseded")
+      if (status === 'open') return tr('未决', "Open")
+      return tr('待确认', "Unconfirmed")
     }
 
     function toggleLine(lineId) {
@@ -644,7 +665,7 @@
       total++
       if (lines[i].status === 'confirmed') understood++
     }
-    var label = total > 0 && understood === total ? '已理解' : understood > 0 ? '理解 ' + understood + '/' + total : '理解与否'
+    var label = total > 0 && understood === total ? tr('已理解', "Understood") : understood > 0 ? tr('理解 ', "Understood ") + understood + '/' + total : tr('理解与否', "Understanding")
 
     function toggleOpen() {
       if (open) {
@@ -670,20 +691,20 @@
       var detailChildren = []
       if (isExpanded) {
         detailChildren.push(React.createElement('div', { key: 'result', className: 'dsh-inquiry-detail-row' }, [
-          React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, '结果：'),
-          React.createElement('span', { key: 't' }, resultText !== '' ? resultText : '（还没写结果）'),
+          React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, tr('结果：', "Result: ")),
+          React.createElement('span', { key: 't' }, resultText !== '' ? resultText : tr('（还没写结果）', "(No result recorded)")),
         ]))
         detailChildren.push(React.createElement('div', { key: 'open', className: 'dsh-inquiry-detail-row' }, [
-          React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, '未决：'),
-          React.createElement('span', { key: 't' }, openText !== '' ? openText : '（没有写到未决）'),
+          React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, tr('未决：', "Open: ")),
+          React.createElement('span', { key: 't' }, openText !== '' ? openText : tr('（没有写到未决）', "(No open issues recorded)")),
         ]))
         if (grounds.length === 0) {
           detailChildren.push(React.createElement('div', { key: 'grounds', className: 'dsh-inquiry-detail-row' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, '根据：'),
-            React.createElement('span', { key: 't' }, '（还没有挂根据）'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-detail-label' }, tr('根据：', "Grounds: ")),
+            React.createElement('span', { key: 't' }, tr('（还没有挂根据）', "(No grounds linked)")),
           ]))
         } else {
-          detailChildren.push(React.createElement('div', { key: 'gt', className: 'dsh-inquiry-detail-label' }, '根据 · ' + grounds.length))
+          detailChildren.push(React.createElement('div', { key: 'gt', className: 'dsh-inquiry-detail-label' }, tr('根据 · ', "Ground · ") + grounds.length))
           detailChildren.push(React.createElement('ul', { key: 'gl', className: 'dsh-inquiry-ground-list' }, grounds.map(function (ground, gi) {
             return groundElement(React, ground, (ground && ground.id) || ('g' + gi))
           })))
@@ -698,28 +719,28 @@
           className: 'dsh-inquiry-pill' + (statusValue === 'confirmed' ? ' is-on' : ''),
           'aria-pressed': statusValue === 'confirmed' ? 'true' : 'false',
           disabled: disabled,
-          title: statusValue === 'confirmed' ? '再点一次撤回本次表态' : '确认这一条理解线',
+          title: statusValue === 'confirmed' ? tr('再点一次撤回本次表态', "Click again to withdraw your feedback") : tr('确认这一条理解线', "Mark this explanation as understood"),
           onClick: function () { setLine(line.id, statusValue === 'confirmed' ? 'proposed' : 'confirmed') },
-        }, '理解'),
+        }, tr('理解', "I understand")),
         React.createElement('button', {
           key: 'no', type: 'button',
           className: 'dsh-inquiry-pill' + (statusValue === 'rejected' ? ' is-on' : ''),
           'aria-pressed': statusValue === 'rejected' ? 'true' : 'false',
           disabled: disabled,
-          title: statusValue === 'rejected' ? '再点一次撤回本次表态' : '标记这一条为不理解',
+          title: statusValue === 'rejected' ? tr('再点一次撤回本次表态', "Click again to withdraw your feedback") : tr('标记这一条为不理解', "Mark this explanation as unclear"),
           onClick: function () { setLine(line.id, statusValue === 'rejected' ? 'proposed' : 'rejected') },
-        }, '不理解'),
+        }, tr('不理解', "Not understood")),
         React.createElement('span', { key: 'status', className: 'dsh-inquiry-status' }, statusLabel(statusValue)),
         React.createElement('button', {
           key: 'toggle', type: 'button',
           className: 'dsh-inquiry-pill dsh-inquiry-pill-detail',
           'aria-expanded': isExpanded ? 'true' : 'false',
-          title: isExpanded ? '收起这一条线的细节' : '展开这一条线的结果、未决与根据',
+          title: isExpanded ? tr('收起这一条线的细节', "Hide details for this explanation") : tr('展开这一条线的结果、未决与根据', "Show the result, open issues and grounds"),
           onClick: function () { toggleLine(lineId) },
-        }, isExpanded ? '收起细节' : '结果 · 未决 · 根据'),
+        }, isExpanded ? tr('收起细节', "Hide details") : tr('结果 · 未决 · 根据', "Result · Open issues · Grounds")),
       ]
       return React.createElement('div', { key: lineId, className: 'dsh-inquiry-line', 'data-line-id': lineId }, [
-        React.createElement('div', { key: 'q', className: 'dsh-inquiry-q' }, questionText !== '' ? questionText : '（这条线还没写疑问）'),
+        React.createElement('div', { key: 'q', className: 'dsh-inquiry-q' }, questionText !== '' ? questionText : tr('（这条线还没写疑问）', "(No question recorded)")),
         preview !== '' ? React.createElement('div', { key: 'note', className: 'dsh-inquiry-note', title: connectionText.length > 140 ? connectionText : undefined }, preview) : null,
         React.createElement('div', { key: 'row', className: 'dsh-inquiry-line-row' }, row),
         details,
@@ -733,7 +754,7 @@
         type: 'button',
         className: 'dsh-inquiry-pill' + (understood === total && total > 0 ? ' is-on' : ''),
         'aria-expanded': open ? 'true' : 'false',
-        title: '逐条确认这条回答里的理解线',
+        title: tr('逐条确认这条回答里的理解线', "Review each explanation in this reply"),
         onClick: toggleOpen,
       }, label))
     }
@@ -742,25 +763,25 @@
       type: 'button',
       className: 'dsh-inquiry-pill' + (feedback === 'accepted' ? ' is-on' : ''),
       'aria-pressed': feedback === 'accepted' ? 'true' : 'false',
-      title: '问学：这条回答值得记；再点一次回到中性（不改变理解线）',
+      title: tr('问学：这条回答值得记；再点一次回到中性（不改变理解线）', "Endorse this reply. Click again to undo. This leaves your understanding feedback unchanged."),
       disabled: busy !== '',
       onClick: function () { setVerdict('accepted') },
-    }, '认可'))
+    }, tr('认可', "Endorse")))
     children.push(React.createElement('button', {
       key: 'rejected',
       type: 'button',
       className: 'dsh-inquiry-pill' + (feedback === 'rejected' ? ' is-on' : ''),
       'aria-pressed': feedback === 'rejected' ? 'true' : 'false',
-      title: '问学：这条回答不认可；再点一次回到中性（不改变理解线）',
+      title: tr('问学：这条回答不认可；再点一次回到中性（不改变理解线）', "Disagree with this reply. Click again to undo. This leaves your understanding feedback unchanged."),
       disabled: busy !== '',
       onClick: function () { setVerdict('rejected') },
-    }, '不认可'))
+    }, tr('不认可', "Disagree")))
 
     if (failure !== '') {
       children.push(React.createElement('span', {
         key: 'failure',
         className: 'dsh-inquiry-failure',
-        title: '宿主没有确认这次操作；这条消息的状态没有改变',
+        title: tr('宿主没有确认这次操作；这条消息的状态没有改变', "DSH did not confirm the change. The message is unchanged."),
       }, failure))
     }
 
@@ -769,22 +790,22 @@
       children.push(React.createElement('button', {
         key: 'readretry', type: 'button', className: 'dsh-inquiry-pill',
         onClick: function () { setTick(function (value) { return value + 1 }) },
-      }, '重新读取'))
+      }, tr('重新读取', "Reload")))
     }
 
     if (open) {
       var panelChildren = [React.createElement('div', { key: 'title', className: 'dsh-inquiry-panel-title' },
-        '这条回答里的理解线' + (total > 0 ? ' · ' + total : ''))]
+        tr('这条回答里的理解线', "Explanations in this reply") + (total > 0 ? ' · ' + total : ''))]
       if (readFailure !== '') {
         panelChildren.push(React.createElement('div', { key: 'readfail', className: 'dsh-inquiry-readfail', role: 'alert' }, [
-          React.createElement('span', { key: 'm' }, readFailure + '。没有显示上一次的结果。'),
+          React.createElement('span', { key: 'm' }, readFailure + tr('。没有显示上一次的结果。', ". Previous results are hidden.")),
           React.createElement('button', {
             key: 'retry', type: 'button', className: 'dsh-inquiry-pill',
             onClick: function () { setTick(function (value) { return value + 1 }) },
-          }, '重新读取'),
+          }, tr('重新读取', "Reload")),
         ]))
       } else if (lineNodes.length === 0) {
-        panelChildren.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-note' }, '这条回答没有可确认的理解线。'))
+        panelChildren.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-note' }, tr('这条回答没有可确认的理解线。', "No explanations are available for feedback on this reply.")))
       } else {
         panelChildren.push(React.createElement('div', { key: 'lines', className: 'dsh-inquiry-lines' }, lineNodes))
       }
@@ -793,7 +814,7 @@
         ref: panelRef,
         className: 'dsh-inquiry-panel',
         role: 'dialog',
-        'aria-label': '这条回答里的理解线',
+        'aria-label': tr('这条回答里的理解线', "Explanations in this reply"),
         style: pos || undefined,
       }, panelChildren))
     }
@@ -830,6 +851,7 @@
     '.dsh-inquiry-viewer-refresh { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--inq-muted); background: transparent; border: 1px solid var(--inq-border); border-radius: 8px; cursor: pointer; }',
     '.dsh-inquiry-viewer-refresh:hover { color: inherit; background: var(--inq-soft); }',
     '.dsh-inquiry-viewer-layout { display: flex; flex: 1 1 auto; min-height: 0; }',
+    '@container (min-width: 860px) { .dsh-inquiry-viewer:lang(en) .dsh-inquiry-viewer-side { flex-basis: 308px; } }',
     '.dsh-inquiry-viewer-side { flex: 0 0 264px; min-width: 0; overflow-y: auto; padding: 16px 18px 22px; border-right: 1px solid var(--inq-line); display: flex; flex-direction: column; gap: 18px; }',
     '.dsh-inquiry-side-section { display: flex; flex-direction: column; gap: 9px; }',
     '.dsh-inquiry-side-filter { padding: 12px; border: 1px solid var(--inq-border); border-radius: 12px; background: var(--inq-soft); }',
@@ -950,13 +972,15 @@
     '.dsh-inquiry-mode-note { color:var(--inq-muted); font-size:12px; }',
     '.dsh-inquiry-extract { border-top:1px solid var(--inq-line); padding:8px 0; overflow-wrap:anywhere; }',
     '.dsh-inquiry-extract-field { display:grid; grid-template-columns:3em minmax(0,1fr); gap:8px; padding:4px 0; font-size:14px; white-space:pre-wrap; }',
+    '.dsh-inquiry-viewer:lang(en) .dsh-inquiry-extract-field { grid-template-columns: 5.5em minmax(0,1fr); }',
+    '.dsh-inquiry-viewer:lang(en) .dsh-inquiry-viewer-tab { padding-inline: 6px; }',
     '.dsh-inquiry-extract-field small { display:block; color:var(--inq-muted); }',
     '.dsh-inquiry-extract-field .dsh-inquiry-block-label { font-size:12px; color:var(--inq-accent); padding-top:2px; }',
     '.dsh-inquiry-viewer-side { background:color-mix(in srgb,var(--inq-accent) 3%,transparent); }',
     '.dsh-inquiry-viewer-tab.is-on { background:color-mix(in srgb,var(--inq-accent) 9%,transparent); }',
     '.dsh-inquiry-viewer .dsh-inquiry-side-field .dsh-inquiry-tab-row { flex:1; }',
     '.dsh-inquiry-viewer-group-title { font-size:15px; }',
-    '.dsh-inquiry-extract-field[data-field="疑问"] { font-weight:600; }',
+    '.dsh-inquiry-extract-field[data-field="q"] { font-weight:600; }',
     '.dsh-inquiry-extract-field .dsh-inquiry-block-label { font-weight:500; }',
     '.dsh-inquiry-viewer-eyebrow { color:var(--inq-accent); font-weight:600; }',
     '.dsh-inquiry-search input:focus-visible { outline:2px solid var(--inq-accent); outline-offset:1px; }',
@@ -993,11 +1017,11 @@
     }
   }
 
-  var AXES = [['time', '时间'], ['qa', '问答'], ['followup', '追问'], ['topic', '主题']]
-  var PARTS = [['question','疑问'], ['ground','根据'], ['connection','连接'], ['result','结果']]
-  var DEPTHS = [['map', '地图'], ['index', '索引'], ['argument', '论证'], ['genesis', '发生']]
-  var AXIS_LABELS = { time: '时间', qa: '问答', followup: '追问', topic: '主题' }
-  var DEPTH_LABELS = { map: '地图', index: '索引', argument: '论证', genesis: '发生' }
+  function AXES() { return [['time', tr('时间', "Time")], ['qa', tr('问答', "Q&A")], ['followup', tr('追问', "Follow-ups")], ['topic', tr('主题', "Topic")]] }
+  function PARTS() { return [['question',tr('疑问', "Question")], ['ground',tr('根据', "Grounds")], ['connection',tr('连接', "Reasoning")], ['result',tr('结果', "Result")]] }
+  function DEPTHS() { return [['map', tr('地图', "Map")], ['index', tr('索引', "Index")], ['argument', tr('论证', "Argument")], ['genesis', tr('发生', "Origins")]] }
+  function AXIS_LABELS() { return { time: tr('时间', "Time"), qa: tr('问答', "Q&A"), followup: tr('追问', "Follow-ups"), topic: tr('主题', "Topic") } }
+  function DEPTH_LABELS() { return { map: tr('地图', "Map"), index: tr('索引', "Index"), argument: tr('论证', "Argument"), genesis: tr('发生', "Origins") } }
 
   function safeText(value) {
     return value === undefined || value === null ? '' : String(value)
@@ -1045,7 +1069,7 @@
     if (!n || !isFinite(n)) return ''
     try {
       var date = new Date(n)
-      return typeof date.toLocaleString === 'function' ? String(date.toLocaleString()) : ''
+      return typeof date.toLocaleString === 'function' ? String(date.toLocaleString(language())) : ''
     } catch (error) { return '' }
   }
 
@@ -1069,26 +1093,27 @@
       show[1](!show[0])
       if (data && !data.error) return
       state[1]({loading:true})
-      fetch('/api/dsh-inquiry/v1/source?id=' + encodeURIComponent(props.id), { credentials: 'same-origin', cache:'no-store' })
+      fetch('/api/dsh-inquiry/v1/source?id=' + encodeURIComponent(props.id), { headers:{'Accept-Language':language()}, credentials: 'same-origin', cache:'no-store' })
         .then(function (r) { if (!r.ok) throw Error(); return r.json() })
         .then(function (record) { state[1](record) })
         .catch(function () { state[1]({error:true}) })
     }
     function message(label, value, fallback) {
-      var match = value && ({id:'按消息编号', quote:'按唯一引文', paired:'按引文与回复编号', candidate:'同轮候选，未经确认'})[value.match]
+      var match = value && ({id:tr('按消息编号', "Matched by message ID"), quote:tr('按唯一引文', "Matched by unique quote"), paired:tr('按引文与回复编号', "Matched by quote and reply ID"), candidate:tr('同轮候选，未经确认', "Possible match in the same turn, unverified")})[value.match]
       return h('div', {className:'dsh-inquiry-original'},
-        h('strong', null, label + ' · ' + (match || (fallback ? '仅存摘录' : '未定位'))),
-        h('div', null, value ? value.text : fallback || '未找到可核对的原文'),
+        h('strong', null, label + ' · ' + (match || (fallback ? tr('仅存摘录', "Excerpt only") : tr('未定位', "Not located")))),
+        h('div', null, value ? value.text : fallback || tr('未找到可核对的原文', "No original text available to verify")),
         value && h('small', null, value.sessionId + ' / ' + value.id))
     }
     return h('div', null,
       h('button', {type:'button',className:'dsh-inquiry-object',onClick:toggle,'aria-expanded':show[0]},
-        show[0] ? '收起原文' : '查看双方原文'),
-      show[0] && data && (data.loading ? ' 正在读取…' : data.error ? ' 读取失败，请重试。' :
-        h('div', null, message('用户',data.user,data.quote),message('AI',data.assistant,data.summary && '记录摘要 · ' + data.summary))))
+        show[0] ? tr('收起原文', "Hide originals") : tr('查看双方原文', "Show original exchange")),
+      show[0] && data && (data.loading ? tr(' 正在读取…', " Loading…") : data.error ? tr(' 读取失败，请重试。', " Could not load. Try again.") :
+        h('div', null, message(tr('用户', "You"),data.user,data.quote),message('AI',data.assistant,data.summary && tr('记录摘要 · ', "Saved summary · ") + data.summary))))
   }
 
   function InquiryViewer() {
+    var locale = useLanguage()
     var React = ReactRef
     var sessionState = React.useState('')
     var sessionId = sessionState[0]
@@ -1136,8 +1161,8 @@
     var parts = partState[0]
     var depth = parts.length ? 'extract' : depthState[0]
     var axis = depth === 'map' ? 'topic' : axisState[0]
-    var partLabel = PARTS.filter(function(pair){return parts.indexOf(pair[0]) >= 0})
-      .map(function(pair){return pair[1]}).join('、')
+    var partLabel = PARTS().filter(function(pair){return parts.indexOf(pair[0]) >= 0})
+      .map(function(pair){return pair[1]}).join(tr('、', ', '))
     var setDepth = depthState[1]
     var setFilterState = React.useState('')
     var questionSet = setFilterState[0]
@@ -1169,7 +1194,7 @@
     React.useEffect(function () {
       if (!legacyHost) return
       var active = true
-      fetch('/api/dsh-inquiry/view?scope=all&depth=map', { credentials: 'same-origin' })
+      fetch('/api/dsh-inquiry/view?scope=all&depth=map', { headers:{'Accept-Language':language()}, credentials: 'same-origin' })
         .then(function (r) { return r.json() })
         .then(function (data) {
           if (active && data.ok && data.view && Array.isArray(data.view.sessions)) {
@@ -1210,7 +1235,7 @@
       var alive = true
       setLoading(true)
       setFailure('')
-      fetch(viewQueryUrl(currentQuery), { credentials: 'same-origin' })
+      fetch(viewQueryUrl(currentQuery), { headers:{'Accept-Language':language()}, credentials: 'same-origin' })
         .then(function (response) {
           return response.json().catch(function () { return {} }).then(function (data) {
             return { status: response.status, ok: response.ok, data: data }
@@ -1228,7 +1253,7 @@
           } else {
             setView(null)
             setViewKey('')
-            setFailure('读取学习视图失败' + (result.status ? '（HTTP ' + result.status + '）' : '') + '。请重试。')
+            setFailure(tr('读取学习视图失败', "Could not load the learning view") + (result.status ? '（HTTP ' + result.status + '）' : '') + tr('。请重试。', ". Try again."))
           }
           setLoading(false)
         })
@@ -1236,11 +1261,11 @@
           if (!alive || token !== requestRef.current || queryKeyRef.current !== key) return
           setView(null)
           setViewKey('')
-          setFailure('读取学习视图失败：网络不可用。请重试。')
+          setFailure(tr('读取学习视图失败：网络不可用。请重试。', "Could not load the learning view. Check your connection and retry."))
           setLoading(false)
         })
       return function () { alive = false }
-    }, [currentQueryKey, refresh])
+    }, [currentQueryKey, refresh, locale])
 
     var loaded = view !== null && viewKey === currentQueryKey
     var currentView = loaded ? view : null
@@ -1295,19 +1320,19 @@
       if (typeof alt !== 'object') {
         return React.createElement('li', { key: 'alt-' + index, className: 'dsh-inquiry-alternative' }, String(alt))
       }
-      var altQuestion = safeText(alt.question) || safeText(alt.object) || safeText(alt.title) || safeText(alt.id) || safeText(alt.lineId) || '（未命名的线）'
+      var altQuestion = safeText(alt.question) || safeText(alt.object) || safeText(alt.title) || safeText(alt.id) || safeText(alt.lineId) || tr('（未命名的线）', "(Untitled explanation)")
       var altKids = [React.createElement('div', { key: 'q', className: 'dsh-inquiry-alternative-q' }, altQuestion)]
       var metaBits = []
-      if (safeText(alt.result) !== '') metaBits.push('结果：' + safeText(alt.result))
-      if (safeText(alt.status) !== '') metaBits.push(STATUS_TEXT[safeText(alt.status)] || safeText(alt.status))
-      if (safeText(alt.object) !== '') metaBits.push('对象：' + safeText(alt.object))
-      if (depth !== 'index' && safeText(alt.connection) !== '') metaBits.push('连接：' + safeText(alt.connection))
+      if (safeText(alt.result) !== '') metaBits.push(tr('结果：', "Result: ") + safeText(alt.result))
+      if (safeText(alt.status) !== '') metaBits.push(STATUS_TEXT()[safeText(alt.status)] || safeText(alt.status))
+      if (safeText(alt.object) !== '') metaBits.push(tr('对象：', "Object: ") + safeText(alt.object))
+      if (depth !== 'index' && safeText(alt.connection) !== '') metaBits.push(tr('连接：', "Reasoning: ") + safeText(alt.connection))
       if (metaBits.length > 0) altKids.push(React.createElement('div', { key: 'm', className: 'dsh-inquiry-viewer-meta' }, metaBits.join(' · ')))
       if (depth !== 'index' && Array.isArray(alt.grounds) && alt.grounds.length) {
         altKids.push(React.createElement('ul', {key:'grounds', className:'dsh-inquiry-ground-list'},
           alt.grounds.map(function(g,i){ return groundElement(React, g, i) })))
       }
-      if (depth !== 'index' && alt.open) altKids.push(React.createElement('div', {key:'open'}, '未决：'+alt.open))
+      if (depth !== 'index' && alt.open) altKids.push(React.createElement('div', {key:'open'}, tr('未决：', "Open: ")+alt.open))
       altKids.push(React.createElement(OriginalMessages, { key:alt.lineId || alt.id, id:alt.lineId || alt.id }))
       return React.createElement('li', { key: 'alt-' + index, className: 'dsh-inquiry-alternative' }, altKids)
     }
@@ -1319,22 +1344,22 @@
       var seenGrounds = new Set()
       function field(key, label, text, extra) {
         if (!text) return
-        fields.push(h('div', {key:key,className:'dsh-inquiry-extract-field','data-field':label},
+        fields.push(h('div', {key:key,className:'dsh-inquiry-extract-field','data-field':key},
           h('span', {className:'dsh-inquiry-block-label'}, label),
           h('div', null, text, extra && h('small',null,extra))))
       }
       if (parts.indexOf('question') >= 0) {
-        field('q', '疑问', e.question, e.sourceKind === 'reconstructed' ? '由陈述提炼，待核对' : '')
+        field('q', tr('疑问', "Question"), e.question, e.sourceKind === 'reconstructed' ? tr('由陈述提炼，待核对', "Inferred from a statement, awaiting review") : '')
       }
       lines.forEach(function(line,i) {
         if (parts.indexOf('ground') >= 0) (line.grounds || []).forEach(function(g,j) {
           if (g.id && seenGrounds.has(g.id)) return
           if (g.id) seenGrounds.add(g.id)
-          var status = g.status === 'refuted' ? '已反驳' : g.status === 'superseded' ? '已取代' : ''
-          field('g'+i+'-'+j,'根据',g.content,[status,g.source].filter(Boolean).join(' · '))
+          var status = g.status === 'refuted' ? tr('已反驳', "Refuted") : g.status === 'superseded' ? tr('已取代', "Superseded") : ''
+          field('g'+i+'-'+j,tr('根据', "Grounds"),g.content,[status,g.source].filter(Boolean).join(' · '))
         })
-        if (parts.indexOf('connection') >= 0) field('c'+i,'连接',line.connection)
-        if (parts.indexOf('result') >= 0) field('r'+i,'结果',line.result)
+        if (parts.indexOf('connection') >= 0) field('c'+i,tr('连接', "Reasoning"),line.connection)
+        if (parts.indexOf('result') >= 0) field('r'+i,tr('结果', "Result"),line.result)
       })
       if (!fields.length) return null
       return h('article', {key:e.id || index,className:'dsh-inquiry-entry dsh-inquiry-extract',
@@ -1353,83 +1378,83 @@
       var badges = []
       var timeText = (safeText(e.date) !== '' ? safeText(e.date) + ' ' : '') + safeText(e.time)
       if (timeText.trim() !== '') badges.push(React.createElement('span', { key: 'time', className: 'dsh-inquiry-badge dsh-inquiry-badge-time' }, timeText.trim()))
-      if (level > 0) badges.push(React.createElement('span', { key: 'level', className: 'dsh-inquiry-badge dsh-inquiry-badge-level' }, '追问 · 第 ' + (level + 1) + ' 层'))
-      badges.push(React.createElement('span', { key: 'status', className: 'dsh-inquiry-badge dsh-inquiry-status-badge is-' + statusClass(statusValue) }, STATUS_TEXT[statusValue] || statusValue || '未确认'))
+      if (level > 0) badges.push(React.createElement('span', { key: 'level', className: 'dsh-inquiry-badge dsh-inquiry-badge-level' }, tr('追问 · 第 ', "Follow-up · Level ") + (level + 1) + tr(' 层', "")))
+      badges.push(React.createElement('span', { key: 'status', className: 'dsh-inquiry-badge dsh-inquiry-status-badge is-' + statusClass(statusValue) }, STATUS_TEXT()[statusValue] || statusValue || tr('未确认', "Unconfirmed")))
       if (e.pending === true) {
         var pendingReasons = Array.isArray(e.pendingReasons) ? e.pendingReasons : []
-        var pendingText = pendingReasons.map(function (reason) { return PENDING_REASON_TEXT[reason] || safeText(reason) }).filter(Boolean).join('、')
+        var pendingText = pendingReasons.map(function (reason) { return PENDING_REASON_TEXT()[reason] || safeText(reason) }).filter(Boolean).join(tr('、', ', '))
         badges.push(React.createElement('span', {
           key: 'pending', className: 'dsh-inquiry-badge dsh-inquiry-badge-pending',
-          title: pendingText !== '' ? '待继续：' + pendingText : '待继续',
-        }, '待继续'))
+          title: pendingText !== '' ? tr('待继续：', "To revisit: ") + pendingText : tr('待继续', "To revisit"),
+        }, tr('待继续', "To revisit")))
       }
       if (sourceKind !== '' && sourceKind !== 'he_asked') {
         badges.push(React.createElement('span', {
           key: 'source',
           className: 'dsh-inquiry-badge dsh-inquiry-source' + (sourceKind === 'he_asked' ? '' : ' is-caution'),
-          title: SOURCE_TITLE[sourceKind] || sourceKind, 'data-source-kind': sourceKind,
-        }, '来源：' + (SOURCE_TEXT[sourceKind] || sourceKind)))
+          title: SOURCE_TITLE()[sourceKind] || sourceKind, 'data-source-kind': sourceKind,
+        }, tr('来源：', "Source: ") + (SOURCE_TEXT()[sourceKind] || sourceKind)))
       }
       if (e.needsReview === true) {
-        badges.push(React.createElement('span', { key: 'review', className: 'dsh-inquiry-badge dsh-inquiry-badge-review', title: '这条疑问可能是从陈述里提炼的' }, '待复核'))
+        badges.push(React.createElement('span', { key: 'review', className: 'dsh-inquiry-badge dsh-inquiry-badge-review', title: tr('这条疑问可能是从陈述里提炼的', "This question may have been inferred from a statement") }, tr('待复核', "Review needed")))
       }
       kids.push(React.createElement('div', { key: 'badges', className: 'dsh-inquiry-badges' }, badges))
-      var title = safeText(e.question) || objectName || '未命名记录'
+      var title = safeText(e.question) || objectName || tr('未命名记录', "Untitled record")
       if (depth !== 'index') kids.push(React.createElement('div', { key:'q', className:'dsh-inquiry-entry-q' }, title))
       if (Array.isArray(e.domains) && e.domains.length) kids.push(React.createElement('div', {key:'tags',className:'dsh-inquiry-tags'}, e.domains.map(function (name) {
         var inferred = (e.inferredDomains || []).indexOf(name) >= 0
         if (inferred && /^(计算|代数)复杂性$/.test(name) && e.domains.indexOf(name.slice(0,-1)+'度')>=0) return null
         if (inferred && /^(计算|代数)复杂度$/.test(name) && e.domains.indexOf(name.slice(0,-1)+'性')>=0 &&
           e.inferredDomains.indexOf(name.slice(0,-1)+'性')<0) return null
-        var label = (name === e.primaryDomain ? '主标签' : '相关标签') + (inferred ? ' · 自动补充' : ' · 原始记录')
+        var label = (name === e.primaryDomain ? tr('主标签', "Primary tag") : tr('相关标签', "Related tags")) + (inferred ? tr(' · 自动补充', " · Inferred") : tr(' · 原始记录', " · Recorded"))
         return React.createElement('button', {key:name,type:'button',className:'dsh-inquiry-object',
           title:label, onClick:function () { toggleDomain(name) }},
-          (name === e.primaryDomain ? '主 · ' : '') + name + (inferred ? '⁺' : ''))
+          (name === e.primaryDomain ? tr('主 · ', "Primary · ") : '') + name + (inferred ? '⁺' : ''))
       })))
       if (objectName !== '') {
         kids.push(React.createElement('button', {
           key: 'object', type: 'button',
           className: 'dsh-inquiry-object' + (focusObject === objectName ? ' is-on' : ''),
           'aria-pressed': focusObject === objectName ? 'true' : 'false',
-          title: focusObject === objectName ? '再点一次撤销对象筛选' : '只看对象「' + objectName + '」的线',
+          title: focusObject === objectName ? tr('再点一次撤销对象筛选', "Click again to clear this object filter") : tr('只看对象「', "Show only “") + objectName + tr('」的线', "”"),
           onClick: function () { focusObjectByName(objectName) },
-        }, '对象：' + objectName))
+        }, tr('对象：', "Object: ") + objectName))
       } else {
-        kids.push(React.createElement('div', { key: 'object', className: 'dsh-inquiry-viewer-meta' }, '对象：未标'))
+        kids.push(React.createElement('div', { key: 'object', className: 'dsh-inquiry-viewer-meta' }, tr('对象：未标', "Object unspecified")))
       }
 
       var resultText = safeText(e.result)
       if (statusValue !== 'unanswered') kids.push(React.createElement('div', { key: 'result', className: 'dsh-inquiry-entry-result' },
-        '结果：' + (resultText !== '' ? resultText : (statusValue === 'unanswered' ? '（还没回答）' : '（还没写结果）'))))
+        tr('结果：', "Result: ") + (resultText !== '' ? resultText : (statusValue === 'unanswered' ? tr('（还没回答）', "(Unanswered)") : tr('（还没写结果）', "(No result recorded)")))))
 
       if (statusValue === 'unanswered') {
         kids.push(React.createElement('div', { key: 'unanswered', className: 'dsh-inquiry-entry-block dsh-inquiry-viewer-meta' },
-          '未答：还没有记录对应的解答。'))
+          tr('未答：还没有记录对应的解答。', "No answer has been recorded yet.")))
       }
 
       if (depth !== 'index') {
         var connection = safeText(e.connection)
         if (connection !== '') {
           kids.push(React.createElement('div', { key: 'connection', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-connection' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, '连接：'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, tr('连接：', "Reasoning: ")),
             React.createElement('span', { key: 't' }, connection),
           ]))
         }
         var grounds = Array.isArray(e.grounds) ? e.grounds : []
         if (grounds.length > 0) {
           kids.push(React.createElement('div', { key: 'grounds', className: 'dsh-inquiry-entry-grounds' }, [
-            React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, '根据 · ' + grounds.length),
+            React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, tr('根据 · ', "Ground · ") + grounds.length),
             React.createElement('ul', { key: 'list', className: 'dsh-inquiry-ground-list' }, grounds.map(function (ground, gi) {
               return groundElement(React, ground, (ground && ground.id) || ('g' + gi))
             })),
           ]))
         } else if (statusValue !== 'unanswered') {
-          kids.push(React.createElement('div', { key: 'grounds-empty', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-muted' }, '根据：还没有挂根据'))
+          kids.push(React.createElement('div', { key: 'grounds-empty', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-muted' }, tr('根据：还没有挂根据', "No grounds linked")))
         }
         var openText = safeText(e.open !== undefined && e.open !== null ? e.open : e.openText)
         if (openText !== '') {
           kids.push(React.createElement('div', { key: 'open', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-open' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, '未决：'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, tr('未决：', "Open: ")),
             React.createElement('span', { key: 't' }, openText),
           ]))
         }
@@ -1440,7 +1465,7 @@
       var alternatives = Array.isArray(e.alternatives) ? e.alternatives : []
       if (alternatives.length > 0) {
         kids.push(React.createElement('div', { key: 'alternatives', className: 'dsh-inquiry-entry-alternatives' }, [
-          React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, '其它线 · ' + alternatives.length),
+          React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, tr('其它线 · ', "Other explanations · ") + alternatives.length),
           React.createElement('ul', { key: 'list', className: 'dsh-inquiry-alternative-list' }, alternatives.map(renderAlternative)),
         ]))
       }
@@ -1449,35 +1474,35 @@
         var quote = safeText(e.quote)
         if (quote !== '') {
           kids.push(React.createElement('blockquote', { key: 'quote', className: 'dsh-inquiry-entry-quote' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, '原话：'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, tr('原话：', "Original: ")),
             React.createElement('span', { key: 't' }, quote),
           ]))
         }
-        if (e.situation) kids.push(React.createElement('div', { key: 'situation', className: 'dsh-inquiry-entry-block' }, '尝试与提示：' + safeText(e.situation)))
-        if (e.response) kids.push(React.createElement('div', { key: 'response', className: 'dsh-inquiry-entry-block' }, '反应记录：' + safeText(e.response)))
+        if (e.situation) kids.push(React.createElement('div', { key: 'situation', className: 'dsh-inquiry-entry-block' }, tr('尝试与提示：', "Attempts and hints: ") + safeText(e.situation)))
+        if (e.response) kids.push(React.createElement('div', { key: 'response', className: 'dsh-inquiry-entry-block' }, tr('反应记录：', "Response: ") + safeText(e.response)))
         var intent = safeText(e.intent)
         if (intent !== '') {
           kids.push(React.createElement('div', { key: 'intent', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-intent' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, '意向：'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, tr('意向：', "Intent: ")),
             React.createElement('span', { key: 't' }, intent),
           ]))
         }
         var objectType = safeText(e.objectType)
         if (objectType !== '') {
           kids.push(React.createElement('div', { key: 'objectType', className: 'dsh-inquiry-entry-block dsh-inquiry-entry-type' }, [
-            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, '对象类型：'),
+            React.createElement('span', { key: 'l', className: 'dsh-inquiry-block-label' }, tr('对象类型：', "Object type: ")),
             React.createElement('span', { key: 't' }, objectType),
           ]))
         }
         var links = Array.isArray(e.links) ? e.links : []
         if (links.length > 0) {
           kids.push(React.createElement('div', { key: 'links', className: 'dsh-inquiry-entry-links' }, [
-            React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, '关系'),
+            React.createElement('div', { key: 'label', className: 'dsh-inquiry-block-label' }, tr('关系', "Relation")),
             React.createElement('ul', { key: 'list', className: 'dsh-inquiry-link-list' }, links.map(function (link, linkIndex) {
               var lk = link && typeof link === 'object' ? link : {}
               return React.createElement('li', { key: 'link-' + linkIndex, className: 'dsh-inquiry-link' }, [
-                React.createElement('span', { key: 'kind', className: 'dsh-inquiry-link-kind' }, LINK_KIND_TEXT[safeText(lk.kind)] || safeText(lk.kind) || '关系'),
-                React.createElement('span', { key: 'to' }, ' → ' + (safeText(lk.toQuestion) || safeText(lk.toLine) || '（未找到目标线）')),
+                React.createElement('span', { key: 'kind', className: 'dsh-inquiry-link-kind' }, LINK_KIND_TEXT()[safeText(lk.kind)] || safeText(lk.kind) || tr('关系', "Relation")),
+                React.createElement('span', { key: 'to' }, ' → ' + (safeText(lk.toQuestion) || safeText(lk.toLine) || tr('（未找到目标线）', "(Target explanation missing)"))),
                 safeText(lk.note) !== '' ? React.createElement('span', { key: 'note', className: 'dsh-inquiry-viewer-meta' }, '（' + safeText(lk.note) + '）') : null,
               ])
             })),
@@ -1485,12 +1510,12 @@
         }
         var idBits = []
         var lineId = e.kind === 'question' ? e.lineId : e.id
-        if (safeText(lineId) !== '') idBits.push('线 ' + safeText(lineId))
-        if (safeText(e.questionId) !== '') idBits.push('疑问 ' + safeText(e.questionId))
-        if (safeText(e.answerId) !== '') idBits.push('回答 ' + safeText(e.answerId))
-        idBits.push('消息 ' + (safeText(e.messageId) || '未绑定'))
+        if (safeText(lineId) !== '') idBits.push(tr('线 ', "Line ") + safeText(lineId))
+        if (safeText(e.questionId) !== '') idBits.push(tr('疑问 ', "Question ") + safeText(e.questionId))
+        if (safeText(e.answerId) !== '') idBits.push(tr('回答 ', "Answer ") + safeText(e.answerId))
+        idBits.push(tr('消息 ', "Message ") + (safeText(e.messageId) || tr('未绑定', "Unlinked")))
         kids.push(React.createElement('details', { key: 'ids', className: 'dsh-inquiry-entry-ids' }, [
-          React.createElement('summary', { key:'summary', style:{ cursor:'pointer' } }, '查看来源编号'),
+          React.createElement('summary', { key:'summary', style:{ cursor:'pointer' } }, tr('查看来源编号', "Show source IDs")),
           idBits.join(' · '),
         ]))
       }
@@ -1498,8 +1523,8 @@
       var entryClass = 'dsh-inquiry-viewer-entry dsh-inquiry-entry' + (level > 0 ? ' is-followup' : '') + (statusValue === 'unanswered' ? ' is-unanswered' : '')
       if (depth === 'index') kids.unshift(React.createElement('summary', { key:'summary', className:'dsh-inquiry-row' },
         React.createElement('span', {className:'dsh-inquiry-row-title'}, title),
-        React.createElement('small', null, (alternatives.length ? (alternatives.length + 1) + ' 条线 · ' : '') +
-          (e.pending || statusValue === 'unanswered' ? '待继续 · ' : '') + safeText(e.date))))
+        React.createElement('small', null, (alternatives.length ? (alternatives.length + 1) + tr(' 条线 · ', " lines · ") : '') +
+          (e.pending || statusValue === 'unanswered' ? tr('待继续 · ', "To revisit · ") : '') + safeText(e.date))))
       return React.createElement(depth === 'index' ? 'details' : 'article', {
         key: safeText(e.id) || ('entry-' + index),
         className: entryClass,
@@ -1518,7 +1543,7 @@
           React.createElement('div', { key: 'head', className: 'dsh-inquiry-viewer-group-head' }, [
             React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, safeText(group.label) || safeText(group.title) || key),
             React.createElement('span', { key: 'meta', className: 'dsh-inquiry-viewer-meta' },
-              (Number(group.count) || 0) + ' 条线 · 未答 ' + (group.unanswered || 0) + ' · 仅回答 ' + (group.answerOnly || 0) + ' · ' + (Number(group.sessions) || 0) + ' 个会话'),
+              countText(Number(group.count) || 0, ' 条线', 'line') + tr(' · 未答 ', " · Unanswered ") + (group.unanswered || 0) + tr(' · 仅回答 ', " · Answer only ") + (group.answerOnly || 0) + ' · ' + countText((Number(group.sessions) || 0), ' 个会话', 'session')),
           ]),
         ]
         if (objects.length > 0) {
@@ -1527,13 +1552,13 @@
             return React.createElement('button', {
               key: 'obj-' + objectIndex, type: 'button',
               className: 'dsh-inquiry-object dsh-inquiry-object-chip' + (focusObject === label ? ' is-on' : ''),
-              title: '只看对象「' + label + '」的线',
+              title: tr('只看对象「', "Show only “") + label + tr('」的线', "”"),
               onClick: function () { focusObjectByName(label); setDepth('index') },
             }, label)
           })
           mapKids.push(React.createElement('div',{key:'objects',className:'dsh-inquiry-objects'},chips.slice(0,8)))
           if (chips.length > 8) mapKids.push(React.createElement('details',{key:'more'},
-            React.createElement('summary',{className:'dsh-inquiry-row'},'其余 ' + (chips.length - 8) + ' 个对象'),
+            React.createElement('summary',{className:'dsh-inquiry-row'},tr('其余 ', "More (") + (chips.length - 8) + tr(' 个对象', " objects)")),
             React.createElement('div',{className:'dsh-inquiry-objects'},chips.slice(8))))
         }
         return React.createElement('section', { key: 'group-' + key, className: 'dsh-inquiry-viewer-group dsh-inquiry-map-group', 'data-group': key }, mapKids)
@@ -1546,14 +1571,14 @@
           React.createElement('summary', {className:'dsh-inquiry-row'},
             React.createElement('strong', null, group.title || key),
             React.createElement('span', {className:'dsh-inquiry-row-title'}, preview.join(' · ')),
-            React.createElement('small', null, entries.length + ' 条')),
+            React.createElement('small', null, countText(entries.length, ' 条', 'record'))),
           entries.map(renderEntry))
       }
       var subtitle = safeText(group.subtitle)
       var ambiguous = axis === 'followup' && /歧义|未接上/.test(subtitle)
       return React.createElement('section', { key: 'group-' + key, className: 'dsh-inquiry-viewer-group', 'data-group': key }, [
         React.createElement('div', { key: 'head', className: 'dsh-inquiry-viewer-group-head' }, [
-          React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, axis === 'followup' && (parts.length || (entries[0] && entries[0].question === group.title)) ? '追问记录' : safeText(group.title) || safeText(group.label) || key),
+          React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, axis === 'followup' && (parts.length || (entries[0] && entries[0].question === group.title)) ? tr('追问记录', "Follow-ups") : safeText(group.title) || safeText(group.label) || key),
           subtitle !== '' ? React.createElement('span', {
             key: 'subtitle',
             className: 'dsh-inquiry-viewer-group-sub' + (ambiguous ? ' is-warning' : ''),
@@ -1567,32 +1592,32 @@
       var sessions = current && Array.isArray(current.sessions) ? current.sessions : []
       if (sessions.length === 0) return null
       return React.createElement('section', { key: 'sessions', className: 'dsh-inquiry-viewer-group' }, [
-        React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, '会话'),
+        React.createElement('div', { key: 'title', className: 'dsh-inquiry-viewer-group-title' }, tr('会话', "Sessions")),
       ].concat(sessions.map(function (session, index) {
         var when = formatSessionTime(session.lastAt)
         return React.createElement('div', { key: 'session-' + index, className: 'dsh-inquiry-session' },
-          (safeText(session.topic) || '未标主题') + ' · ' + (Number(session.lines) || 0) + ' 条线 · 未答 ' + (session.unanswered || 0) + ' · 仅回答 ' + (session.answerOnly || 0) + (when !== '' ? ' · 最后 ' + when : ''))
+          (safeText(session.topic) || tr('未标主题', "Untagged")) + ' · ' + countText(Number(session.lines) || 0, ' 条线', 'line') + tr(' · 未答 ', " · Unanswered ") + (session.unanswered || 0) + tr(' · 仅回答 ', " · Answer only ") + (session.answerOnly || 0) + (when !== '' ? tr(' · 最后 ', " · Last active ") + when : ''))
       })))
     }
 
     var selected = sessions.find(function (s) { return s.id === sessionId })
-    var scopeTitle = sessionId ? (selected && selected.topic || '指定会话') : '全部会话'
+    var scopeTitle = sessionId ? (selected && selected.topic || tr('指定会话', "Selected session")) : tr('全部会话', "All sessions")
     var headerNode = React.createElement('header', { key: 'head', className: 'dsh-inquiry-viewer-head' }, [
       React.createElement('div', { key: 'titles', className: 'dsh-inquiry-viewer-titles' }, [
-        React.createElement('div', { key: 'eyebrow', className: 'dsh-inquiry-viewer-eyebrow' }, '问学'),
-        React.createElement('h2', { key: 'title', id: 'dsh-inquiry-viewer-title', className: 'dsh-inquiry-viewer-title' }, '学习视图'),
+        React.createElement('div', { key: 'eyebrow', className: 'dsh-inquiry-viewer-eyebrow' }, tr('问学', "Inquiry")),
+        React.createElement('h2', { key: 'title', id: 'dsh-inquiry-viewer-title', className: 'dsh-inquiry-viewer-title' }, tr('学习视图', "Learning view")),
         React.createElement('div', { key: 'summary', className: 'dsh-inquiry-viewer-summary' },
-          [AXIS_LABELS[axis] || axis, partLabel ? '只看' + partLabel : DEPTH_LABELS[depth] || depth, scopeTitle]
-            .concat(questionSet !== '' ? ['问题集'] : [])
-            .concat(pending ? ['待继续'] : [])
-            .concat(focusObject !== '' ? ['对象：' + focusObject] : [])
+          [AXIS_LABELS()[axis] || axis, partLabel ? tr('只看', "Show only · ") + partLabel : DEPTH_LABELS()[depth] || depth, scopeTitle]
+            .concat(questionSet !== '' ? [tr('问题集', "Question set")] : [])
+            .concat(pending ? [tr('待继续', "To revisit")] : [])
+            .concat(focusObject !== '' ? [tr('对象：', "Object: ") + focusObject] : [])
             .join(' · ')),
       ]),
       React.createElement('button', {
         key: 'refresh', type: 'button', className: 'dsh-inquiry-viewer-refresh',
         onClick: function () { setRefresh(function (value) { return value + 1 }) },
         disabled: loading,
-      }, '刷新'),
+      }, tr('刷新', "Refresh")),
     ])
 
     var filterBar = null
@@ -1601,37 +1626,37 @@
       if (pending) {
         chips.push(React.createElement('button', {
           key: 'pending', type: 'button', className: 'dsh-inquiry-filter-chip',
-          'aria-label': '清除待继续筛选', title: '撤销「待继续」筛选',
+          'aria-label': tr('清除待继续筛选', "Clear the revisit filter"), title: tr('撤销「待继续」筛选', "Clear the revisit filter"),
           onClick: function () { setPending(false) },
-        }, '待继续 ×'))
+        }, tr('待继续 ×', "To revisit ×")))
       }
       if (focusObject !== '') {
         chips.push(React.createElement('button', {
           key: 'object', type: 'button', className: 'dsh-inquiry-filter-chip',
-          'aria-label': '清除对象筛选', title: '撤销对象筛选',
+          'aria-label': tr('清除对象筛选', "Clear the object filter"), title: tr('撤销对象筛选', "Clear the object filter"),
           onClick: function () { setFocusObject('') },
-        }, '对象：' + focusObject + ' ×'))
+        }, tr('对象：', "Object: ") + focusObject + ' ×'))
       }
       chips.push(React.createElement('button', {
         key: 'all', type: 'button', className: 'dsh-inquiry-filter-clear',
         onClick: clearTemporaryFilters,
-      }, '清除临时筛选'))
+      }, tr('清除临时筛选', "Clear temporary filters")))
       filterBar = React.createElement('div', {
-        key: 'filterbar', className: 'dsh-inquiry-filter-bar', role: 'status', 'aria-label': '当前临时筛选',
-      }, [React.createElement('span', { key: 'label', className: 'dsh-inquiry-filter-bar-label' }, '临时筛选')].concat(chips))
+        key: 'filterbar', className: 'dsh-inquiry-filter-bar', role: 'status', 'aria-label': tr('当前临时筛选', "Active temporary filters"),
+      }, [React.createElement('span', { key: 'label', className: 'dsh-inquiry-filter-bar-label' }, tr('临时筛选', "Temporary filters"))].concat(chips))
     }
 
-    var axisRow = React.createElement('div', { key: 'axis', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': '分组' }, AXES.map(function (pair) {
+    var axisRow = React.createElement('div', { key: 'axis', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': tr('分组', "Group by") }, AXES().map(function (pair) {
       var locked = depth === 'map' && pair[0] !== 'topic'
       return React.createElement('button', {
-        disabled: locked, title: locked ? '地图按主题汇总，切换分组不会改变结果' : undefined,
+        disabled: locked, title: locked ? tr('地图按主题汇总，切换分组不会改变结果', "The map groups by topic. Other groupings give the same result.") : undefined,
         key: pair[0], type: 'button',
         className: 'dsh-inquiry-viewer-tab' + (axis === pair[0] ? ' is-on' : ''),
         'aria-pressed': axis === pair[0] ? 'true' : 'false',
         onClick: function () { setAxis(pair[0]) },
       }, pair[1])
     }))
-    var depthRow = React.createElement('div', { key: 'depth', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': '读法' }, DEPTHS.map(function (pair) {
+    var depthRow = React.createElement('div', { key: 'depth', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': tr('读法', "View") }, DEPTHS().map(function (pair) {
       return React.createElement('button', {
         key: pair[0], type: 'button',
         className: 'dsh-inquiry-viewer-tab' + (depth === pair[0] ? ' is-on' : ''),
@@ -1639,7 +1664,7 @@
         onClick: function () { partState[1]([]); setDepth(pair[0]) },
       }, pair[1])
     }))
-    var partRow = React.createElement('div', {key:'parts',className:'dsh-inquiry-tab-row',role:'group','aria-label':'只看'}, PARTS.map(function(pair) {
+    var partRow = React.createElement('div', {key:'parts',className:'dsh-inquiry-tab-row',role:'group','aria-label':tr('只看', "Show only")}, PARTS().map(function(pair) {
       var active = parts.indexOf(pair[0]) >= 0
       return React.createElement('button', {
         key:pair[0], type:'button', className:'dsh-inquiry-viewer-tab' + (active ? ' is-on' : ''),
@@ -1647,8 +1672,8 @@
         onClick:function(){partState[1](active ? parts.filter(function(k){return k !== pair[0]}) : parts.concat(pair[0]))}
       },pair[1])
     }))
-    var scopeOptions = [{ id: '', label: '全部会话', search: '全部会话' }].concat(sessions.map(function (session) {
-      var label = [session.topic || '未标主题', formatSessionTime(session.lastAt), session.id.slice(-6)].filter(Boolean).join(' · ')
+    var scopeOptions = [{ id: '', label: tr('全部会话', "All sessions"), search: tr('全部会话', "All sessions") }].concat(sessions.map(function (session) {
+      var label = [session.topic || tr('未标主题', "Untagged"), formatSessionTime(session.lastAt), session.id.slice(-6)].filter(Boolean).join(' · ')
       return { id: session.id, label: label, search: (label + ' ' + session.id).toLowerCase() }
     }))
     var scopeTerms = searchTerms(scopeQuery)
@@ -1722,10 +1747,10 @@
       React.createElement('div', { key: 'control', className: 'dsh-inquiry-picker-control' }, [
         React.createElement('input', {
           key: 'input', type: 'search', role: 'combobox', className: 'dsh-inquiry-picker-input',
-          'aria-label': '会话范围', 'aria-expanded': scopeOpen ? 'true' : 'false',
+          'aria-label': tr('会话范围', "Session scope"), 'aria-expanded': scopeOpen ? 'true' : 'false',
           'aria-controls': scopeOpen ? scopeListId : undefined, 'aria-autocomplete': 'list',
           'aria-activedescendant': scopeOpen && scopeMatches[scopeActive] ? scopeListId + '-option-' + scopeActive : undefined,
-          autoComplete: 'off', placeholder: '搜索会话…', value: scopeOpen ? scopeQuery : scopeDisplay.label,
+          autoComplete: 'off', placeholder: tr('搜索会话…', "Find a session…"), value: scopeOpen ? scopeQuery : scopeDisplay.label,
           onFocus: function () { if (!scopeOpen) openScopePicker() },
           onClick: function () { if (!scopeOpen) openScopePicker() },
           onChange: function (event) { if (!scopeOpen) setScopeOpen(true); setScopeQuery(event.target.value); setScopeActive(0) },
@@ -1734,7 +1759,7 @@
         React.createElement('span', { key: 'caret', className: 'dsh-inquiry-picker-caret', 'aria-hidden': 'true' }, scopeOpen ? '▴' : '▾'),
       ]),
       scopeOpen ? React.createElement('div', { key: 'menu', className: 'dsh-inquiry-picker-menu' }, scopeMatches.length
-        ? React.createElement('ul', { key: 'list', id: scopeListId, role: 'listbox', 'aria-label': '可选会话', className: 'dsh-inquiry-picker-list' },
+        ? React.createElement('ul', { key: 'list', id: scopeListId, role: 'listbox', 'aria-label': tr('可选会话', "Available sessions"), className: 'dsh-inquiry-picker-list' },
           scopeMatches.map(function (item, index) {
             var isSelected = item.id === sessionId
             return React.createElement('li', { key: item.id || 'all', role: 'presentation' }, React.createElement('button', {
@@ -1749,7 +1774,7 @@
               React.createElement('span', { key: 'text', className: 'dsh-inquiry-picker-option-text' }, item.label),
             ]))
           }))
-        : React.createElement('div', { key: 'empty', className: 'dsh-inquiry-picker-empty', role: 'status' }, '没有匹配会话')) : null,
+        : React.createElement('div', { key: 'empty', className: 'dsh-inquiry-picker-empty', role: 'status' }, tr('没有匹配会话', "No matching sessions"))) : null,
     ])
     var availableTags = []
     var seenTags = {}
@@ -1821,7 +1846,7 @@
         React.createElement('span', { key: 'text', className: 'dsh-inquiry-tag-chip-text' }, name),
         React.createElement('button', {
           key: 'remove', type: 'button', className: 'dsh-inquiry-tag-chip-remove',
-          'aria-label': '移除标签 ' + name, title: '移除标签「' + name + '」',
+          'aria-label': tr('移除标签 ', "Remove tag ") + name, title: tr('移除标签「', "Remove tag “") + name + tr('」', '”'),
           onMouseDown: function (event) { if (event.preventDefault) event.preventDefault() },
           onClick: function () { removeDomain(name) },
         }, '×'),
@@ -1834,10 +1859,10 @@
       React.createElement('div', { key: 'control', className: 'dsh-inquiry-picker-control' }, [
         React.createElement('input', {
           key: 'input', type: 'search', role: 'combobox', className: 'dsh-inquiry-picker-input',
-          'aria-label': '领域标签', 'aria-expanded': tagOpen ? 'true' : 'false',
+          'aria-label': tr('领域标签', "Topic tags"), 'aria-expanded': tagOpen ? 'true' : 'false',
           'aria-controls': tagOpen ? tagListId : undefined, 'aria-autocomplete': 'list',
           'aria-activedescendant': tagOpen && tagMatches[tagActive] ? tagListId + '-option-' + tagActive : undefined,
-          autoComplete: 'off', placeholder: domains.length ? '继续搜索或添加标签…' : '搜索标签…', value: tagQuery,
+          autoComplete: 'off', placeholder: domains.length ? tr('继续搜索或添加标签…', "Add another tag…") : tr('搜索标签…', "Find a tag…"), value: tagQuery,
           onFocus: function () { if (!tagOpen) openTagPicker() },
           onClick: function () { if (!tagOpen) openTagPicker() },
           onChange: function (event) { if (!tagOpen) setTagOpen(true); setTagQuery(event.target.value); setTagActive(0) },
@@ -1846,7 +1871,7 @@
         React.createElement('span', { key: 'caret', className: 'dsh-inquiry-picker-caret', 'aria-hidden': 'true' }, tagOpen ? '▴' : '▾'),
       ]),
       tagOpen ? React.createElement('div', { key: 'menu', className: 'dsh-inquiry-picker-menu' },
-        tagMatches.length ? React.createElement('ul', { key: 'list', id: tagListId, role: 'listbox', 'aria-label': '可选标签', className: 'dsh-inquiry-picker-list' },
+        tagMatches.length ? React.createElement('ul', { key: 'list', id: tagListId, role: 'listbox', 'aria-label': tr('可选标签', "Available tags"), className: 'dsh-inquiry-picker-list' },
           tagMatches.map(function (name, index) {
             var isSelected = domains.indexOf(name) >= 0
             return React.createElement('li', { key: 'tag-' + name, role: 'presentation' }, React.createElement('button', {
@@ -1869,7 +1894,7 @@
             ]))
           }))
         : React.createElement('div', { key: 'empty', className: 'dsh-inquiry-picker-empty', role: 'status' },
-          availableTags.length ? '没有匹配标签' : '还没有可筛选的标签')) : null,
+          availableTags.length ? tr('没有匹配标签', "No matching tags") : tr('还没有可筛选的标签', "No tags available yet"))) : null,
     ])
     var setField = null
     if (sets.length > 0) {
@@ -1878,7 +1903,7 @@
         className: 'dsh-inquiry-viewer-tab' + (questionSet === '' ? ' is-on' : ''),
         'aria-pressed': questionSet === '' ? 'true' : 'false',
         onClick: function () { setQuestionSet('') },
-      }, '全部')].concat(sets.map(function (set) {
+      }, tr('全部', "All"))].concat(sets.map(function (set) {
         var sid = safeText(set.id)
         return React.createElement('button', {
           key: 'set-' + sid, type: 'button',
@@ -1893,68 +1918,68 @@
               setSessionId('')
             }
           },
-        }, (safeText(set.name) || '未命名') + ' · ' + (Number(set.count) || 0))
+        }, (safeText(set.name) || tr('未命名', "Untitled")) + ' · ' + (Number(set.count) || 0))
       }))
-      setField = sideField('sets', '问题集', React.createElement('div', { key: 'set-row', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': '问题集' }, setButtons))
+      setField = sideField('sets', tr('问题集', "Question set"), React.createElement('div', { key: 'set-row', className: 'dsh-inquiry-tab-row', role: 'group', 'aria-label': tr('问题集', "Question set") }, setButtons))
     }
 
     var perspectiveSection = React.createElement('section', {
-      key: 'perspective', className: 'dsh-inquiry-side-section', 'aria-label': '视角',
+      key: 'perspective', className: 'dsh-inquiry-side-section', 'aria-label': tr('视角', "Explore"),
     }, [
       React.createElement('div', { key: 'heading', className: 'dsh-inquiry-side-heading' }, [
-        React.createElement('span', { key: 't' }, '视角'),
-        React.createElement('span', { key: 'h', className: 'dsh-inquiry-side-hint' }, '选一种读法，或自由组合内容'),
+        React.createElement('span', { key: 't' }, tr('视角', "Explore")),
+        React.createElement('span', { key: 'h', className: 'dsh-inquiry-side-hint' }, tr('选一种读法，或自由组合内容', "Choose a view or combine fields")),
       ]),
-      sideField('depth', '读法', depthRow),
-      sideField('axis', '分组', axisRow),
+      sideField('depth', tr('读法', "View"), depthRow),
+      sideField('axis', tr('分组', "Group by"), axisRow),
       depth === 'map' ? React.createElement('div',{key:'map-hint',className:'dsh-inquiry-mode-note'},
-        '地图按主标签汇总，其他分组效果相同。') : null,
-      sideField('parts', '只看 · 可多选', partRow),
+        tr('地图按主标签汇总，其他分组效果相同。', "The map always groups by primary tag.")) : null,
+      sideField('parts', tr('只看 · 可多选', "Show only · Select any"), partRow),
       parts.length ? React.createElement('div',{key:'parts-hint',className:'dsh-inquiry-mode-note'},
-        '选择读法或取消全部选项即可恢复。') : null,
-      sideField('scope', '范围', scopeRow),
-      sideField('domain', '标签 · ⁺ 表示自动补充', tagRow),
-      React.createElement('div', { key: 'tags-hint', className: 'dsh-inquiry-mode-note' }, '可连续添加标签；多个标签须同时命中。'),
+        tr('选择读法或取消全部选项即可恢复。', "Pick a view or clear all fields to reset.")) : null,
+      sideField('scope', tr('范围', "Scope"), scopeRow),
+      sideField('domain', tr('标签 · ⁺ 表示自动补充', "Tags · ⁺ means inferred"), tagRow),
+      React.createElement('div', { key: 'tags-hint', className: 'dsh-inquiry-mode-note' }, tr('可连续添加标签；多个标签须同时命中。', "Add tags to require all of them.")),
       setField,
     ])
 
     var filterChildren = [
       React.createElement('div', { key: 'heading', className: 'dsh-inquiry-side-heading' }, [
-        React.createElement('span', { key: 't' }, '临时筛选'),
-        React.createElement('span', { key: 'h', className: 'dsh-inquiry-side-hint' }, '只收窄这次结果'),
+        React.createElement('span', { key: 't' }, tr('临时筛选', "Temporary filters")),
+        React.createElement('span', { key: 'h', className: 'dsh-inquiry-side-hint' }, tr('只收窄这次结果', "Narrow these results")),
       ]),
       React.createElement('button', {
         key: 'pending', type: 'button',
         className: 'dsh-inquiry-filter-btn' + (pending ? ' is-on' : ''),
         'aria-pressed': pending ? 'true' : 'false',
-        title: '未答、本人不理解、未决或根据待复核',
+        title: tr('未答、本人不理解、未决或根据待复核', "Unanswered, unclear, open or awaiting review of grounds"),
         onClick: function () { setPending(!pending) },
       }, [
         React.createElement('span', { key: 'dot', className: 'dsh-inquiry-filter-dot' }),
-        React.createElement('span', { key: 't' }, '待继续'),
+        React.createElement('span', { key: 't' }, tr('待继续', "To revisit")),
       ]),
-      React.createElement('div', { key: 'hint', className: 'dsh-inquiry-side-note' }, '未答、不理解、未决或根据待复核。'),
+      React.createElement('div', { key: 'hint', className: 'dsh-inquiry-side-note' }, tr('未答、不理解、未决或根据待复核。', "Unanswered, unclear, open or awaiting review of grounds.")),
     ]
     if (focusObject !== '') {
       filterChildren.push(React.createElement('div', { key: 'focus', className: 'dsh-inquiry-focus' }, [
-        React.createElement('span', { key: 't', className: 'dsh-inquiry-focus-text' }, '对象：' + focusObject),
+        React.createElement('span', { key: 't', className: 'dsh-inquiry-focus-text' }, tr('对象：', "Object: ") + focusObject),
         React.createElement('button', {
           key: 'x', type: 'button', className: 'dsh-inquiry-focus-clear',
-          'aria-label': '清除对象筛选', title: '撤销对象筛选',
+          'aria-label': tr('清除对象筛选', "Clear the object filter"), title: tr('撤销对象筛选', "Clear the object filter"),
           onClick: function () { setFocusObject('') },
         }, '×'),
       ]))
     } else {
-      filterChildren.push(React.createElement('div', { key: 'hint2', className: 'dsh-inquiry-side-note' }, '点对象名聚焦，点标签跨会话查找。'))
+      filterChildren.push(React.createElement('div', { key: 'hint2', className: 'dsh-inquiry-side-note' }, tr('点对象名聚焦，点标签跨会话查找。', "Select an object to focus on it or a tag to search across sessions.")))
     }
     if (pending || focusObject !== '') {
       filterChildren.push(React.createElement('button', {
         key: 'clear', type: 'button', className: 'dsh-inquiry-filter-clear',
         onClick: clearTemporaryFilters,
-      }, '清除临时筛选'))
+      }, tr('清除临时筛选', "Clear temporary filters")))
     }
     var filterSection = React.createElement('section', {
-      key: 'filter', className: 'dsh-inquiry-side-section dsh-inquiry-side-filter', 'aria-label': '临时筛选',
+      key: 'filter', className: 'dsh-inquiry-side-section dsh-inquiry-side-filter', 'aria-label': tr('临时筛选', "Temporary filters"),
     }, filterChildren)
 
     var asideNode = React.createElement('aside', { key: 'aside', className: 'dsh-inquiry-viewer-side' }, [perspectiveSection, filterSection])
@@ -1969,23 +1994,23 @@
           React.createElement('button', {
             key: 'retry', type: 'button', className: 'dsh-inquiry-viewer-tab',
             onClick: function () { setRefresh(function (value) { return value + 1 }) },
-          }, '重试'),
+          }, tr('重试', "Retry")),
         ]))
       } else {
-        body.push(React.createElement('div', { key: 'loading', className: 'dsh-inquiry-viewer-empty dsh-inquiry-loading' }, '载入中…'))
+        body.push(React.createElement('div', { key: 'loading', className: 'dsh-inquiry-viewer-empty dsh-inquiry-loading' }, tr('载入中…', "Loading…")))
       }
     } else {
       if (tags[0] === null) body.push(React.createElement('div', {key:'restart',role:'alert'},
-        '问学后台仍是旧版，请重启 DSH 后使用检索、标签和原文。'))
+        tr('问学后台仍是旧版，请重启 DSH 后使用检索、标签和原文。', "Restart DSH to update the Inquiry backend and enable search, tags and original messages.")))
       if (offset || currentView.truncated) {
         function navigate(next) { page[1]({key:baseKey,offset:next}) }
         body.push(React.createElement('div', { key:'pages',className:'dsh-inquiry-tags' },
-          React.createElement('button',{type:'button',className:'dsh-inquiry-viewer-tab',disabled:!offset,onClick:function(){navigate(Math.max(0,offset-PAGE_SIZE))}},'上一页'),
-          '第 ' + (offset/PAGE_SIZE+1) + ' 页 · 本页 ' + viewEntryCount(currentView) + ' 条',
-          React.createElement('button',{type:'button',className:'dsh-inquiry-viewer-tab',disabled:!currentView.truncated || !tags[0],onClick:function(){navigate(offset+PAGE_SIZE)}},'下一页')))
+          React.createElement('button',{type:'button',className:'dsh-inquiry-viewer-tab',disabled:!offset,onClick:function(){navigate(Math.max(0,offset-PAGE_SIZE))}},tr('上一页', "Previous")),
+          tr('第 ', "Page ") + (offset/PAGE_SIZE+1) + tr(' 页 · 本页 ', " · Showing ") + countText(viewEntryCount(currentView), ' 条', 'record'),
+          React.createElement('button',{type:'button',className:'dsh-inquiry-viewer-tab',disabled:!currentView.truncated || !tags[0],onClick:function(){navigate(offset+PAGE_SIZE)}},tr('下一页', "Next"))))
       }
       if (groups.length === 0) {
-        body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, parts.length ? '当前范围没有所选内容。试试其他标签或读法。' : term[0] || domains.length ? '没有匹配记录，试试减少关键词或清除标签。' : pending ? '当前范围内没有待继续的问题。' : (focusObject || questionSet || sessionId) ? '此范围内还没有记录，试试切换到全部会话。' : '还没有学习记录。在求索模式提出问题，记录后回到这里刷新即可。'))
+        body.push(React.createElement('div', { key: 'empty', className: 'dsh-inquiry-viewer-empty' }, parts.length ? tr('当前范围没有所选内容。试试其他标签或读法。', "No matching fields. Try other tags or a different view.") : term[0] || domains.length ? tr('没有匹配记录，试试减少关键词或清除标签。', "No matches. Try fewer keywords or remove a tag.") : pending ? tr('当前范围内没有待继续的问题。', "Nothing to revisit in this selection.") : (focusObject || questionSet || sessionId) ? tr('此范围内还没有记录，试试切换到全部会话。', "No records here yet. Try All sessions.") : tr('还没有学习记录。在求索模式提出问题，记录后回到这里刷新即可。', "No records yet. Ask a question in Inquiry mode, then refresh once it has been recorded.")))
       }
       for (var gi = 0; gi < groups.length; gi++) body.push(renderGroup(groups[gi], gi))
       if (depth === 'map') {
@@ -1995,29 +2020,29 @@
     }
 
     var mainHead = React.createElement('div', { key: 'main-head', className: 'dsh-inquiry-viewer-main-head' }, [
-      React.createElement('span', { key: 't', className: 'dsh-inquiry-viewer-main-title' }, partLabel || (depth === 'map' ? '主题地图' : '理解线')),
-      groups.length > 0 ? React.createElement('span', { key: 'count', className: 'dsh-inquiry-viewer-meta' }, groups.length + ' 组') : null,
-      loading ? React.createElement('span', { key: 'refreshing', className: 'dsh-inquiry-viewer-loading-inline' }, '刷新中…') : null,
+      React.createElement('span', { key: 't', className: 'dsh-inquiry-viewer-main-title' }, partLabel || (depth === 'map' ? tr('主题地图', "Topic map") : tr('理解线', "Lines of understanding"))),
+      groups.length > 0 ? React.createElement('span', { key: 'count', className: 'dsh-inquiry-viewer-meta' }, countText(groups.length, ' 组', 'group')) : null,
+      loading ? React.createElement('span', { key: 'refreshing', className: 'dsh-inquiry-viewer-loading-inline' }, tr('刷新中…', "Refreshing…")) : null,
     ])
     var searchBar = React.createElement('div',{key:'search',className:'dsh-inquiry-search'},
-      React.createElement('input',{type:'search','aria-label':'搜索学习记录',maxLength:300,
-        placeholder:'搜索记录、原话、结果或根据，空格分词',value:search[0],
+      React.createElement('input',{type:'search','aria-label':tr('搜索学习记录', "Search learning records"),maxLength:300,
+        placeholder:tr('搜索记录、原话、结果或根据，空格分词', "Search records, quotes, results or grounds"),value:search[0],
         onChange:function(e){search[1](e.target.value)},
         onKeyDown:function(e){if(e.key==='Enter' && !e.nativeEvent.isComposing) term[1](e.target.value.trim())}}))
     var mainChildren = [searchBar,mainHead].concat(body)
     if (counts) {
-      var footText = '线 ' + (Number(counts.lines) || 0)
-        + ' · 疑问 ' + (Number(counts.questionEvents) || 0)
-        + ' · 未答 ' + (Number(counts.unanswered) || 0)
-        + (axis === 'followup' ? ' · 链 ' + (Number(counts.chains) || 0) : '')
-        + ' · 根据 ' + (Number(counts.grounds) || 0)
-        + ' · 已理解 ' + (Number(counts.confirmed) || 0)
-        + ' · 不理解 ' + (Number(counts.rejected) || 0)
-        + ' · 未决项 ' + (Number(counts.openItems) || 0)
+      var footText = tr('线 ', "Lines ") + (Number(counts.lines) || 0)
+        + tr(' · 疑问 ', " · Questions ") + (Number(counts.questionEvents) || 0)
+        + tr(' · 未答 ', " · Unanswered ") + (Number(counts.unanswered) || 0)
+        + (axis === 'followup' ? tr(' · 链 ', " · Chains ") + (Number(counts.chains) || 0) : '')
+        + tr(' · 根据 ', " · Grounds ") + (Number(counts.grounds) || 0)
+        + tr(' · 已理解 ', " · Understood ") + (Number(counts.confirmed) || 0)
+        + tr(' · 不理解 ', " · Unclear ") + (Number(counts.rejected) || 0)
+        + tr(' · 未决项 ', " · Open ") + (Number(counts.openItems) || 0)
       mainChildren.push(React.createElement('footer', { key: 'counts', className: 'dsh-inquiry-viewer-counts' }, footText))
     }
     var mainNode = React.createElement('main', {
-      key: 'main', className: 'dsh-inquiry-viewer-main', 'aria-label': '理解线',
+      key: 'main', className: 'dsh-inquiry-viewer-main', 'aria-label': tr('理解线', "Lines of understanding"),
       'aria-busy': loading ? 'true' : 'false',
     }, mainChildren)
 
@@ -2025,7 +2050,7 @@
 
     return React.createElement('div', { className: 'dsh-inquiry-page' },
       React.createElement('section', {
-        className: 'dsh-inquiry-viewer', 'aria-labelledby': 'dsh-inquiry-viewer-title',
+        className: 'dsh-inquiry-viewer', lang: locale, 'aria-labelledby': 'dsh-inquiry-viewer-title',
       }, [headerNode, filterBar, layout]))
   }
 
@@ -2037,19 +2062,20 @@
         ReactRef = React
 
         function InquiryFoldDock() {
+          var locale = useLanguage()
           React.useEffect(function () {
             var dispose = null
             try {
               dispose = createFold(document)
             } catch (error) {
-              console.warn('[dsh-inquiry] 折叠未启用：', error)
+              console.warn(tr('[dsh-inquiry] 折叠未启用：', "[dsh-inquiry] Folding disabled: "), error)
             }
             return function () {
               if (dispose !== null) {
                 try { dispose() } catch (error) { /* ignore */ }
               }
             }
-          }, [])
+          }, [locale])
           return React.createElement('span', { 'data-dsh-inquiry-dock': '', style: { display: 'none' } })
         }
 
@@ -2058,7 +2084,7 @@
           apply: function (ctx) {
             var slots = ctx && ctx.slots
             if (!slots || typeof slots.inject !== 'function') {
-              console.warn('[dsh-inquiry] slots 未就绪，折叠未启用')
+              console.warn(tr('[dsh-inquiry] slots 未就绪，折叠未启用', "[dsh-inquiry] Slots unavailable. Folding disabled."))
               return function () {}
             }
             var dispose = slots.inject('conversation.composer.dock', function () {
@@ -2072,7 +2098,7 @@
             })
             var disposeLauncher = slots.inject('sidebar.panellist', function () {
               return slots.register({
-                name: 'sidebar.panellist', id: PANEL_ID, order: 8, label: function () { return '学习视图' },
+                name: 'sidebar.panellist', id: PANEL_ID, order: 8, label: function () { return tr('学习视图', "Learning view") },
               }, LearningIcon)
             })
             var disposeStyle = typeof document === 'undefined' ? function () {} : installActionsStyle(document)

@@ -17,8 +17,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: inquiry
-        name: 求索模式
-        description: 从你想弄明白的事出发，跨学科追问，直接听解释，或先自己试。AI 会参考你上次的尝试、疑问和有用的教法。课程、练习和考试由你选择。
+        name: 求索模式 · Inquiry
+        description: Follow your own questions across disciplines. Ask for an explanation or try first. Inquiry remembers where you got stuck and which approaches helped. 从你想弄明白的事出发，跨学科追问，直接听解释或先自己试。AI 会参考以往的尝试与有效的教法。
         order: 5
         plugins:
           - id: persona

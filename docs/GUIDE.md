@@ -1,6 +1,6 @@
 # 使用与维护 · Operations
 
-[中文首页](../README.zh-CN.md) · [English overview](../README.md) · [Data and privacy](../SECURITY.md)
+[中文首页](../README.zh-CN.md) · [English guide](GUIDE.en.md) · [Data and privacy](../SECURITY.md)
 
 ## 在 DSH 中开始
 
@@ -52,6 +52,12 @@
 | 显示「同轮候选」 | 库里缺少原回答编号。请结合引文核实。会话删除后可能只剩摘要 |
 | 找不到原来的某条记录 | 先查原始标签或摘录。修订过的旧版本还可以通过编号读取 |
 
+## 切换语言
+
+学习视图跟随 DSH 界面语言，切换时保留搜索和筛选。预设列表共用「求索模式 · Inquiry」这个双语名称。切换后重启 DSH，可以让宿主工具说明、教学协议、反思和笔记模板同步生效。原话、标签和历史笔记保留原文。
+
+宿主与预设各自按以下顺序取语言。优先使用插件的 `locale`（`zh` 或 `en`），其次是 `DSH_INQUIRY_LOCALE` 环境变量、DSH 指定的语言和宿主系统语言。希望 AI 用另一种语言回答，可以在会话中直接约定。
+
 ## 配置与用量
 
 `homeDir` 指定学习库目录。宿主和预设两处配置应指向同一位置。默认使用 `$DSH_HOME/storages/dsh-inquiry/`。下列设置属于预设。
@@ -70,15 +76,7 @@
 ## 升级和回退
 
 1. 退出 DSH，备份完整学习目录和旧版插件。学习目录包括 `learn.db`、可能存在的 `-wal` 和 `-shm` 文件、笔记及快照。备份请放在仓库外。
-2. 重新打开 DSH，在插件页卸载旧版，再按上面的方式安装新版本，必要时重启。核对一个历史问题、一个反馈和一次跨学科检索。1.2 沿用 schema 6。
+2. 重新打开 DSH，在插件页卸载旧版，再按上面的方式安装新版本，必要时重启。核对一个历史问题、一个反馈和一次跨学科检索。1.3 沿用 schema 6。
 3. 需要回退时，先退出 DSH，另存新数据。恢复旧插件和同一时点的完整学习目录。新旧快照的 WAL 文件不能混用。旧备份不包含后续新增的记录。
 
 `inquiry_forget` 支持按编号删除特定记录。部分引用和修订关系会阻止删除。宿主聊天、笔记、备份和服务提供方保留的内容需分别管理。
-
-## English quick reference
-
-Install Inquiry from **Plugins → Add plugin** with `github:3xzn/dsh-inquiry`, or ask the DSH Standard agent to install that target with `plugin_manager install_bundle`. Choose 求索模式 in a new session. Open 学习视图 in the sidebar. Select a reading mode to clear a custom selection. The map groups each record once under its primary tag. Search can still find its other tags.
-
-Both host and preset should share the same `homeDir`. Automatic reflection runs after two substantive turns by default, with a 60-second cooldown. Consolidation can run after three idle hours. Set `reflect` and `dream` to `false` in the preset to disable automatic calls. The manual commands `/inquiry-reflect` and `/inquiry-dream` still use the model.
-
-Before upgrading, close DSH and back up the entire library directory and plugin. Keep SQLite sidecar files with their database. To upgrade, uninstall the old version in Plugins and install it again as above; restart DSH if only the UI updates. To roll back, save the current directory first, then restore the old plugin with its matching backup. Changes made after that backup will only exist in the newer copy.

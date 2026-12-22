@@ -41,11 +41,11 @@ This runs `test/counts.mjs`: the nine always-on suites (`client-entry`, `contrac
 
 `test/fold-fixture.html` is a browser fixture for the client half. It uses the host's real markup: `div[data-chat-flow]`, a `turn-trigger` row, the assistant's fixed reply, a nested process-group row, and a meow no-op negative case. Open it over a local HTTP server from the package root so `../client.js` resolves; the page reports PASS/FAIL and a per-check list.
 
-The optional integration checks are `node test/installed.mjs` and `node test/browser.mjs`. Use Node 24 with `DSH_EXE` set to the desktop executable for the installed-host check. For the browser fixture, set `INQUIRY_BROWSER_DEPS` to a directory containing `node_modules` with React 18, React DOM 18, esbuild and playwright-core. Set `BROWSER_EXE` to Edge or Chrome. Set `INQUIRY_SHOTS` to a local output directory to regenerate `learning-view.png` from synthetic data. Review the image before copying it into `docs/`. Test packaged files from a clean extraction before tagging. Keep private session data outside the release.
+The optional integration checks are `node test/installed.mjs` and `node test/browser.mjs`. Use Node 24 with `DSH_EXE` set to the desktop executable for the installed-host check. Run it again with `INQUIRY_TEST_LOCALE=en`. For the browser fixture, set `INQUIRY_BROWSER_DEPS` to a directory containing `node_modules` with React 18, React DOM 18, esbuild and playwright-core. Set `BROWSER_EXE` to Edge or Chrome. Set `INQUIRY_SHOTS` to a local output directory to regenerate `learning-view.png` and `learning-view.en.png` from synthetic data. Review the image before copying it into `docs/`. Test packaged files from a clean extraction before tagging. Keep private session data outside the release.
 
 ## Commit hook
 
-The repository ships `.githooks/pre-commit`. Enable it once per clone with `git config core.hooksPath .githooks`. It rejects new files above 20 KiB and warns for existing files over the limit. The browser-generated `docs/learning-view.png` has a separate 128 KiB limit; the README example screenshots `docs/example-*.png` have a 384 KiB limit.
+The repository ships `.githooks/pre-commit`. Enable it once per clone with `git config core.hooksPath .githooks`. It rejects new files above 20 KiB and warns for existing files over the limit. Each browser-generated `docs/learning-view*.png` has a separate 128 KiB limit. the README example screenshots `docs/example-*.png` have a 384 KiB limit.
 
 ## Language
 

@@ -123,9 +123,22 @@ export function checkReply(text, options = {}) {
 
   // 单独调用仍可用作纯文本诊断。预设只回放明确要求的条目。
   if (options.contract === undefined) return checks
-  const clauses = textOf(options.contract).split(/[。；;，,\n]/)
+  const clauses = textOf(options.contract).split(/[.。；;，,\n]/)
   const enabled = new Set()
   for (const clause of clauses) {
+    // Recognize explicit requests only. Later corrections override earlier preferences.
+    if (/\b(?:headings?|titles?)\b/i.test(clause)) {
+      if (/\b(?:chinese|optional|need not|no|not|don't|don’t|avoid)\b/i.test(clause)) enabled.delete('heading_latin')
+      else if (/\b(?:english|latin)\b/i.test(clause)) enabled.add('heading_latin')
+    }
+    if (/\b(?:identifiers?|inline code)\b/i.test(clause)) {
+      if (/\b(?:optional|need not|not required|allow chinese|no ascii|don't require|don’t require|do not require)\b/i.test(clause)) enabled.delete('terms_ascii')
+      else if (/\bascii\b/i.test(clause)) enabled.add('terms_ascii')
+    }
+    if (/\benglish\b/i.test(clause) && /\brepeat(?:ing)?\b/i.test(clause)) {
+      if (/\b(?:avoid|never|do not|don't|don’t|stop)\b/i.test(clause)) enabled.add('english_repeat')
+      else if (/\b(?:may|can|allowed)\b/i.test(clause)) enabled.delete('english_repeat')
+    }
     if (/标题/.test(clause)) {
       if (/中文标题|标题.*中文|不.*英|无需.*英|别.*英/.test(clause)) enabled.delete('heading_latin')
       else if (/标题.{0,12}(英文|英语|拉丁)|英文标题/.test(clause)) enabled.add('heading_latin')

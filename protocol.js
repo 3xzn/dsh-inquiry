@@ -1,4 +1,8 @@
+import { isEnglish } from './language.js'
+import * as english from './protocol-en.js'
+
 export function reflectionPrompt(focus = '') {
+  if (isEnglish()) return english.reflectionPrompt(focus)
   const note = String(focus ?? '').trim()
   return `学习反思任务（插件排的任务轮，不是他对你说的话）。
 
@@ -15,6 +19,7 @@ export function reflectionPrompt(focus = '') {
 }
 
 export function dreamPrompt(focus = '') {
+  if (isEnglish()) return english.dreamPrompt(focus)
   const note = String(focus ?? '').trim()
   return `学习记忆整理任务（插件排的整理轮，不是他对你说的话）。
 
@@ -27,9 +32,10 @@ export function dreamPrompt(focus = '') {
 }
 
 export function protocolText(artifactDir) {
+  if (isEnglish()) return english.protocolText(artifactDir)
   return `【问学 · 学习协议】
 
-你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
+默认跟随学习者的用语，尊重他明确提出的语言偏好。引文逐字保留。你陪一个具体的人学，不是在做抽象问答。他不是在听你讲，是在自己把它学到手；你的活是给出适合这个人和这件事的形式与材料。
 
 学习者画像与相关形式案例会在第一轮自动给出；之后要自己查：inquiry_portrait（画像）、inquiry_methods（形式案例）、inquiry_open（还没答的疑问）、inquiry_trace（某一对象或领域的事件）。
 案例是过去的尝试：先判断当前情境与条件是否相同，相同可参考，不同就换。

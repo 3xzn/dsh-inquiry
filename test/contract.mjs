@@ -96,4 +96,10 @@ check('unrelated portrait', !checkReply('# 中文标题', {contract:'称我为�
 check('English heading requested', checkReply('# 中文标题', {contract:'标题用英文'})[0]?.pass===0)
 check('English negated', !checkReply('# 中文标题', {contract:'不要英文标题'}).length)
 check('ASCII only when requested', checkReply('`file_文件`', {contract:'标识符用 ASCII'})[0]?.pass===0)
+check('heading request in English', checkReply('# 例子', {contract:'Use English headings.'})[0]?.pass===0)
+check('later correction takes priority', !checkReply('# 例子', {contract:'Use English headings. Chinese headings are fine.'}).length)
+check('no implicit ASCII requirement', !checkReply('`file_文件`', {contract:'ASCII identifiers are optional.'}).length)
+check('English ASCII request', checkReply('`file_文件`', {contract:'Use ASCII identifiers.'})[0]?.pass===0)
+const repeated = 'A particular example can change how we understand the question.'
+check('avoid repetition in English', checkReply(repeated,{previousText:repeated,contract:'Avoid repeating English sentences.'})[0]?.pass===0)
 done()

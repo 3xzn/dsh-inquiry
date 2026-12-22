@@ -9,7 +9,23 @@ family('物理学','力学 经典力学 量子力学 电磁学 相对论 热力�
 family('语言学','语用学 音系学 句法学')
 family('音乐','和声学 乐理 曲式分析')
 family('哲学','哲学研究 历史哲学 分析哲学 语言哲学 政治哲学 科学哲学 认识论 本体论 形而上学 现象学')
+const englishFamilies = {
+  Mathematics: 'mathematical analysis|calculus|real analysis|complex analysis|algebra|abstract algebra|linear algebra|number theory|analytic number theory|geometry|topology|probability theory|mathematical logic|set theory|algebraic complexity|algebraic complexity theory',
+  'Computer science': 'algorithms|data structures|programming|operating systems|computational complexity|computational complexity theory|complexity theory|theory of computation|computer networks|databases|software engineering|artificial intelligence|machine learning|deep learning|compilers',
+  Physics: 'mechanics|classical mechanics|quantum mechanics|electromagnetism|relativity|thermodynamics',
+  Linguistics: 'pragmatics|phonology|syntax',
+  Music: 'harmony|music theory|musical form',
+  Philosophy: 'history of philosophy|analytic philosophy|philosophy of language|political philosophy|philosophy of science|epistemology|ontology|metaphysics|phenomenology',
+}
+for (const [parent, terms] of Object.entries(englishFamilies)) {
+  for (const term of terms.split('|')) families.set(term, parent)
+}
+export const hasDomain = (tags, tag) => tags.some(t => t.toLowerCase() === tag.toLowerCase())
+const parentOf = tag => families.get(tag) ?? families.get(tag.toLowerCase())
 const broad = new Set([...families.values(),'物理学','化学','生物学','音乐','艺术','文学','语言学','社会学','经济学','历史学','心理学','教育学'])
+for (const name of ['Chemistry','Biology','Art','Literature','Sociology','Economics','History','Psychology','Education','Math','Maths']) broad.add(name)
+const broadNames = new Set([...broad].map(name => name.toLowerCase()))
+const isBroad = tag => broadNames.has(tag.toLowerCase())
 const alternate = new Map([['代数复杂性','代数复杂度'],['计算复杂性','计算复杂度']])
 for (const [a,b] of [...alternate]) alternate.set(b,a)
 
@@ -24,6 +40,17 @@ export function topics(value, context='') {
   for (const term of ['代数复杂度','代数复杂性','计算复杂度','计算复杂性','符号学','数学分析','解析数论','分析哲学','历史哲学']) {
     if (context.includes(term)) all.add(term)
   }
+  // Infer only specific phrases in prose. Preserve the spelling of recorded tags.
+  const known = new Set(recordedDomains.map(t => t.toLowerCase()))
+  const infer = term => {
+    if (!known.has(term.toLowerCase())) {
+      all.add(term)
+      known.add(term.toLowerCase())
+    }
+  }
+  for (const [term] of context.matchAll(/\b(?:algebraic complexity|computational complexity|semiotics|mathematical analysis|analytic number theory|analytic philosophy|history of philosophy)\b/gi)) {
+    if (!known.has(term.toLowerCase() + ' theory')) infer(term[0].toUpperCase()+term.slice(1).toLowerCase())
+  }
   for (const tag of [...all]) {
     if (alternate.has(tag)) all.add(alternate.get(tag))
     if (tag==='代数复杂度'||tag==='代数复杂性') {
@@ -31,13 +58,18 @@ export function topics(value, context='') {
       all.add('计算复杂性')
       all.add('计算机科学')
     }
-    if (families.has(tag)) all.add(families.get(tag))
+    if (parentOf(tag)) infer(parentOf(tag))
+    if (/^algebraic complexity( theory)?$/i.test(tag)) {
+      if (!known.has('computational complexity theory')) infer('Computational complexity')
+      infer('Computer science')
+    }
   }
   if (all.has('符号学') && /哲学语境|哲学视角|哲学问题|哲学意义|哲学框架|哲学范畴|认识论|本体论|形而上学|现象学/.test(context)) all.add('哲学')
-  const primaryDomain=recordedDomains.find(t=>broad.has(t))
+  if (known.has('semiotics') && /\b(?:philosoph(?:y|ical)|epistemology|ontology|metaphysics|phenomenology)\b/i.test(context)) infer('Philosophy')
+  const primaryDomain=recordedDomains.find(isBroad)
     || (all.has('代数复杂度') && '数学')
-    || recordedDomains.map(t=>families.get(t)).find(Boolean)
-    || [...all].find(t=>broad.has(t))
+    || recordedDomains.map(parentOf).find(Boolean)
+    || [...all].find(isBroad)
     || [...all][0] || ''
   const inferredDomains=[...all].filter(t=>!recordedDomains.includes(t))
   const domains=primaryDomain?[primaryDomain,...[...all].filter(d=>d!==primaryDomain)]:[]

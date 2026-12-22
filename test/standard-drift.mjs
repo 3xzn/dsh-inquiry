@@ -148,7 +148,7 @@ function readStandard() {
 const localSource = readFileSync(join(packageRoot, 'cordis.patch.yml'), 'utf8')
 const local = pluginsOf(localSource)
 check('local preset list parses', local.length > 0, `got ${local.length}`)
-check('preset display name is 求索模式', /^\s*name:\s*求索模式\s*$/m.test(localSource))
+check('preset name is bilingual', /^\s*name:\s*求索模式 · Inquiry\s*$/m.test(localSource))
 check('local list carries inquiry-memory', local.includes('inquiry-memory'))
 check('local list writes down the whitelist', WHITELIST.every((id) => !local.includes(id)), local.filter((id) => WHITELIST.includes(id)).join(','))
 

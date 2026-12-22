@@ -8,10 +8,10 @@
 
 **An experiment in open-ended, personal learning across disciplines, with the learner free to choose the direction, the method and the point of arrival.**
 
-Inquiry adds a learning mode (求索模式), a shared local library and a learning view (学习视图) to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
+Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.2.4](https://img.shields.io/badge/version-1.2.4-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
+[![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-725-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -44,7 +44,7 @@ That is also why Inquiry preserves **relationships between questions**. Read the
 
 ### What should the AI know the next time you meet?
 
-In [two early sessions on semiotics](docs/DEMO.md), a learner first asked to study semiotic analysis. They had already read the major texts relevant to their project. They wanted a procedure they could bring into their own investigation of how meaning comes into being. It took work to establish why the conversation could begin with their notes and skip a survey of the field.
+In [two early sessions on semiotics](docs/DEMO.en.md), a learner first asked to study semiotic analysis. They had already read the major texts relevant to their project. They wanted a procedure they could bring into their own investigation of how meaning comes into being. It took work to establish why the conversation could begin with their notes and skip a survey of the field.
 
 In a new session they asked, “How does anchoring actually happen?” The earlier goal and boundary were already available on the first turn. The reply began by examining which effects existing accounts described and which part of the process still needed an explanation.
 
@@ -104,31 +104,31 @@ The first turn supplies the portrait and up to five relevant cases. A topic chan
 
 Inquiry calls a proposed explanation for one question an **understanding line**. It records the grounds, the reasoning connecting them to a result and anything still open. One reply may settle the algebra while leaving you wondering how to discover the move. You can return months later and ask, “What premise convinced me at the time? Which other explanations relied on it?”
 
-- **Give or withdraw feedback.** 认可 / 不认可 applies to the whole reply. 理解与否 lets you respond separately to explanations linked to your own explicit questions and the reply. Click again to withdraw. Feedback about a specific point of confusion can inform the next turn. Only the learner can confirm understanding. Questions inferred from statements are labelled. Rephrase them in your own words and keep the earlier wording accessible by ID.
+- **Give or withdraw feedback.** **Endorse** and **Disagree** apply to the reply. **Understanding** lets you respond separately to explanations linked to your own explicit questions and the reply. Click again to withdraw. Feedback about a specific point of confusion can inform the next turn. Only the learner can confirm understanding. Questions inferred from statements are labelled. Rephrase them in your own words and keep the earlier wording accessible by ID.
 - **Compare and revise.** Several explanations can address one question. They can share grounds, depend on one another, contrast, refine or subsume earlier work. When a premise is refuted or superseded, you can revisit the affected reasoning with its earlier version and feedback intact.
 - **Follow a thought across subjects.** Continue from an earlier question or answer. Recover an original remark, an observation or a synthesis of your own. When a technique travels across fields, record which step carries over and which condition fails.
 
 ### Bring work from different sessions together
 
-Open **学习视图** in the DSH sidebar. The actual client below uses synthetic records. The pulsing sound you hear while tuning an instrument leads to a question about wave interference. Filtering by acoustics (声学) and selecting questions, grounds and results brings the two subjects into one view.
+Open **Learning view** in the DSH sidebar. The actual client below uses synthetic records. The pulsing sound you hear while tuning an instrument leads to a question about wave interference. Filtering by Acoustics and selecting questions, grounds and results brings the two subjects into one view.
 
-![The learning view connects physics and music through an acoustics tag and shows selected parts of each explanation](docs/learning-view.png)
+![The learning view connects physics and music through an acoustics tag and shows selected parts of each explanation](docs/learning-view.en.png)
 
-| Goal | In the Chinese interface |
+| Goal | In Learning view |
 | --- | --- |
-| Find a particular step | Search saved excerpts, objects, explanations and grounds. All space-separated terms must match. 范围 and 标签 are searchable too: keep adding tags without duplicates, and a record must contain every selected tag. Combine a session, question set, tag and object |
-| Change the order | Group by time (时间), reply (问答), follow-up (追问) or topic (主题). Follow-ups use explicit links. The topic index folds alternative explanations together |
-| Choose a reading mode | 地图 gives a primary-tag overview. 索引 locates entries. 论证 shows the reasoning. 发生 adds original wording, intentions, attempts, hints and responses |
+| Find a particular step | Search saved excerpts, objects, explanations and grounds. All space-separated terms must match. Search **Scope** and **Tags** too. Records must have all selected tags. Combine a session, question set, tag and object |
+| Change the order | Group by Time, Q&A, Follow-ups or Topic. Follow-ups use explicit links. The topic index folds alternative explanations together |
+| Choose a reading mode | **Map** groups by primary tag. **Index** locates entries. **Argument** shows the reasoning. **Origins** adds original wording, intentions, attempts, hints and responses |
 | Approach a record from several fields | A primary tag gives it one place on the map. Every related tag remains searchable. ⁺ marks inferred tags |
-| Select just the parts you need | Under 只看 combine questions (疑问), grounds (根据), reasoning (连接) and results (结果). Try filtering by philosophy and examining only the grounds |
-| Check the exchange | 查看双方原文 looks up both sides using message IDs or quotations. Tentative matches, excerpts and summaries are labelled. Full text depends on retained DSH history |
-| Resume unfinished work | 待继续 collects unanswered questions, explanations marked unclear, unresolved points and grounds that need review |
+| Select just the parts you need | Under **Show only**, combine Question, Grounds, Reasoning and Result. Try filtering by philosophy and examining only the grounds |
+| Check the exchange | **Show original exchange** looks up both sides using message IDs or quotations. Tentative matches, excerpts and summaries are labelled. Full text depends on retained DSH history |
+| Resume unfinished work | **To revisit** collects unanswered questions, explanations marked unclear, unresolved points and grounds that need review |
 
 ### Make your own collection or build another tool
 
 Ask the agent to collect the questions where you wondered “How would I think of that?” and export a Markdown note in follow-up order with the supporting reasons. A question set stores references. Removing the set leaves the original records intact. Notes include source IDs, generation time and parameters for rebuilding them. For books, papers and personal notes you can record location, purpose, reliability and caveats.
 
-The same collection can support a review plugin that lists unanswered questions, a diagram that shows which explanations share a premise, or an agent tracing a claim to its source. **Agent tools, same-origin HTTP and a read-only Node.js module** expose paginated nodes and edges by ID, neighborhood, tag, session or time range. An external viewer can build an interactive network from this data. [Graph API and examples](docs/LIBRARY.md)
+The same collection can support a review plugin that lists unanswered questions, a diagram that shows which explanations share a premise, or an agent tracing a claim to its source. **Agent tools, same-origin HTTP and a read-only Node.js module** expose paginated nodes and edges by ID, neighborhood, tag, session or time range. An external viewer can build an interactive network from this data. [Graph API and examples](docs/LIBRARY.en.md)
 
 The 2026-12-22 mathematics exploration is one example. Eighteen mathematics questions and one logic question linked by a line became 20 Markdown notes. Opened in Obsidian, they join the existing notes in the graph view:
 
@@ -146,23 +146,23 @@ The grounds layer starts collapsed. Turned on, it adds 29 grounds and 37 referen
 
 ![Graph with grounds on](docs/example-math-graph-grounds.png)
 
-Both outputs used read-only library data; neither changed Inquiry. Architecture, design choices and build steps: [mathematics graph example](docs/EXAMPLE-graph.md).
+See how the [mathematics graph was built](docs/EXAMPLE-graph.en.md).
 
 Course and exam plugins can keep their own chapters, levels, progress and grades. Inquiry records the learning that occurs along the way. Compatibility with a particular plugin combination needs testing.
 
 ## Install
 
-Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and host Node.js ≥ 22.13 (`node:sqlite`). **The interface, teaching protocol and tool descriptions are primarily in Chinese.**
+Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and host Node.js ≥ 22.13 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
 
-Install from DSH without downloading source:
+Install directly in DSH.
 
-- **In DSH:** **Plugins** → **Add plugin** → enter `github:3xzn/dsh-inquiry` → **Install**.
-- **With an Agent:** in Standard mode, send: *Use `plugin_manager` `install_bundle` with `target` `github:3xzn/dsh-inquiry`, then check Inquiry is enabled.*
-- **Local copy:** clone the repo and enter its absolute path instead.
+- **Plugins** → **Add plugin** → enter `github:3xzn/dsh-inquiry` → **Install**.
+- Or ask a Standard agent. *Use `plugin_manager` `install_bundle` with `target` `github:3xzn/dsh-inquiry`, then check Inquiry is enabled.*
+- For a local clone, enter its absolute path.
 
-Click **Enable now** or restart DSH if prompted. Start a session in **求索模式**. For upgrades and backup, see the [Operations guide](docs/GUIDE.md).
+Click **Enable now** or restart DSH if prompted. Start a session in **求索模式 · Inquiry**.
 
-[Operations guide](docs/GUIDE.md) · [Implementation](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
+[Operations guide](docs/GUIDE.en.md) · [Implementation](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 
 ## Tool reference
 
@@ -195,6 +195,6 @@ You can ask for these operations in ordinary language. The names below are usefu
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for nine suites with 687 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for nine suites with 725 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
-[Author's statement](docs/INTENT.md) · [Data and tools](docs/DETAIL.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

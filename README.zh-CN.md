@@ -12,8 +12,8 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.2.4](https://img.shields.io/badge/version-1.2.4-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-687-126555)](.github/workflows/ci.yml)
+[![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-725-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
@@ -154,15 +154,15 @@ $$
 
 ## 安装
 
-需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，Node.js ≥ 22.13（`node:sqlite`）。界面、教学协议和工具说明以中文为主。
+需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，Node.js ≥ 22.13（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-在 DSH 里直接安装，不用下载源码：
+在 DSH 里安装
 
-- **在界面里：** **插件** → **添加插件** → 输入 `github:3xzn/dsh-inquiry` → **安装**。
-- **让 Agent 安装：** 标准模式下发送：*用 `plugin_manager` 的 `install_bundle` 安装，`target` 用 `github:3xzn/dsh-inquiry`，确认已启用。*
-- **本地副本：** 克隆后用绝对路径。
+- **插件** → **添加插件** → 输入 `github:3xzn/dsh-inquiry` → **安装**。
+- 也可以在标准模式下发送*用 `plugin_manager` 的 `install_bundle` 安装，`target` 用 `github:3xzn/dsh-inquiry`，确认已启用。*
+- 本地副本可用绝对路径。
 
-按提示点 **立即启用** 或重启 DSH，新建会话选择 **求索模式**。升级与备份见[操作指南](docs/GUIDE.md)。
+按提示点 **立即启用** 或重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 
 [操作指南与配置](docs/GUIDE.md) · [数据与行为](docs/DETAIL.md) · [版本记录](CHANGELOG.md)
 
@@ -197,6 +197,6 @@ $$
 
 能把一问带到下一次会话，和下一次真的教得更好，中间还有距离。一次有效的提示会不会变成以后处处套用的习惯？换一个领域，AI 能否说清原来的办法为何恰好在这里失效？一个人既想赶上考试，也想追究某个概念的来历，怎样兼顾？这些都是问学还要在实际使用中检验的事。
 
-运行 `npm test` 可执行九组常规测试，全量 687 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
+运行 `npm test` 可执行九组常规测试，全量 725 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
 [设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)

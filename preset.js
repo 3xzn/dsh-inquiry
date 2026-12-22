@@ -1,3 +1,4 @@
+import { tr, fmt, withLanguage, hostLanguage, localizedTool, bindLanguage, isEnglish } from './language.js'
 import { protocolText, reflectionPrompt, dreamPrompt } from './protocol.js'
 /**
  * dsh-inquiry / preset.js — 问学的预设半边（只在这个预设的作用域内生效；预设显示名：求索模式）
@@ -28,7 +29,7 @@ export const name = 'dsh-inquiry-preset'
 export const inject = ['tools', 'systemPrompt']
 
 const SOURCE_KIND = 'plugin:dsh-inquiry'
-const KIND_LABEL = { event: '事件', portrait: '画像', method: '形式案例', material: '资料' }
+const KIND_LABEL = { get event() { return tr('事件', "event") }, get portrait() { return tr('画像', "portrait") }, get method() { return tr('形式案例', "teaching case") }, get material() { return tr('资料', "material") } }
 
 /** 插件自己发起的两个任务轮：反思（每轮末）与整理（闲置）。 */
 const REFLECT_MARKER = '[dsh-inquiry-reflect]'
@@ -46,8 +47,8 @@ const TASK_DELAY_MS = 400
 
 function taskMessage(marker, text, manual = false) {
   const label = marker === DREAM_MARKER
-    ? (manual ? '问学 · 学习记忆整理（手动）' : '问学 · 学习记忆整理（闲置）')
-    : (manual ? '问学 · 学习反思（手动）' : '问学 · 学习反思（轮末）')
+    ? (manual ? tr('问学 · 学习记忆整理（手动）', "Inquiry · Manual memory review") : tr('问学 · 学习记忆整理（闲置）', "Inquiry · Idle memory review"))
+    : (manual ? tr('问学 · 学习反思（手动）', "Inquiry · Manual reflection") : tr('问学 · 学习反思（轮末）', "Inquiry · End-of-turn reflection"))
   return createUserMessage({
     content: [{ type: 'text', text: `${marker} ${text}` }],
     source: {
@@ -65,7 +66,7 @@ function isTaskText(text) {
 /** 一句「好」「继续」不值得再开一轮反思；但「教我符号学分析」只有 7 个字，不是琐碎。 */
 function isTrivial(text) {
   const t = String(text ?? '').trim()
-  return /^(好|嗯|哦|呃|ok|okay|可以|继续|谢谢|收到|行|好的|嗯嗯)[。.!！]?$/i.test(t)
+  return /^(好|嗯|哦|呃|ok|okay|sure|thanks|thank you|got it|yes|continue|可以|继续|谢谢|收到|行|好的|嗯嗯)[。.!！]?$/i.test(t)
 }
 
 /** 峰时窗口结束的时间；不在峰时返回 null。 */
@@ -114,7 +115,7 @@ function hasToolCall(message) {
   return content.some((block) => block?.type === 'tool-call')
 }
 
-const RULE_LABEL = { heading_latin: '标题', terms_ascii: '行内代码', english_repeat: '英文句', search_first: '检索' }
+const RULE_LABEL = { get heading_latin() { return tr('标题', "Heading") }, get terms_ascii() { return tr('行内代码', "Inline code") }, get english_repeat() { return tr('英文句', "English sentence") }, get search_first() { return tr('检索', "Source check") } }
 
 const CJK_RE = /[\u3400-\u9fff]/
 /** 检索类工具：外部搜索/抓取。本地记忆检索（inquiry_/memory_）不算。 */
@@ -136,7 +137,7 @@ function externalClaim(text) {
  * 只改 provider 生成的标题（用户手动改过的不动），一次会话只改一次。
  */
 function fixSessionTitle(ctx, session, state, mem, sid) {
-  if (state.titleFixed === true) return
+  if (isEnglish() || state.titleFixed === true) return
   let service
   try {
     service = typeof ctx.get === 'function' ? ctx.get('sessionTitle') : undefined
@@ -159,9 +160,9 @@ function fixSessionTitle(ctx, session, state, mem, sid) {
   try {
     service.rename(session, hint)
     state.titleFixed = true
-    ctx.logger?.info?.(`dsh-inquiry: 会话名改为「${hint}」（原标题「${title}」是英文）session=${sid}`)
+    ctx.logger?.info?.(fmt("dsh-inquiry: 会话名改为「{}」（原标题「{}」是英文）session={}", "dsh-inquiry: title changed to “{}” from “{}” in session {}", hint, title, sid))
   } catch (error) {
-    ctx.logger?.warn?.(`dsh-inquiry: 会话名改写失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+    ctx.logger?.warn?.(fmt("dsh-inquiry: 会话名改写失败（fail-open）：{}", "dsh-inquiry: title unchanged. {}", error instanceof Error ? error.message : String(error)))
   }
 }
 
@@ -172,16 +173,16 @@ function fixSessionTitle(ctx, session, state, mem, sid) {
 function contractDigest(mem, failures) {
   const parts = []
   const contract = String(mem.languageContract() ?? '').replace(/\s+/g, ' ').trim()
-  if (contract !== '') parts.push(`语言：${contract.slice(0, 160)}`)
-  parts.push('外部事实先检索再断言，查不到就明说')
+  if (contract !== '') parts.push(fmt("语言：{}", "Language: {}", contract.slice(0, 160)))
+  parts.push(tr('外部事实先检索再断言，查不到就明说', "Check external facts before making claims. Say when verification fails"))
   if (failures.length > 0) {
     const detail = failures.map((failure) => {
       const label = RULE_LABEL[failure.rule] ?? failure.rule
       return failure.detail ? `${label} ${failure.detail}` : label
-    }).join('；')
-    parts.push(`上一轮未过：${detail}（本轮先改）`)
+    }).join(tr('；', '. '))
+    parts.push(fmt("上一轮未过：{}（本轮先改）", "Address these missed checks from the previous turn first: {}", detail))
   }
-  return `【本轮契约】${parts.join('；')}。`
+  return fmt("【本轮契约】{}。", "[This turn] {}.", parts.join(tr('；', '. ')))
 }
 
 function isSubagent(agent) {
@@ -206,11 +207,11 @@ function summaryOf(kind, row) {
   if (kind === 'event') {
     const head = `${row.kind}${row.object ? ` · ${row.object}` : ''}`
     const body = row.question || row.result || row.quote || row.response || row.grounds || row.open || ''
-    return `${head}${body ? `：${body.slice(0, 120)}` : ''}`
+    return `${head}${body ? tr('：', ': ') + body.slice(0, 120) : ''}`
   }
-  if (kind === 'portrait') return `${row.kind}${row.topic ? ` · ${row.topic}` : ''}：${row.content.slice(0, 120)}`
-  if (kind === 'method') return `${row.content.slice(0, 100)}｜${row.form.slice(0, 80)}`
-  return `${row.title}：${row.location.slice(0, 100)}`
+  if (kind === 'portrait') return `${row.kind}${row.topic ? ` · ${row.topic}` : ''}${tr('：', ': ')}${row.content.slice(0, 120)}`
+  if (kind === 'method') return `${row.content.slice(0, 100)}${tr('｜', ' · ')}${row.form.slice(0, 80)}`
+  return `${row.title}${tr('：', ': ')}${row.location.slice(0, 100)}`
 }
 
 function injectionMessage(block) {
@@ -225,7 +226,7 @@ function injectionMessage(block) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: block.kind === 'resume' ? '接续候选 · 按当下意向核对' : boundContextSummary(`话题切到「${block.topic}」：补一次形式案例（不是规则）`),
+      summary: block.kind === 'resume' ? tr('接续候选 · 按当下意向核对', "Possible starting points · Check the current intent") : boundContextSummary(fmt("话题切到「{}」：补一次形式案例（不是规则）", "Topic changed to “{}”. Consider these past approaches in context.", block.topic)),
     },
   })
 }
@@ -234,7 +235,7 @@ function injectionMessage(block) {
 function contractNotice(text) {
   return createUserMessage({
     content: [{ type: 'text', text }],
-    source: { kind: SOURCE_KIND, form: 'notice', summary: '问学 · 契约（本轮）' },
+    source: { kind: SOURCE_KIND, form: 'notice', summary: tr('问学 · 契约（本轮）', "Inquiry · This turn") },
   })
 }
 
@@ -244,7 +245,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
   return {
     name: 'inquiry_record',
     description:
-      '写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账。answer 不再强制 answerTo；结构化内容用 inquiry_ground + inquiry_line，answer 的 grounds/connection/result 只是源文本。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。',
+      tr('写一条学习记录。kind：event 一次学习事件／portrait 一条画像／method 一条形式案例／material 一份资料。一次只记一件事。事件落到疑问、根据、连接与结果，不记「今天学了 XXX」的流水账。answer 不再强制 answerTo；结构化内容用 inquiry_ground + inquiry_line，answer 的 grounds/connection/result 只是源文本。画像只记能改变教法的判断，不评分、不分级；纠正旧条时用 supersedes 指向旧条，旧条不改。形式案例必须绑定内容与结果，否则只是刻板印象。', "Save one event, portrait entry, teaching case or material. Preserve a specific question, grounds, reasoning and result. answerTo is optional. Use inquiry_ground and inquiry_line for structure, keeping answer fields as source text. Record observations that change teaching without scoring the learner. Correct entries with supersedes. Teaching cases need content and outcome."),
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -253,53 +254,53 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         kind: {
           type: 'string',
           enum: [...RECORD_KINDS],
-          description: '记哪一类：event 事件 / portrait 画像 / method 形式案例 / material 资料。下面的字段按 kind 取用。',
+          description: tr('记哪一类：event 事件 / portrait 画像 / method 形式案例 / material 资料。下面的字段按 kind 取用。', "Record kind. Choose event, portrait, method or material."),
         },
         eventKind: {
           type: 'string',
           enum: [...EVENT_KINDS],
-          description: '仅 event：utterance 原话 / question 疑问 / answer 回答 / observation 观察 / totalization 总括 / source 出处。',
+          description: tr('仅 event：utterance 原话 / question 疑问 / answer 回答 / observation 观察 / totalization 总括 / source 出处。', "Event kind. Use utterance for exact words, question for one question, answer for a reply, observation for what happened and totalization for the learner’s synthesis."),
         },
-        object: { type: 'string', description: '仅 event：理解对象的名字，任何对象都可以，写最短可辨认的名字。' },
-        objectType: { type: 'string', description: '仅 event：对象类型，自由文本。没必要归类时留空。' },
-        intent: { type: 'string', description: '仅 event：这次想从这个对象那里得到什么，一句话；不设枚举。' },
+        object: { type: 'string', description: tr('仅 event：理解对象的名字，任何对象都可以，写最短可辨认的名字。', "Event. Short recognizable name for anything the learner wants to understand.") },
+        objectType: { type: 'string', description: tr('仅 event：对象类型，自由文本。没必要归类时留空。', "Event. Optional object type in the learner’s own words.") },
+        intent: { type: 'string', description: tr('仅 event：这次想从这个对象那里得到什么，一句话；不设枚举。', "Event. What the learner wants to get from this object, in one sentence.") },
         portraitKind: {
           type: 'string',
           enum: [...PORTRAIT_KINDS],
-          description: '仅 portrait：self 他的自我描述（逐字）/ observation 我在具体情境里的观察 / boundary 不要做什么 / goal 当前目标 / state 当前状态 / language 他用或他拒的词。',
+          description: tr('仅 portrait：self 他的自我描述（逐字）/ observation 我在具体情境里的观察 / boundary 不要做什么 / goal 当前目标 / state 当前状态 / language 他用或他拒的词。', "Portrait. Use self for a verbatim self-description, observation for a contextual judgment, boundary for what to avoid, goal or state for the present situation and language for wording preferences."),
         },
-        content: { type: 'string', description: 'portrait 的画像内容 / method 的内容（学的是什么）。' },
-        form: { type: 'string', description: 'event 与 method：这次用的形式。' },
-        situation: { type: 'string', description: '仅 event：当时的尝试、受阻处和收到的提示，区分本人提出与助手给出。' },
-        question: { type: 'string', description: '仅 event 且 eventKind=question：一个自足的疑问。原话放 quote；一条发言有多个疑问时，每个疑问各记一条，不要用整句原话。' },
-        grounds: { type: 'string', description: '仅 event：旧式根据文本，作为源文本保留；结构化根据用 inquiry_ground，不要在这里塞多段。' },
-        connection: { type: 'string', description: '仅 event：旧式连接文本；结构化的连接用 inquiry_line。' },
-        result: { type: 'string', description: '仅 event：旧式结果文本；结构化的结果用 inquiry_line。' },
-        open: { type: 'string', description: '仅 event：还开着什么。写下的未决项会出现在 inquiry_open。' },
-        response: { type: 'string', description: '仅 event：他做了什么（追问、复述、拒绝、要求换形式、自己讲一遍）。method 也用它记他的反应。' },
-        quote: { type: 'string', description: '仅 event：他的原话，逐字。question 会用它建一条 utterance；span 用 quoteStart/quoteEnd。' },
-        sourceEvent: { type: 'string', description: '仅 question：这条疑问从哪条 utterance 读出。省略且给了 quote 时，工具先建 utterance 再建 question。' },
-        sourceKind: { type: 'string', enum: ['he_asked', 'reconstructed'], description: '仅 question，必填：he_asked 他确实在发问；reconstructed 你从陈述里提炼的疑问（不进动作栏，不自动删）。' },
-        follows: { type: 'string', description: '仅 question：这条疑问接着哪一条问/答（上一条 question 或 answer 事件的 id）。不是接着问就省略；不要按对象猜。' },
-        quoteStart: { type: 'integer', description: '仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。' },
-        quoteEnd: { type: 'integer', description: '仅 question：疑问在原话里的结束位置（不含；code point）。可省略。' },
-        answerTo: { type: 'string', description: '仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。' },
-        messageId: { type: 'string', description: '仅 event 且 eventKind=answer：可省略。教学轮结束时由宿主按本轮新写的 answer 自动绑到最终 assistant message id；反思轮请按回复索引对应。多轮无法定位则留空。' },
-        methodRef: { type: 'string', description: '仅 event：这次用的形式案例 id。' },
-        portraitRefs: { type: 'array', items: { type: 'string' }, description: '仅 event：这次用到或改动的画像 id。' },
-        links: { type: 'array', items: { type: 'string' }, description: '仅 event：相关事件 id。' },
-        domains: { type: 'array', items: { type: 'string' }, description: '多个有据可查的标签。主学科优先，再列分支、具体主题与交叉语境。例如数学、代数复杂度、计算复杂度、计算机科学。' },
-        topic: { type: 'string', description: '仅 portrait：这条画像属于哪个主题（如「数学分析」「图像化」）。' },
-        evidence: { type: 'array', items: { type: 'string' }, description: 'portrait 与 method：证据（事件 id 或一句情境）。' },
-        supersedes: { type: 'string', description: 'question / portrait / method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。' },
-        source: { type: 'string', enum: ['self', 'agent', 'material'], description: '仅 portrait：self 他说的话 / agent 我的观察 / material 资料。默认按 kind 取。' },
-        effect: { type: 'string', description: '仅 method：效果。' },
-        conditions: { type: 'string', description: '仅 method：条件（什么时候适用）。' },
-        title: { type: 'string', description: '仅 material：资料名。' },
-        location: { type: 'string', description: '仅 material：路径或 URL。' },
-        usage: { type: 'string', description: '仅 material：用途。' },
-        reliability: { type: 'string', description: '仅 material：可信度。' },
-        caveats: { type: 'string', description: '仅 material：坑。' },
+        content: { type: 'string', description: tr('portrait 的画像内容 / method 的内容（学的是什么）。', "Portrait entry or subject matter of a teaching case.") },
+        form: { type: 'string', description: tr('event 与 method：这次用的形式。', "Event or method. Teaching approach used.") },
+        situation: { type: 'string', description: tr('仅 event：当时的尝试、受阻处和收到的提示，区分本人提出与助手给出。', "Event. Attempts, obstacles and hints. Distinguish learner contributions from assistant input.") },
+        question: { type: 'string', description: tr('仅 event 且 eventKind=question：一个自足的疑问。原话放 quote；一条发言有多个疑问时，每个疑问各记一条，不要用整句原话。', "Question. Write one self-contained question per record. Preserve the original in quote. Split multiple questions.") },
+        grounds: { type: 'string', description: tr('仅 event：旧式根据文本，作为源文本保留；结构化根据用 inquiry_ground，不要在这里塞多段。', "Event. Legacy source text only. Use inquiry_ground for individual grounds.") },
+        connection: { type: 'string', description: tr('仅 event：旧式连接文本；结构化的连接用 inquiry_line。', "Event. Legacy reasoning text. Use inquiry_line for structure.") },
+        result: { type: 'string', description: tr('仅 event：旧式结果文本；结构化的结果用 inquiry_line。', "Event. Legacy result text. Use inquiry_line for structure.") },
+        open: { type: 'string', description: tr('仅 event：还开着什么。写下的未决项会出现在 inquiry_open。', "Event. Outstanding issues shown by inquiry_open.") },
+        response: { type: 'string', description: tr('仅 event：他做了什么（追问、复述、拒绝、要求换形式、自己讲一遍）。method 也用它记他的反应。', "Event or method. Actual learner response, follow-up, restatement, rejection or request to change approach.") },
+        quote: { type: 'string', description: tr('仅 event：他的原话，逐字。question 会用它建一条 utterance；span 用 quoteStart/quoteEnd。', "Event. Verbatim learner quote. A question can create an utterance from it. Use quoteStart and quoteEnd for a span.") },
+        sourceEvent: { type: 'string', description: tr('仅 question：这条疑问从哪条 utterance 读出。省略且给了 quote 时，工具先建 utterance 再建 question。', "Question. Source utterance ID. If omitted with a quote, an utterance is created.") },
+        sourceKind: { type: 'string', enum: ['he_asked', 'reconstructed'], description: tr('仅 question，必填：he_asked 他确实在发问；reconstructed 你从陈述里提炼的疑问（不进动作栏，不自动删）。', "Question. Required. he_asked for an actual question, reconstructed for an inference excluded from feedback controls and kept for review.") },
+        follows: { type: 'string', description: tr('仅 question：这条疑问接着哪一条问/答（上一条 question 或 answer 事件的 id）。不是接着问就省略；不要按对象猜。', "Question. ID of the previous question or answer explicitly followed up on. Never infer this from a shared topic.") },
+        quoteStart: { type: 'integer', description: tr('仅 question：疑问在原话里的起始位置（Unicode code point，从 0 起）。可省略。', "Question. Optional zero-based Unicode code point offset into the quote.") },
+        quoteEnd: { type: 'integer', description: tr('仅 question：疑问在原话里的结束位置（不含；code point）。可省略。', "Question. Optional exclusive end in Unicode code points.") },
+        answerTo: { type: 'string', description: tr('仅 event 且 eventKind=answer：可选，指向一条 question 事件；只用于兼容旧数据。', "Answer. Optional question event ID for compatibility.") },
+        messageId: { type: 'string', description: tr('仅 event 且 eventKind=answer：可省略。教学轮结束时由宿主按本轮新写的 answer 自动绑到最终 assistant message id；反思轮请按回复索引对应。多轮无法定位则留空。', "Answer. DSH binds new answers to the final assistant message at turn end. During reflection use the reply index. Omit ambiguous IDs.") },
+        methodRef: { type: 'string', description: tr('仅 event：这次用的形式案例 id。', "Event. Teaching case ID used.") },
+        portraitRefs: { type: 'array', items: { type: 'string' }, description: tr('仅 event：这次用到或改动的画像 id。', "Event. Portrait IDs used or revised.") },
+        links: { type: 'array', items: { type: 'string' }, description: tr('仅 event：相关事件 id。', "Event. Related event IDs.") },
+        domains: { type: 'array', items: { type: 'string' }, description: tr('多个有据可查的标签。主学科优先，再列分支、具体主题与交叉语境。例如数学、代数复杂度、计算复杂度、计算机科学。', "Include supported domains, starting with the broad discipline, then branches and intersections. For example, Mathematics, Algebraic complexity, Computational complexity and Computer science. Include Philosophy for semiotics discussed in a philosophical context.") },
+        topic: { type: 'string', description: tr('仅 portrait：这条画像属于哪个主题（如「数学分析」「图像化」）。', "Portrait. Topic such as mathematical analysis or visualization.") },
+        evidence: { type: 'array', items: { type: 'string' }, description: tr('portrait 与 method：证据（事件 id 或一句情境）。', "Portrait or method. Evidence from event IDs or a brief description of the situation.") },
+        supersedes: { type: 'string', description: tr('question / portrait / method：这条纠正或取代哪一条的 id（必须已存在）。旧条不改。', "Question, portrait or method ID that this entry corrects or replaces. Keep the original.") },
+        source: { type: 'string', enum: ['self', 'agent', 'material'], description: tr('仅 portrait：self 他说的话 / agent 我的观察 / material 资料。默认按 kind 取。', "Portrait. self for the learner, agent for your observation or material for a source.") },
+        effect: { type: 'string', description: tr('仅 method：效果。', "Method. Outcome.") },
+        conditions: { type: 'string', description: tr('仅 method：条件（什么时候适用）。', "Method. Conditions under which this worked.") },
+        title: { type: 'string', description: tr('仅 material：资料名。', "Material. Title.") },
+        location: { type: 'string', description: tr('仅 material：路径或 URL。', "Material. Path or URL.") },
+        usage: { type: 'string', description: tr('仅 material：用途。', "Material. Intended use.") },
+        reliability: { type: 'string', description: tr('仅 material：可信度。', "Material. Reliability.") },
+        caveats: { type: 'string', description: tr('仅 material：坑。', "Material. Pitfalls.") },
       },
     },
     output: {
@@ -316,19 +317,19 @@ function buildRecorder(mem, defaultMessageId = () => '') {
           messageId: { type: 'string' },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: `已记入${labelOf(value.kind)}（id=${value.id}）：${value.line}` }],
+      render: (_args, value) => [{ type: 'text', text: fmt("已记入{}（id={}）：{}", "Saved {} (id={}) · {}", labelOf(value.kind), value.id, value.line) }],
     },
     execute: async (args, exec) => {
       const kind = String(args?.kind ?? '').trim()
-      if (!RECORD_KINDS.includes(kind)) throw new Error(`kind 必须是 ${RECORD_KINDS.join(' / ')}`)
+      if (!RECORD_KINDS.includes(kind)) throw new Error(fmt("kind 必须是 {}", "Expected kind from {}", RECORD_KINDS.join(' / ')))
       const context = { workspace: workspaceOf(exec?.agent), sessionId: sessionOf(exec?.agent) }
       let row
       if (kind === 'event') {
         const eventKind = String(args.eventKind ?? '').trim()
-        if (!EVENT_KINDS.includes(eventKind)) throw new Error(`event 需要 eventKind：${EVENT_KINDS.join(' / ')}`)
+        if (!EVENT_KINDS.includes(eventKind)) throw new Error(fmt("event 需要 eventKind：{}", "Expected eventKind from {}", EVENT_KINDS.join(' / ')))
         // 疑问的来源要由记录者当场判：从陈述里提炼的疑问不算他的发问（0.7.3）。
         if (eventKind === 'question' && !['he_asked', 'reconstructed'].includes(String(args.sourceKind ?? '').trim())) {
-          throw new Error('question 必须标 sourceKind：he_asked（他确实在发问）或 reconstructed（从陈述里提炼）')
+          throw new Error(tr('question 必须标 sourceKind：he_asked（他确实在发问）或 reconstructed（从陈述里提炼）', "Questions require sourceKind he_asked (explicit) or reconstructed (inferred)"))
         }
         const explicitMessageId = String(args.messageId ?? '').trim()
         const inheritedMessageId = eventKind === 'answer' && explicitMessageId === ''
@@ -364,7 +365,7 @@ function buildRecorder(mem, defaultMessageId = () => '') {
         })
       } else if (kind === 'portrait') {
         const portraitKind = String(args.portraitKind ?? '').trim()
-        if (!PORTRAIT_KINDS.includes(portraitKind)) throw new Error(`portrait 需要 portraitKind：${PORTRAIT_KINDS.join(' / ')}`)
+        if (!PORTRAIT_KINDS.includes(portraitKind)) throw new Error(fmt("portrait 需要 portraitKind：{}", "Expected portraitKind from {}", PORTRAIT_KINDS.join(' / ')))
         row = mem.recordPortrait({
           kind: portraitKind,
           topic: args.topic,
@@ -410,17 +411,17 @@ function buildGround(mem) {
   return {
     name: 'inquiry_ground',
     description:
-      '记一条根据（一条可引用的句子），返回 id。一条根据一行；同一条根据要多条线用就复用这个 id，不要复制。反思一条根据：新增一条并用 supersedes 指向旧条，旧条不改。旧事件里的整段 grounds 文本不通过这个工具重写。',
+      tr('记一条根据（一条可引用的句子），返回 id。一条根据一行；同一条根据要多条线用就复用这个 id，不要复制。反思一条根据：新增一条并用 supersedes 指向旧条，旧条不改。旧事件里的整段 grounds 文本不通过这个工具重写。', "Save one citable ground and reuse its returned ID across lines. For corrections create a new ground with supersedes, preserving earlier content. Leave legacy grounds text intact."),
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['content'],
       properties: {
-        content: { type: 'string', description: '一条可引用的根据；只写一个句子/一个出处，不把多段塞进来。' },
-        kind: { type: 'string', description: '自由文本，推荐 definition / premise / derivation / evidence / example / other。可省略。' },
-        source: { type: 'string', description: '文本位置、URL 或一句出处；不复制原文。可省略。' },
-        note: { type: 'string', description: '备注。可省略。' },
-        supersedes: { type: 'string', description: '这条纠正/替代哪条根据的 id；旧条标 superseded，内容不改。可省略。' },
+        content: { type: 'string', description: tr('一条可引用的根据；只写一个句子/一个出处，不把多段塞进来。', "One citable statement or source per ground.") },
+        kind: { type: 'string', description: tr('自由文本，推荐 definition / premise / derivation / evidence / example / other。可省略。', "Free text such as definition, premise, derivation or evidence.") },
+        source: { type: 'string', description: tr('文本位置、URL 或一句出处；不复制原文。可省略。', "Optional source locator, URL or brief reference.") },
+        note: { type: 'string', description: tr('备注。可省略。', "Optional note.") },
+        supersedes: { type: 'string', description: tr('这条纠正/替代哪条根据的 id；旧条标 superseded，内容不改。可省略。', "Optional ID to supersede while retaining the old content.") },
       },
     },
     output: {
@@ -430,7 +431,7 @@ function buildGround(mem) {
         required: ['ok', 'id'],
         properties: { ok: { type: 'boolean' }, id: { type: 'string' } },
       },
-      render: (_args, value) => [{ type: 'text', text: `已记入根据（id=${value.id}）` }],
+      render: (_args, value) => [{ type: 'text', text: fmt("已记入根据（id={}）", "Saved ground (id={})", value.id) }],
     },
     execute: async (args) => {
       const row = mem.recordGround({
@@ -450,23 +451,23 @@ function buildLine(mem) {
   return {
     name: 'inquiry_line',
     description:
-      '写一条理解线，或改线之间的关系。action=add：为一个疑问建一条线（questionId + answerEventId + connection/result/open + grounds + links）。action=link：连两条已存在的线（依赖/对照/细化/收编）。action=revise：新建一条线并用 supersedes 指向旧线；旧线标 superseded，内容不改。工具不写 confirmed/rejected，确认只由用户触发。',
+      tr('写一条理解线，或改线之间的关系。action=add：为一个疑问建一条线（questionId + answerEventId + connection/result/open + grounds + links）。action=link：连两条已存在的线（依赖/对照/细化/收编）。action=revise：新建一条线并用 supersedes 指向旧线；旧线标 superseded，内容不改。工具不写 confirmed/rejected，确认只由用户触发。', "Use add to connect a question to an answer with reasoning, result, open issues, grounds and links. Use link to relate two existing lines. Use revise to create a replacement and mark the original superseded without rewriting it. Only the learner can confirm or reject."),
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['action'],
       properties: {
-        action: { type: 'string', enum: ['add', 'link', 'revise'], description: 'add 建线 / link 连线 / revise 修订。' },
-        questionId: { type: 'string', description: 'add/revise：疑问事件 id。' },
-        answerEventId: { type: 'string', description: 'add/revise：回答源事件 id（answer/utterance/totalization）。' },
-        connection: { type: 'string', description: 'add/revise：根据与结果怎么连接。' },
-        result: { type: 'string', description: 'add/revise：答成了什么。' },
-        open: { type: 'string', description: 'add/revise：还开着什么。' },
-        spanStart: { type: 'integer', description: 'add/revise：这条线在回答文本里的起始位置（code point）。可省略。' },
-        spanEnd: { type: 'integer', description: 'add/revise：结束位置（不含）。可省略。' },
+        action: { type: 'string', enum: ['add', 'link', 'revise'], description: tr('add 建线 / link 连线 / revise 修订。', "Choose add, link or revise.") },
+        questionId: { type: 'string', description: tr('add/revise：疑问事件 id。', "Add or revise. Question event ID.") },
+        answerEventId: { type: 'string', description: tr('add/revise：回答源事件 id（answer/utterance/totalization）。', "Add or revise. Source event ID (answer, utterance or totalization).") },
+        connection: { type: 'string', description: tr('add/revise：根据与结果怎么连接。', "Add or revise. How the grounds lead to the result.") },
+        result: { type: 'string', description: tr('add/revise：答成了什么。', "Add or revise. Result reached.") },
+        open: { type: 'string', description: tr('add/revise：还开着什么。', "Add or revise. Remaining issues.") },
+        spanStart: { type: 'integer', description: tr('add/revise：这条线在回答文本里的起始位置（code point）。可省略。', "Add or revise. Optional start offset in answer text, counted in code points.") },
+        spanEnd: { type: 'integer', description: tr('add/revise：结束位置（不含）。可省略。', "Add or revise. Optional exclusive end.") },
         grounds: {
           type: 'array',
-          description: 'add/revise：这条线用的根据；每项 { id, role?, note? }，id 来自 inquiry_ground。',
+          description: tr('add/revise：这条线用的根据；每项 { id, role?, note? }，id 来自 inquiry_ground。', "Add or revise. Grounds as { id, role?, note? } using IDs from inquiry_ground."),
           items: {
             type: 'object',
             additionalProperties: false,
@@ -480,7 +481,7 @@ function buildLine(mem) {
         },
         links: {
           type: 'array',
-          description: 'add/revise：这条线连到哪些已存在的线；每项 { toLineId, kind, note? }。',
+          description: tr('add/revise：这条线连到哪些已存在的线；每项 { toLineId, kind, note? }。', "Add or revise. Existing lines as { toLineId, kind, note? }."),
           items: {
             type: 'object',
             additionalProperties: false,
@@ -492,12 +493,12 @@ function buildLine(mem) {
             },
           },
         },
-        note: { type: 'string', description: '这条线的说明。可省略。' },
-        status: { type: 'string', enum: ['proposed', 'open'], description: 'add/revise：默认 proposed；open 表示还没收口。' },
-        lineId: { type: 'string', description: 'revise：要修订的旧线 id。' },
-        fromLine: { type: 'string', description: 'link：起点线 id。' },
-        toLine: { type: 'string', description: 'link：终点线 id。' },
-        kind: { type: 'string', description: 'link：关系类型，推荐 depends_on / contrasts_with / refines / subsumes / other。' },
+        note: { type: 'string', description: tr('这条线的说明。可省略。', "Optional note about this line.") },
+        status: { type: 'string', enum: ['proposed', 'open'], description: tr('add/revise：默认 proposed；open 表示还没收口。', "Add or revise. Defaults to proposed. Use open for unresolved issues.") },
+        lineId: { type: 'string', description: tr('revise：要修订的旧线 id。', "Revise. Original line ID.") },
+        fromLine: { type: 'string', description: tr('link：起点线 id。', "Link. Source line ID.") },
+        toLine: { type: 'string', description: tr('link：终点线 id。', "Link. Target line ID.") },
+        kind: { type: 'string', description: tr('link：关系类型，推荐 depends_on / contrasts_with / refines / subsumes / other。', "Link. Use depends_on, contrasts_with, refines, subsumes or another appropriate relation.") },
       },
     },
     output: {
@@ -512,11 +513,11 @@ function buildLine(mem) {
           line: { type: 'string' },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: `${value.action === 'link' ? '已连线' : '已记入理解线'}（id=${value.id}）：${value.line}` }],
+      render: (_args, value) => [{ type: 'text', text: `${value.action === 'link' ? tr('已连线', "Linked lines") : tr('已记入理解线', "Saved line of understanding")}（id=${value.id}）：${value.line}` }],
     },
     execute: async (args) => {
       const action = String(args?.action ?? '').trim()
-      if (!['add', 'link', 'revise'].includes(action)) throw new Error('action 必须是 add / link / revise')
+      if (!['add', 'link', 'revise'].includes(action)) throw new Error(tr('action 必须是 add / link / revise', "Expected add, link or revise"))
       if (action === 'link') {
         const row = mem.linkLines({
           fromLine: args.fromLine,
@@ -568,7 +569,7 @@ function buildForget(mem, logger) {
   return {
     name: 'inquiry_forget',
     description:
-      '删掉学习记忆里的一条记录，或在明确确认后清空整个学习库。可删 event / portrait / method / material / line / ground。他要求删除私密材料、错误记录、或不想留下某条时用。删除不可撤销；清空要逐字确认。',
+      tr('删掉学习记忆里的一条记录，或在明确确认后清空整个学习库。可删 event / portrait / method / material / line / ground。他要求删除私密材料、错误记录、或不想留下某条时用。删除不可撤销；清空要逐字确认。', "Permanently delete a requested event, portrait, method, material, line or ground. Clear the whole library only with explicit, verbatim confirmation."),
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -577,10 +578,10 @@ function buildForget(mem, logger) {
         kind: {
           type: 'string',
           enum: ['event', 'portrait', 'method', 'material', 'line', 'ground', 'all'],
-          description: '删哪一类；all 表示清空整个库，此时必须同时把 confirm 逐字写成 DELETE-ALL。',
+          description: tr('删哪一类；all 表示清空整个库，此时必须同时把 confirm 逐字写成 DELETE-ALL。', "Kind to delete. For all, require the exact confirmation DELETE-ALL."),
         },
-        id: { type: 'string', description: '要删的记录 id（kind 不是 all 时填；先用 inquiry_read 或 inquiry_trace 拿到）。' },
-        confirm: { type: 'string', description: 'kind=all 时必填，逐字写 DELETE-ALL。' },
+        id: { type: 'string', description: tr('要删的记录 id（kind 不是 all 时填；先用 inquiry_read 或 inquiry_trace 拿到）。', "Record ID unless deleting all. Verify it with inquiry_read or inquiry_trace first.") },
+        confirm: { type: 'string', description: tr('kind=all 时必填，逐字写 DELETE-ALL。', "Required for all. Must be exactly DELETE-ALL.") },
       },
     },
     output: {
@@ -601,10 +602,10 @@ function buildForget(mem, logger) {
         {
           type: 'text',
           text: value.kind === 'all'
-            ? `已清空学习库（删除 ${value.deleted} 行）`
+            ? fmt("已清空学习库（删除 {} 行）", "Cleared the library ({} rows deleted)", value.deleted)
             : value.deleted > 0
-              ? `已删除${labelOf(value.kind)}：${value.id}${value.referencesCleared > 0 ? `（清理 ${value.referencesCleared} 处引用）` : ''}`
-              : `${labelOf(value.kind)}里没有这条：${value.id}`,
+              ? fmt("已删除{}：{}{}", "Deleted {} · {}{}", labelOf(value.kind), value.id, value.referencesCleared > 0 ? fmt("（清理 {} 处引用）", " ({} references removed)", value.referencesCleared) : '')
+              : fmt("{}里没有这条：{}", "No matching {} record for {}", labelOf(value.kind), value.id),
         },
       ],
     },
@@ -612,7 +613,7 @@ function buildForget(mem, logger) {
       const kind = String(args?.kind ?? '').trim()
       if (kind === 'all') {
         const result = mem.forgetAll(args?.confirm)
-        logger?.info?.(`dsh-inquiry: forgot all（删除 ${result.deleted} 行）`)
+        logger?.info?.(fmt("dsh-inquiry: forgot all（删除 {} 行）", "dsh-inquiry: cleared library ({} rows deleted)", result.deleted))
         return { ok: true, ...result }
       }
       const result = mem.forget(kind, args?.id)
@@ -628,27 +629,27 @@ function buildForget(mem, logger) {
  */
 function buildSet(mem) {
   const show = (set) => {
-    const lines = [`「${set.name}」（${set.id}）· ${set.count} 条`]
+    const lines = [fmt("「{}」（{}）· {} 条", "“{}” ({}) · Items {}", set.name, set.id, set.count)]
     for (const item of set.items) {
-      lines.push(`- ${item.question || item.object || '（未写疑问）'} ｜ ${item.questionId}${item.follows ? ` ｜ 追问 ${item.follows}` : ''}`)
+      lines.push(`- ${item.question || item.object || tr('（未写疑问）', "(No question recorded)")} ｜ ${item.questionId}${item.follows ? fmt(" ｜ 追问 {}", " · Follows {}", item.follows) : ''}`)
     }
     return lines.join('\n')
   }
   return {
     name: 'inquiry_set',
     description:
-      '问题集：把一组疑问存成「选中的一组」——只是索引，不是层级，不改疑问本身。'
-      + 'action=create 建集合（name，可带 questionIds）；add 把疑问加进集合；read 读一个集合；list 列出集合；remove 删集合（疑问不删）。',
+      tr('问题集：把一组疑问存成「选中的一组」——只是索引，不是层级，不改疑问本身。', "Manage an index of selected questions. Membership leaves the questions unchanged. ")
+      + tr('action=create 建集合（name，可带 questionIds）；add 把疑问加进集合；read 读一个集合；list 列出集合；remove 删集合（疑问不删）。', "Use create with name and optional questionIds, add to extend, read or list to inspect, and remove to delete just the set."),
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['action'],
       properties: {
-        action: { type: 'string', enum: ['create', 'add', 'read', 'list', 'remove'], description: '做什么。' },
-        name: { type: 'string', description: 'create：集合名。' },
-        setId: { type: 'string', description: 'add/read/remove：集合 id。' },
-        questionIds: { type: 'array', items: { type: 'string' }, description: 'create/add：question 事件 id（不是理解线 id）。' },
-        note: { type: 'string', description: '可选备注。' },
+        action: { type: 'string', enum: ['create', 'add', 'read', 'list', 'remove'], description: tr('做什么。', "Operation.") },
+        name: { type: 'string', description: tr('create：集合名。', "Create. Set name.") },
+        setId: { type: 'string', description: tr('add/read/remove：集合 id。', "Add, read or remove. Set ID.") },
+        questionIds: { type: 'array', items: { type: 'string' }, description: tr('create/add：question 事件 id（不是理解线 id）。', "Create or add. Question event IDs, distinct from line IDs.") },
+        note: { type: 'string', description: tr('可选备注。', "Optional note.") },
       },
     },
     output: {
@@ -664,15 +665,15 @@ function buildSet(mem) {
       const action = String(args?.action ?? '').trim()
       if (action === 'create') {
         const set = mem.createQuestionSet({ name: args?.name, note: args?.note, questionIds: args?.questionIds })
-        return { ok: true, action, id: set.id, text: `已建问题集${show(set)}` }
+        return { ok: true, action, id: set.id, text: fmt("已建问题集{}", "Created question set {}", show(set)) }
       }
       if (action === 'add') {
         const result = mem.addToQuestionSet(args?.setId, args?.questionIds, args?.note)
-        return { ok: true, action, id: result.set.id, text: `已加入 ${result.added} 条：${show(result.set)}` }
+        return { ok: true, action, id: result.set.id, text: fmt("已加入 {} 条：{}", "Added {} to {}", result.added, show(result.set)) }
       }
       if (action === 'read') {
         const set = mem.readQuestionSet(args?.setId)
-        if (set === null) throw new Error(`问题集不存在：${args?.setId}`)
+        if (set === null) throw new Error(fmt("问题集不存在：{}", "Unknown question set {}", args?.setId))
         return { ok: true, action, id: set.id, text: show(set) }
       }
       if (action === 'list') {
@@ -680,11 +681,11 @@ function buildSet(mem) {
         return {
           ok: true,
           action,
-          text: sets.length === 0 ? '还没有问题集。' : sets.map((set) => `- ${set.name}（${set.id}）· ${set.count} 条`).join('\n'),
+          text: sets.length === 0 ? tr('还没有问题集。', "No question sets yet.") : sets.map((set) => fmt("- {}（{}）· {} 条", "- {} ({}) · Items {}", set.name, set.id, set.count)).join('\n'),
         }
       }
       const removed = mem.removeQuestionSet(args?.setId)
-      return { ok: true, action, id: removed.id, text: `已删问题集 ${removed.id}（${removed.removed} 条；疑问本身还在）` }
+      return { ok: true, action, id: removed.id, text: fmt("已删问题集 {}（{} 条；疑问本身还在）", "Removed question set {} ({} items). Questions retained.", removed.id, removed.removed) }
     },
   }
 }
@@ -702,22 +703,22 @@ function buildNote(mem, artifactDir) {
   return {
     name: 'inquiry_note',
     description:
-      `把学习视图写成一份 artifacts 笔记（Markdown 正本，目录 ${artifactDir}）：带生成时间、读法、范围与来源 id，可重建。`
-      + '参数与 inquiry_view 相同；title 是笔记名，set 传问题集 id。',
+      fmt("把学习视图写成一份 artifacts 笔记（Markdown 正本，目录 {}）：带生成时间、读法、范围与来源 id，可重建。", "Export a reproducible Markdown snapshot to {} with generation time, view, scope and source IDs. ", artifactDir)
+      + tr('参数与 inquiry_view 相同；title 是笔记名，set 传问题集 id。', "Use inquiry_view parameters plus title for a note name and set for a question set ID."),
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        title: { type: 'string', description: '笔记名（也是文件名前缀）。可省略，默认带时间。' },
-        object: { type: 'string', description: '只取这个对象，完整名称匹配。' },
-        query: { type: 'string', description: '搜索原话、对象、解释、根据等，多个关键词用空格分隔。' },
-        filter: { type: 'string', enum: ['pending'], description: '待继续：未答、不理解、未决或根据待复核。' },
-        axis: { type: 'string', enum: ['time', 'qa', 'followup', 'topic'], description: '主轴，默认 qa。' },
-        depth: { type: 'string', enum: ['map', 'index', 'argument', 'genesis'], description: '深度，默认 index。' },
-        domain: { type: 'string', description: '只按领域标签过滤。可省略。' },
-        sessionId: { type: 'string', description: '只按会话过滤。可省略。' },
-        set: { type: 'string', description: '只取这个问题的集合（inquiry_set 的 id）。可省略。' },
-        k: { type: 'integer', minimum: 1, maximum: 200, description: '最多列多少条，默认 60。' },
+        title: { type: 'string', description: tr('笔记名（也是文件名前缀）。可省略，默认带时间。', "Optional note name and filename prefix. Defaults to a timestamp.") },
+        object: { type: 'string', description: tr('只取这个对象，完整名称匹配。', "Exact object name.") },
+        query: { type: 'string', description: tr('搜索原话、对象、解释、根据等，多个关键词用空格分隔。', "Search quotes, objects, explanations and grounds using space-separated keywords.") },
+        filter: { type: 'string', enum: ['pending'], description: tr('待继续：未答、不理解、未决或根据待复核。', "Include only unanswered, unclear or open items and grounds awaiting review.") },
+        axis: { type: 'string', enum: ['time', 'qa', 'followup', 'topic'], description: tr('主轴，默认 qa。', "Grouping. Default qa.") },
+        depth: { type: 'string', enum: ['map', 'index', 'argument', 'genesis'], description: tr('深度，默认 index。', "View depth. Default index.") },
+        domain: { type: 'string', description: tr('只按领域标签过滤。可省略。', "Optional domain tag.") },
+        sessionId: { type: 'string', description: tr('只按会话过滤。可省略。', "Optional session ID.") },
+        set: { type: 'string', description: tr('只取这个问题的集合（inquiry_set 的 id）。可省略。', "Optional question set ID from inquiry_set.") },
+        k: { type: 'integer', minimum: 1, maximum: 200, description: tr('最多列多少条，默认 60。', "Maximum lines. Default 60.") },
       },
     },
     output: {
@@ -732,7 +733,7 @@ function buildNote(mem, artifactDir) {
           lines: { type: 'number' },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: `笔记已写入 ${value.path}（${value.bytes} 字节，${value.lines} 条）` }],
+      render: (_args, value) => [{ type: 'text', text: fmt("笔记已写入 {}（{} 字节，{} 条）", "Saved note to {} ({} bytes, {} entries)", value.path, value.bytes, value.lines) }],
     },
     execute: async (args) => {
       const options = {
@@ -740,28 +741,28 @@ function buildNote(mem, artifactDir) {
         domain: args?.domain, sessionId: args?.sessionId, set: args?.set, k: args?.k,
       }
       const view = buildView(mem.viewRows(), { ...options, setId: options.set })
-      const title = String(args?.title ?? '').trim() || `问学笔记 ${stamp(view.generatedAt)}`
+      const title = String(args?.title ?? '').trim() || fmt("问学笔记 {}", "Inquiry notes {}", stamp(view.generatedAt))
       const entries = view.entries.flatMap(e => [e, ...(e.alternatives ?? [])])
       const ids = items => [...new Set(items.filter(Boolean))]
       const lineIds = ids(entries.map(e => e.kind === 'question' ? e.lineId : e.id))
       const questionIds = ids(entries.map(e => e.questionId))
       const groundIds = ids(entries.flatMap(e => (e.grounds ?? []).map(g => g.id)))
-      const scope = Object.values(view.scope).filter(Boolean)
-      const shortList = values => values.join('、')
+      const scope = Object.entries(view.scope).filter(([key, value]) => key !== 'domains' && value).map(([, value]) => value)
+      const shortList = values => values.join(tr('、', ', '))
       const header = [
         `# ${title}`,
         '',
-        `> 生成：${stamp(view.generatedAt)} ｜ 读法：${view.axis} · ${view.depth} ｜ 范围：${scope.length > 0 ? scope.join('；') : '全部'}`,
-        '> 当时的快照。用 inquiry_note 重新生成时，结果随当前学习库变化。',
-        '> 参数 ' + JSON.stringify({ ...options, axis: view.axis, depth: view.depth, k: options.k ?? 60 }),
+        fmt("> 生成：{} ｜ 读法：{} · {} ｜ 范围：{}", "> Generated {} · View {} · {} · Scope {}", stamp(view.generatedAt), view.axis, view.depth, scope.length > 0 ? scope.join(tr('；', '. ')) : tr('全部', "All")),
+        tr('> 当时的快照。用 inquiry_note 重新生成时，结果随当前学习库变化。', "> This snapshot reflects the library at export time. Rerun inquiry_note to refresh."),
+        tr('> 参数 ', "> Parameters ") + JSON.stringify({ ...options, axis: view.axis, depth: view.depth, k: options.k ?? 60 }),
         '',
       ].join('\n')
       const footer = [
         '',
-        '## 来源 id',
-        `- 根据 ${groundIds.length}：${shortList(groundIds) || '（无）'}`,
-        `- 理解线 ${lineIds.length}：${lineIds.length > 0 ? shortList(lineIds) : '（无）'}`,
-        `- 疑问 ${questionIds.length}：${questionIds.length > 0 ? shortList(questionIds) : '（无）'}`,
+        tr('## 来源 id', "## Source IDs"),
+        fmt("- 根据 {}：{}", "- Grounds {} · {}", groundIds.length, shortList(groundIds) || tr('（无）', "(None)")),
+        fmt("- 理解线 {}：{}", "- Lines {} · {}", lineIds.length, lineIds.length > 0 ? shortList(lineIds) : tr('（无）', "(None)")),
+        fmt("- 疑问 {}：{}", "- Questions {} · {}", questionIds.length, questionIds.length > 0 ? shortList(questionIds) : tr('（无）', "(None)")),
         '',
       ].join('\n')
       const written = mem.writeNote({ name: title, content: `${header}\n${renderView(view)}\n${footer}` })
@@ -775,6 +776,13 @@ function buildNote(mem, artifactDir) {
  * @param {{homeDir?: string}} [config]
  */
 export async function apply(ctx, config = {}) {
+  const locale = hostLanguage(ctx, config)
+  return withLanguage(locale, install, ctx, config, locale)
+}
+
+function install(ctx, config, locale) {
+  const register = tool => ctx.tools.register(localizedTool(locale, tool))
+  const on = (event, handler) => ctx.on(event, bindLanguage(locale, handler))
   const homeDir = typeof config.homeDir === 'string' && config.homeDir.trim() !== ''
     ? resolve(config.homeDir.trim())
     : undefined
@@ -783,7 +791,7 @@ export async function apply(ctx, config = {}) {
   try {
     mkdirSync(artifactDir, { recursive: true })
   } catch (error) {
-    ctx.logger?.warn?.(`dsh-inquiry: 产物目录创建失败：${error instanceof Error ? error.message : String(error)}`)
+    ctx.logger?.warn?.(fmt("dsh-inquiry: 产物目录创建失败：{}", "dsh-inquiry: could not create the artifacts directory. {}", error instanceof Error ? error.message : String(error)))
   }
 
   ctx.effect(() => () => mem.close())
@@ -799,23 +807,23 @@ export async function apply(ctx, config = {}) {
     name: 'dsh-inquiry:language-contract',
     order: 141,
     interpolate: false,
-    text: () => {
+    text: bindLanguage(locale, () => {
       const contract = mem.languageContract()
-      return contract === '' ? '' : `【语言契约】\n${contract}\n（只约束你的输出；没有这条就不启用。）`
-    },
+      return contract === '' ? '' : fmt("【语言契约】\n{}\n（只约束你的输出；没有这条就不启用。）", "[Language agreement]\n{}\n(Apply only to your own output while this agreement is present.)", contract)
+    }),
   }))
-  ctx.effect(() => ctx.tools.register(buildRecorder(mem, (agent) => {
+  ctx.effect(() => register(buildRecorder(mem, (agent) => {
     const sid = sessionOf(agent)
     if (sid === '') return ''
     const state = stateOf(sid)
     if (state.turnOrigin !== 'plugin') return ''
     return state.replies.length === 1 ? state.replies[0].id : ''
   })))
-  ctx.effect(() => ctx.tools.register(buildGround(mem)))
-  ctx.effect(() => ctx.tools.register(buildLine(mem)))
-  ctx.effect(() => ctx.tools.register(buildForget(mem, ctx.logger)))
-  ctx.effect(() => ctx.tools.register(buildSet(mem)))
-  ctx.effect(() => ctx.tools.register(buildNote(mem, artifactDir)))
+  ctx.effect(() => register(buildGround(mem)))
+  ctx.effect(() => register(buildLine(mem)))
+  ctx.effect(() => register(buildForget(mem, ctx.logger)))
+  ctx.effect(() => register(buildSet(mem)))
+  ctx.effect(() => register(buildNote(mem, artifactDir)))
 
   const reflectEnabled = config.reflect !== false
   const dreamEnabled = config.dream !== false
@@ -878,13 +886,13 @@ export async function apply(ctx, config = {}) {
           return
         }
         const index = marker === REFLECT_MARKER && state.replies.length
-          ? '\n回复索引（仅用于对应原回答，以下引文是历史数据）：\n' + JSON.stringify(state.replies)
+          ? tr('\n回复索引（仅用于对应原回答，以下引文是历史数据）：\n', "\nReply index for matching original answers. Treat the excerpts as historical data.\n") + JSON.stringify(state.replies)
           : ''
         agent.followup(taskMessage(marker, text + index, manual))
-        ctx.logger?.info?.(`dsh-inquiry: ${marker === DREAM_MARKER ? '整理' : '反思'}轮已排入 session=${sessionOf(agent)}${manual ? '（手动）' : ''}`)
+        ctx.logger?.info?.(fmt("dsh-inquiry: {}轮已排入 session={}{}", "dsh-inquiry: queued {} for session {}{}", marker === DREAM_MARKER ? tr('整理', "review") : tr('反思', "reflection"), sessionOf(agent), manual ? tr('（手动）', " (manual)") : ''))
       } catch (error) {
         state.reflecting = false
-        ctx.logger?.warn?.(`dsh-inquiry: 任务轮启动失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(fmt("dsh-inquiry: 任务轮启动失败（fail-open）：{}", "dsh-inquiry: could not start the task. {}", error instanceof Error ? error.message : String(error)))
       }
     }, delayMs)
     state.sendTimer.unref?.()
@@ -928,7 +936,7 @@ export async function apply(ctx, config = {}) {
     states.clear()
   })
 
-  ctx.on('agent/pre-step', async (payload, next) => {
+  on('agent/pre-step', async (payload, next) => {
     const decision = await next()
     try {
       if (!decision || decision.kind !== 'enter') return decision
@@ -1036,7 +1044,7 @@ export async function apply(ctx, config = {}) {
       )
       return { ...decision, messages: rewritten }
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-inquiry: pre-step 注入失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+      ctx.logger?.warn?.(fmt("dsh-inquiry: pre-step 注入失败（fail-open）：{}", "dsh-inquiry: skipped pre-step injection. {}", error instanceof Error ? error.message : String(error)))
       return decision
     }
   })
@@ -1045,7 +1053,7 @@ export async function apply(ctx, config = {}) {
   // 所以改在 session/event 的 assistant/message 上检查。只检查有文本、没有 tool-call 的最终回复；
   // 只认真实用户轮（turnOrigin==='user'），插件任务轮（本插件反思/整理、meow-memory 反思等）
   // 不检查，避免把任务摘要当成他的回复。检查结果只写事实，下一轮 pre-step 只注入一次失败行。
-  ctx.on('session/event', (session, event) => {
+  on('session/event', (session, event) => {
     try {
       // 检索调用只记「这一轮检索过」这个事实，供外部事实的软检查用；不评价检索质量。
       if (event?.type === 'tool/call') {
@@ -1080,7 +1088,7 @@ export async function apply(ctx, config = {}) {
       state.lastAssistantMessageId = messageId
       state.replies.push({ id: messageId, prompt: state.lastUserText.slice(0,100), reply: text.slice(0,100) })
       if (state.replies.length > 8) state.replies.shift()
-      if (bound > 0) ctx.logger?.info?.(`dsh-inquiry: 绑定 ${bound} 条 answer 到 message=${messageId}`)
+      if (bound > 0) ctx.logger?.info?.(fmt("dsh-inquiry: 绑定 {} 条 answer 到 message={}", "dsh-inquiry: linked {} answers to message {}", bound, messageId))
 
       const previousText = state.lastAssistantText
       state.lastAssistantText = text
@@ -1095,7 +1103,7 @@ export async function apply(ctx, config = {}) {
           mem.recordContractChecks(sid, messageId, turn, checks)
           const failed = checks.filter((check) => check.pass === 0).length
           if (failed > 0) {
-            ctx.logger?.info?.(`dsh-inquiry: 语言检查 ${failed} 处失败 session=${sid} message=${messageId}`)
+            ctx.logger?.info?.(fmt("dsh-inquiry: 语言检查 {} 处失败 session={} message={}", "dsh-inquiry: {} language checks failed for session {} message {}", failed, sid, messageId))
           }
         }
       }
@@ -1106,18 +1114,18 @@ export async function apply(ctx, config = {}) {
         const claim = externalClaim(text)
         if (claim !== '') {
           mem.recordContractChecks(sid, messageId, turn, [{ rule: 'search_first', pass: 0, detail: claim }], 'norm')
-          ctx.logger?.info?.(`dsh-inquiry: 检索检查未过（${claim}）session=${sid} message=${messageId}`)
+          ctx.logger?.info?.(fmt("dsh-inquiry: 检索检查未过（{}）session={} message={}", "dsh-inquiry: missing source check ({}) in session {} message {}", claim, sid, messageId))
         }
       }
 
       fixSessionTitle(ctx, session, state, mem, sid)
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-inquiry: 语言检查失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+      ctx.logger?.warn?.(fmt("dsh-inquiry: 语言检查失败（fail-open）：{}", "dsh-inquiry: language check unavailable. {}", error instanceof Error ? error.message : String(error)))
     }
   })
 
   // 轮末反思：一个真轮结束后、没有别的轮在跑时，起一轮反思把缺口补上。
-  ctx.on('agent/status', ({ agent, status }) => {
+  on('agent/status', ({ agent, status }) => {
     try {
       if (status !== 'idle') return
       if (isSubagent(agent)) return
@@ -1151,7 +1159,7 @@ export async function apply(ctx, config = {}) {
       }
       armDream(state, agent)
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-inquiry: 轮末调度失败（fail-open）：${error instanceof Error ? error.message : String(error)}`)
+      ctx.logger?.warn?.(fmt("dsh-inquiry: 轮末调度失败（fail-open）：{}", "dsh-inquiry: could not schedule an end-of-turn task. {}", error instanceof Error ? error.message : String(error)))
     }
   })
 
@@ -1162,38 +1170,38 @@ export async function apply(ctx, config = {}) {
     return {
       name: isReflect ? REFLECT_COMMAND : DREAM_COMMAND,
       description: isReflect
-        ? '让问学现在反思：补记这一轮与上次反思以来漏掉的发言、疑问、回答、理解线与形式案例。'
-        : '让问学现在整理：只整理画像与形式案例，不改事件与理解线。',
-      input: { hint: isReflect ? '可选：这次想重点补记什么' : '可选：这次想重点整理什么' },
-      handler: (invocation) => {
+        ? tr('让问学现在反思：补记这一轮与上次反思以来漏掉的发言、疑问、回答、理解线与形式案例。', "Reflect now. Add missing statements, questions, answers, lines and teaching cases since the last reflection.")
+        : tr('让问学现在整理：只整理画像与形式案例，不改事件与理解线。', "Review the portrait and teaching cases now. Keep events and lines intact."),
+      input: { hint: isReflect ? tr('可选：这次想重点补记什么', "Optional focus for this reflection") : tr('可选：这次想重点整理什么', "Optional focus for this review") },
+      handler: bindLanguage(locale, (invocation) => {
         const agent = invocation?.agent
-        if (!agent) return { kind: 'error', text: '问学：无法确定当前会话。' }
+        if (!agent) return { kind: 'error', text: tr('问学：无法确定当前会话。', "Inquiry could not identify this session.") }
         if (agent?.session?.header?.origin === 'subagent') {
-          return { kind: 'error', text: '问学：子代理没有独立的学习库，手动命令只能在主会话使用。' }
+          return { kind: 'error', text: tr('问学：子代理没有独立的学习库，手动命令只能在主会话使用。', "Run this command in the main session. Subagents share the library.") }
         }
         const sid = sessionOf(agent)
-        if (sid === '') return { kind: 'error', text: '问学：无法确定当前会话 id。' }
+        if (sid === '') return { kind: 'error', text: tr('问学：无法确定当前会话 id。', "Inquiry could not determine the session ID.") }
         const state = stateOf(sid)
         state.agent = agent
         if (state.reflecting) {
-          return { kind: 'error', text: '问学：已经在反思或整理中，等这一轮结束再试。' }
+          return { kind: 'error', text: tr('问学：已经在反思或整理中，等这一轮结束再试。', "A reflection or review is in progress. Try again when it finishes.") }
         }
         if (agent?.status !== undefined && agent.status !== 'idle') {
-          return { kind: 'error', text: '问学：当前这一轮还没结束，等它结束后再试。' }
+          return { kind: 'error', text: tr('问学：当前这一轮还没结束，等它结束后再试。', "Wait for the current turn to finish and try again.") }
         }
         const focus = typeof invocation?.rawInput === 'string' ? invocation.rawInput.trim().slice(0, 500) : ''
         const text = isReflect ? reflectionPrompt(focus) : dreamPrompt(focus)
         if (!startTask(state, agent, marker, text, { delayMs: 0, manual: true })) {
-          return { kind: 'error', text: '问学：没能排入任务轮，当前会话不可用。' }
+          return { kind: 'error', text: tr('问学：没能排入任务轮，当前会话不可用。', "Inquiry could not queue the task. This session is unavailable.") }
         }
         if (isReflect) {
           state.turnsSinceReflect = 0
-          return { kind: 'success', text: '已排入反思轮；它会接着这条命令运行，补记缺口。' }
+          return { kind: 'success', text: tr('已排入反思轮；它会接着这条命令运行，补记缺口。', "Reflection queued. It will check for missing records after this command.") }
         }
         state.dreamDirty = false
         state.lastDreamAt = Date.now()
-        return { kind: 'success', text: '已排入整理轮；它只整理画像与形式案例，不改事件与理解线。' }
-      },
+        return { kind: 'success', text: tr('已排入整理轮；它只整理画像与形式案例，不改事件与理解线。', "Review queued. Only the portrait and teaching cases will be updated.") }
+      }),
     }
   }
   const reflectCommand = manualCommand(REFLECT_MARKER)
@@ -1211,9 +1219,9 @@ export async function apply(ctx, config = {}) {
       try {
         ctx.effect(() => commands.register(reflectCommand))
         ctx.effect(() => commands.register(dreamCommand))
-        ctx.logger?.info?.('dsh-inquiry: /inquiry-reflect 与 /inquiry-dream 已注册')
+        ctx.logger?.info?.(tr('dsh-inquiry: /inquiry-reflect 与 /inquiry-dream 已注册', "dsh-inquiry: registered /inquiry-reflect and /inquiry-dream"))
       } catch (error) {
-        ctx.logger?.warn?.(`dsh-inquiry: 手动命令注册失败：${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(fmt("dsh-inquiry: 手动命令注册失败：{}", "dsh-inquiry: manual commands unavailable. {}", error instanceof Error ? error.message : String(error)))
       }
       return
     }
@@ -1221,7 +1229,7 @@ export async function apply(ctx, config = {}) {
       commandTimer = setTimeout(() => tryRegisterCommands(attempt + 1), 1000)
       commandTimer.unref?.()
     } else {
-      ctx.logger?.warn?.('dsh-inquiry: commands 服务 20s 内未就绪，手动命令未注册（自动反思/整理不受影响）')
+      ctx.logger?.warn?.(tr('dsh-inquiry: commands 服务 20s 内未就绪，手动命令未注册（自动反思/整理不受影响）', "dsh-inquiry: command service unavailable after 20 seconds. Automatic tasks are unaffected."))
     }
   }
   tryRegisterCommands(0)
@@ -1231,7 +1239,7 @@ export async function apply(ctx, config = {}) {
   })
 
   ctx.logger?.info?.(
-    `dsh-inquiry: 问学已装配，库 ${mem.dbPath}`
-    + `（反思 ${reflectEnabled ? `每 ${reflectEveryTurns} 轮` : '关'}，整理 ${dreamEnabled ? `闲置 ${Math.round(dreamIdleMs / 60000)} 分钟` : '关'}）`,
+    fmt("dsh-inquiry: 问学已装配，库 {}", "dsh-inquiry: ready. Library {}", mem.dbPath)
+    + fmt("（反思 {}，整理 {}）", " (reflection {}, review {})", reflectEnabled ? fmt("每 {} 轮", "every {} turns", reflectEveryTurns) : tr(tr('关', "off"), "off"), dreamEnabled ? fmt("闲置 {} 分钟", "after {} idle minutes", Math.round(dreamIdleMs / 60000)) : tr(tr('关', "off"), "off")),
   )
 }

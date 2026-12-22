@@ -47,7 +47,7 @@ const server=createServer(async (req,res)=>{
   const write=writes.find(w=>w.path===url.pathname)
   if(write) return write.handler(req,res)
   if(url.pathname.startsWith('/api/')){
-    const result=await read.resource(new Request(url))
+    const result=await read.resource(new Request(url,{headers:req.headers}))
     res.writeHead(result.status, Object.fromEntries(result.headers))
     return res.end(await result.text())
   }
@@ -55,7 +55,7 @@ const server=createServer(async (req,res)=>{
   if(url.pathname==='/client.js') return res.end(readFileSync(new URL('../client.js',import.meta.url)))
   if(url.pathname==='/test/fold-fixture.html') return res.end(readFileSync(new URL('./fold-fixture.html',import.meta.url)))
   if(url.pathname!=='/') return res.writeHead(204).end()
-  res.end(`<!doctype html><meta charset="utf-8"><style>
+  res.end(`<!doctype html><html lang="${url.searchParams.get('lang')==='en'?'en':'zh'}"><meta charset="utf-8"><style>
   body{margin:0;font:16px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;display:flex;height:100vh;color-scheme:light dark;color:CanvasText;background:Canvas}
   *{box-sizing:border-box}nav{width:226px;background:rgba(128,128,128,.06);padding:20px 12px}
   nav button{background:none;border:none;padding:12px;font:inherit;display:flex;align-items:center;gap:8px}
@@ -232,8 +232,47 @@ try {
   await seen('听到的强弱起伏叫作')
   await seen('从每秒两次')
   assert.equal(await page.locator('.dsh-inquiry-extract').count(),2)
-  assert.equal(await page.locator('[data-field="连接"]').count(),0)
+  assert.equal(await page.locator('[data-field^="c"]').count(),0)
   if (process.env.INQUIRY_SHOTS) await page.locator('.dsh-inquiry-viewer').screenshot({path:join(process.env.INQUIRY_SHOTS,'learning-view.png')})
+  beat(['Music','Acoustics','Physics'],'When tuning two strings, how can I hear them getting closer?',
+    'Tune the strings from 440 and 442 Hz to 440 and 441 Hz.','The frequency difference drops from 2 Hz to 1 Hz.','The sound pulses once a second instead of twice.')
+  beat(['Physics','Acoustics','Music'],'Why do two steady tones sound louder and softer together?',
+    'The waves drift in and out of phase.','The waves alternately reinforce and cancel each other.','We hear periodic changes in loudness called beats.')
+  await page.goto(root+'/?lang=en')
+  await click('Understanding')
+  await page.locator('.dsh-inquiry-pill-detail').click()
+  await seen(g.content)
+  await click('I understand')
+  await page.locator('button[aria-pressed=true]').filter({hasText:'I understand'}).waitFor()
+  await click('I understand')
+  await page.locator('.dsh-inquiry-status').filter({hasText:'Unconfirmed'}).waitFor()
+  await page.keyboard.press('Escape')
+  await click('Learning view')
+  await page.getByLabel('Topic tags').fill('acous')
+  await page.getByRole('option',{name:'Acoustics',exact:true}).click()
+  for (const field of ['Question','Grounds','Result']) await click(field)
+  await seen('called beats')
+  await seen('once a second')
+  const viewer=page.locator('.dsh-inquiry-viewer')
+  assert.equal(await page.locator('.dsh-inquiry-extract').count(),2)
+  assert.equal(await page.locator('[data-field^="c"]').count(),0)
+  assert.doesNotMatch(await viewer.innerText(),/\p{Script=Han}/u)
+  if (process.env.INQUIRY_SHOTS) await viewer.screenshot({path:join(process.env.INQUIRY_SHOTS,'learning-view.en.png')})
+  await click('Origins')
+  await seen('reinforce and cancel')
+  await page.getByLabel('Search learning records').fill('WAVES phase')
+  await page.locator('.dsh-inquiry-entry').filter({hasText:'tuning two strings'}).waitFor({state:'detached'})
+  await seen('called beats')
+  await page.setViewportSize({width:390,height:800})
+  await page.emulateMedia({colorScheme:'dark'})
+  await capture('mobile-en')
+  await page.evaluate(()=>{document.documentElement.lang='zh-CN'})
+  await seen('查看双方原文')
+  assert.equal(await page.getByLabel('搜索学习记录').inputValue(),'WAVES phase')
+  await page.evaluate(()=>{document.documentElement.lang='en-GB'})
+  await seen('Show original exchange')
+  await seen('called beats')
+  console.log('PASS English feedback, filters, search, originals and live language switching')
   assert.deepEqual(errors,[])
   console.log('PASS sidebar, main page, searchable scope and multi-tag filters, responsive scrolling, pending, refresh and return')
 } finally {

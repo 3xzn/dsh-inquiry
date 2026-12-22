@@ -20,7 +20,7 @@ for path in $(git diff --cached --name-only --diff-filter=ACM); do
   # Generated PNGs have no source text. Each documented screenshot has its own binary ceiling.
   png_limit=0
   case "$path" in
-    docs/learning-view.png) png_limit=131072 ;;
+    docs/learning-view.png|docs/learning-view.en.png) png_limit=131072 ;;
     docs/example-*.png) png_limit=393216 ;;
   esac
   if [ "$png_limit" -gt 0 ] && [ "$size" -le "$png_limit" ] &&

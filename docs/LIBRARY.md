@@ -1,5 +1,7 @@
 # 问学只读协议 v1
 
+[English](LIBRARY.en.md)
+
 问学 1.1.0 提供三种读取方式，共用同一份 SQLite 学习库和 JSON 数据模型。第三方可以只取一个主题、一个时间段或某个节点周围的关系，再自行选择 HTML、网络图或模型输入。协议版本与数据库内部版本分开。当前支持 schema 6。
 
 ## 三种入口
@@ -31,7 +33,7 @@ if (first.nodes.length) {
 
 ```js
 import { openLibrary } from 'dsh-inquiry/library'
-const library = openLibrary(process.argv[2])
+const library = openLibrary(process.argv[2], { locale: 'zh' })
 const nodes = new Map(), edges = new Map()
 try {
   let offset = 0
@@ -61,7 +63,7 @@ console.log(nodes.size, links.length)
 | `id` / `neighborOf` | 查指定节点，或查与指定节点直接相连的节点，双向查找 |
 | `kind` | `question`、`answer`、`utterance`、`observation`、`totalization`、`source`、`line`、`ground`、`set`、`material` |
 | `sessionId`、`object`、`setId` | 精确会话、精确对象、问题集成员。理解线沿用回答会话。无会话的根据等可按相邻关系取回 |
-| `domain` / `primaryDomain` | 精确匹配任意标签或仅匹配主标签 |
+| `domain` / `primaryDomain` | 按完整标签名匹配任意标签或仅匹配主标签，英文字母忽略大小写 |
 | `query` | 在单个节点的索引字段和标签中做子串检索。空格分隔的词需同时命中，最多 16 词。英文字母忽略大小写 |
 | `from` / `to` | 毫秒时间戳，含起点，排除终点 |
 | `detail` | 默认 `summary`，`full` 附加库内详细字段 `data`，使用数据库字段名 |

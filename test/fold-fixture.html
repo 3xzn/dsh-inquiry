@@ -134,7 +134,13 @@
     for (var i = 0; i < 20 && extra.hasAttribute('data-dsh-inquiry-folded'); i++) await flush()
     check('late steering restores entire turn', !rows('2').some(function(r){return r.hasAttribute('data-dsh-inquiry-folded')}))
 
+    document.documentElement.lang = 'en'
+    Array.from(rows('4')).find(function(r){return r.getAttribute('data-chat-flow-kind') === 'assistant-step'}).textContent = 'Inquiry review: nothing to update'
     dispose()
+    var stop = window.__dshInquiry.createFold(document)
+    await flush()
+    check('English review is folded', folded('4') && document.body.textContent.includes('Idle memory review'))
+    stop()
     await flush()
     check('dispose removes bars', document.querySelectorAll('[data-dsh-inquiry-bar]').length === 0)
     check('dispose unhides everything', document.querySelectorAll('[data-dsh-inquiry-folded]').length === 0)

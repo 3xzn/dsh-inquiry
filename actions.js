@@ -1,3 +1,4 @@
+import { tr, withLanguage } from './language.js'
 /**
  * dsh-inquiry / actions.js — 动作栏的宿主路由。
  *
@@ -48,17 +49,17 @@ function ownerOnly(peer) {
 
 async function readJson(request) {
   const text = await request.text()
-  if (text.length > MAX_BODY) throw new Error('请求过大')
+  if (text.length > MAX_BODY) throw new Error(tr('请求过大', "Request too large"))
   if (text.trim() === '') return {}
   const value = JSON.parse(text)
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('请求体必须是对象')
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(tr('请求体必须是对象', "Expected a JSON object"))
   return value
 }
 
 function idOf(value) {
   const text = String(value ?? '').trim()
-  if (text === '') throw new Error('id 不能为空')
-  if (text.length > MAX_ID) throw new Error('id 过长')
+  if (text === '') throw new Error(tr('id 不能为空', "ID required"))
+  if (text.length > MAX_ID) throw new Error(tr('id 过长', "ID too long"))
   return text
 }
 
@@ -71,34 +72,34 @@ export function createActionRoute(source, loadSession) {
   const mem = () => (typeof source === 'function' ? source() : source)
   const handler = async (request, peer) => {
     try {
-      if (!ownerOnly(peer)) return fail(403, '只能由当前用户操作')
+      if (!ownerOnly(peer)) return fail(403, tr('只能由当前用户操作', "Only the current user may do this"))
       const url = new URL(request.url)
       const path = url.pathname
 
       if (path === `${ACTION_PATH}/action`) {
-        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        if (request.method !== 'GET') return fail(405, tr('只支持 GET', "GET required"))
         const sessionId = idOf(url.searchParams.get('sessionId'))
         const messageId = idOf(url.searchParams.get('messageId'))
-        if (mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
+        if (mem().sessionState(sessionId) === null) return fail(404, tr('不是问学会话', "Not an Inquiry session"))
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
       }
 
       if (path === `${ACTION_PATH}/v1/graph`) {
-        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        if (request.method !== 'GET') return fail(405, tr('只支持 GET', "GET required"))
         return json(mem().graph(Object.fromEntries(url.searchParams)))
       }
       if (path === `${ACTION_PATH}/v1/source`) {
-        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        if (request.method !== 'GET') return fail(405, tr('只支持 GET', "GET required"))
         const record=await originalFor(mem(), idOf(url.searchParams.get('id')), loadSession)
-        return record ? json(record) : fail(404,'找不到这条记录')
+        return record ? json(record) : fail(404,tr('找不到这条记录', "Record not found"))
       }
 
       // 参考查看器的数据入口：同一套 view.js 视图模型，客户端只负责画。
       // 不带 sessionId＝全部会话；带了就必须是问学会话，否则 404（客户端据此不显示入口）。
       if (path === `${ACTION_PATH}/view`) {
-        if (request.method !== 'GET') return fail(405, '只支持 GET')
+        if (request.method !== 'GET') return fail(405, tr('只支持 GET', "GET required"))
         const sessionId = String(url.searchParams.get('sessionId') ?? '').trim()
-        if (sessionId !== '' && mem().sessionState(sessionId) === null) return fail(404, '不是问学会话')
+        if (sessionId !== '' && mem().sessionState(sessionId) === null) return fail(404, tr('不是问学会话', "Not an Inquiry session"))
         if (sessionId && url.searchParams.get('summary') === '1') {
           return json({ ok:true, inquiry:true, view:mem().viewSummary(sessionId) })
         }
@@ -126,7 +127,7 @@ export function createActionRoute(source, loadSession) {
           for (const q of rows.questions) {
             for (const tag of topicsFor(q).domains) tags.add(tag)
           }
-          result.domains = [...tags].sort((a,b)=>a.localeCompare(b,'zh'))
+          result.domains = [...tags].sort((a,b)=>a.localeCompare(b,tr('zh','en')))
           const ids = new Set(rows.questions.map(row => row.sessionId))
           for (const line of rows.lines) ids.add(line.sessionId)
           result.sessionOptions = rows.sessions.filter(row => ids.has(row.id))
@@ -135,13 +136,13 @@ export function createActionRoute(source, loadSession) {
         return json(result)
       }
 
-      return fail(404, '未知动作')
+      return fail(404, tr('未知动作', "Unknown action"))
     } catch (error) {
       return fail(400, error instanceof Error ? error.message : String(error))
     }
   }
 
-  return { kind: 'prefix', path: ACTION_PATH, resource: handler }
+  return { kind: 'prefix', path: ACTION_PATH, resource: (request, peer) => withLanguage(request.headers?.get?.('Accept-Language'), handler, request, peer) }
 }
 
 // ---------------------------------------------------------------------------
@@ -180,7 +181,7 @@ function readNodeBody(req) {
     req.on('data', (chunk) => {
       size += chunk.length
       if (size > MAX_BODY) {
-        reject(new Error('请求过大'))
+        reject(new Error(tr('请求过大', "Request too large")))
         req.destroy()
         return
       }
@@ -195,7 +196,7 @@ async function readNodeJson(req) {
   const text = await readNodeBody(req)
   if (text.trim() === '') return {}
   const value = JSON.parse(text)
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('请求体必须是对象')
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(tr('请求体必须是对象', "Expected a JSON object"))
   return value
 }
 
@@ -209,12 +210,12 @@ export function createActionWrites(source) {
 
   const write = async (kind, req, res) => {
     try {
-      if (req.method !== 'POST') return send(res, 405, { ok: false, error: '只支持 POST' })
-      if (!sameOrigin(req)) return send(res, 403, { ok: false, error: '只接受同源请求' })
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: tr('只支持 POST', "POST required") })
+      if (!sameOrigin(req)) return send(res, 403, { ok: false, error: tr('只接受同源请求', "Same-origin requests only") })
       const body = await readNodeJson(req)
       const sessionId = idOf(body.sessionId)
       const messageId = idOf(body.messageId)
-      if (mem().sessionState(sessionId) === null) return send(res, 404, { ok: false, error: '不是问学会话' })
+      if (mem().sessionState(sessionId) === null) return send(res, 404, { ok: false, error: tr('不是问学会话', "Not an Inquiry session") })
 
       if (kind === 'line') {
         const lineId = idOf(body.lineId)
@@ -230,7 +231,7 @@ export function createActionWrites(source) {
   }
 
   return [
-    { kind: 'exact', path: `${ACTION_PATH}/line`, handler: (req, res) => write('line', req, res) },
-    { kind: 'exact', path: `${ACTION_PATH}/message`, handler: (req, res) => write('message', req, res) },
+    { kind: 'exact', path: `${ACTION_PATH}/line`, handler: (req, res) => withLanguage(req.headers?.['accept-language'], write, 'line', req, res) },
+    { kind: 'exact', path: `${ACTION_PATH}/message`, handler: (req, res) => withLanguage(req.headers?.['accept-language'], write, 'message', req, res) },
   ]
 }

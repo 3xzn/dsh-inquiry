@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Inquiry (问学)",
-    "description": "Choose what to study and how far to take it. Follow a question across disciplines, test an explanation and return to an unfinished attempt in another session. Inquiry recalls what helped in context. Its local library is readable across modes. Chinese interface.",
-    "detail": "docs/DETAIL.md"
+    "description": "Choose what to study and how far to take it. Follow a question across disciplines, test an explanation and return to an unfinished attempt in another session. Inquiry recalls what helped in context. Its local library is readable across modes. Available in English and Chinese.",
+    "detail": "docs/DETAIL.en.md"
   }
 }

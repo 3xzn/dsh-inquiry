@@ -1,6 +1,6 @@
 # How the design of Inquiry follows from its view of learning
 
-The [author's statement of intent](INTENT.md) starts with the freedom to choose what to study, how to study it and when to stop. This document traces the consequences of that choice through the preset, the library and the client. For implementation details in Chinese, see [数据与行为](DETAIL.md).
+The [author's statement of intent](INTENT.md) starts with the freedom to choose what to study, how to study it and when to stop. This document traces the consequences of that choice through the preset, the library and the client. See [data and behavior](DETAIL.en.md) for implementation details.
 
 ## 1 What gives a freely chosen course of study continuity?
 
@@ -81,7 +81,7 @@ The hard part is recognising the task turn. A `followup` message is a waking inp
 
 - a `turn-trigger` row in the turn;
 - no `user` or `steering` row in the same turn;
-- an `assistant-step` row whose text starts with `问学反思：` or `问学整理：` (0.5.7; older `已补记` / `整理：` still fold; the shared `无需记忆` / `无需整理` no longer does, because meow-memory's no-op reflection says the same thing).
+- an `assistant-step` row whose text starts with `Inquiry reflection:`, `Inquiry review:`, `问学反思：` or `问学整理：` (0.5.7; older `已补记` / `整理：` still fold; the shared `无需记忆` / `无需整理` no longer does, because meow-memory's no-op reflection says the same thing).
 
 Turns that fail any condition are left alone, including other plugins' `turn-trigger` rows. `data-context-summary` is still the right marker for `context` rows, but it is not used for task turns.
 

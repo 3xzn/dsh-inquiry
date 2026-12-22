@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.3.0] — 2026-12-22
+
+- Added English to the sidebar, learning view, search, filters, feedback, original-message checks and folded maintenance turns. Switching the DSH interface language preserves the active search.
+- Localized the teaching protocol, reflection and review, all 13 tools, both commands, library diagnostics and Markdown snapshots. The preset picker uses a shared bilingual name. Restart DSH to reload host language settings.
+- Added English resume and fresh-start phrases, language preferences, interdisciplinary tag inference and case-insensitive English tag matching. Quotes and recorded tags remain unchanged. Schema 6 and graph API v1 are unchanged.
+- Added an [English guide](docs/GUIDE.en.md), [API reference](docs/LIBRARY.en.md), [plugin details](docs/DETAIL.en.md) and synthetic English screenshot. The nine suites now run 725 checks. Browser and installed-host tests cover both languages separately.
+
 ## [1.2.4] — 2026-12-22
 
 - Rewrote the installation steps in both READMEs and the Operations guide around two DSH-managed routes: a person uses **Plugins → Add plugin** with `github:3xzn/dsh-inquiry`, and an Agent uses `plugin_manager` `install_bundle` with the same target. Neither route needs a manual ZIP download; cloning and adding the local directory path remains for development and offline copies.

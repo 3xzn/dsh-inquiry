@@ -1,3 +1,4 @@
+import { tr, fmt } from './language.js'
 import { text, clock, dayKey } from './view-format.js'
 
 export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestions, linesByQuestion, sessions, counts, scope, k, offset=0, axis, depth, now, rows, setList, resultOf }) {
@@ -53,7 +54,7 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
       sessionId: question.sessionId,
       sessionTopic: text(sessions.get(question.sessionId)?.topic),
       object: question.object,
-      question: question.question || question.object || '（这条疑问没写正文）',
+      question: question.question || question.object || tr('（这条疑问没写正文）', "(No question text)"),
       result: line ? resultOf(line) : text(question.answer?.result),
       status: line ? line.status : question.answer ? 'answerOnly' : 'unanswered',
       lineId: line ? line.id : '',
@@ -109,10 +110,10 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
   }
   const subtitleOf = (root, entries, resolution) => {
     const parts = []
-    if (entries.length > 1) parts.push(`${entries.length} 问`)
-    else if (root.follows === '') parts.push('未标追问')
-    else if (resolution.via === 'unresolved') parts.push('追问边未接上')
-    if (resolution.ambiguous) parts.push(`追问边歧义：候选 ${resolution.candidates.length} 问`)
+    if (entries.length > 1) parts.push(fmt("{} 问", "Questions · {}", entries.length))
+    else if (root.follows === '') parts.push(tr('未标追问', "No follow-up link"))
+    else if (resolution.via === 'unresolved') parts.push(tr('追问边未接上', "Missing follow-up target"))
+    if (resolution.ambiguous) parts.push(fmt("追问边歧义：候选 {} 问", "Ambiguous follow-up. Possible parents · {}", resolution.candidates.length))
     return parts.join('｜')
   }
   for (const root of roots.sort((a, b) => b.at - a.at)) {
@@ -123,7 +124,7 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
     const resolution = resolutions.get(root.id)
     const group = {
       key: root.id,
-      title: root.question || root.object || '（未写疑问）',
+      title: root.question || root.object || tr('（未写疑问）', "(No question recorded)"),
       subtitle: subtitleOf(root, entries, resolution),
       at: entries[entries.length - 1].at,
       entries,
@@ -140,8 +141,8 @@ export function buildChains({ viewQuestions, answerToQuestion, answerLineQuestio
     seen.add(question.id)
     chainGroups.push({
       key: question.id,
-      title: question.question || question.object || '（未写疑问）',
-      subtitle: '追问边未接上',
+      title: question.question || question.object || tr('（未写疑问）', "(No question recorded)"),
+      subtitle: tr('追问边未接上', "Missing follow-up target"),
       at: question.at,
       entries: [entryOf(question, 0)],
     })

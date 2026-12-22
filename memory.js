@@ -1,3 +1,5 @@
+import { hasDomain } from './topics.js'
+import { tr, fmt } from './language.js'
 import { createRecall, provenance } from './recall.js'
 /**
  * dsh-inquiry / memory.js — v5
@@ -353,17 +355,17 @@ function backupBeforeMigration(db, dbPath, from) {
   try {
     db.exec(`VACUUM INTO '${quoted}'`)
   } catch (error) {
-    throw new Error(`v${from}→v${SCHEMA_VERSION} 备份失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(fmt("v{}→v{} 备份失败，未执行迁移：{}", "Backup failed for v{} → v{}. Migration cancelled. {}", from, SCHEMA_VERSION, error instanceof Error ? error.message : String(error)))
   }
   let probe
   try {
     probe = new DatabaseSync(backupPath, { readOnly: true })
     const row = probe.prepare('PRAGMA integrity_check').get()
     if (!row || row.integrity_check !== 'ok') {
-      throw new Error('备份文件 integrity_check 不是 ok')
+      throw new Error(tr('备份文件 integrity_check 不是 ok', "Backup failed integrity_check"))
     }
   } catch (error) {
-    throw new Error(`v${from}→v${SCHEMA_VERSION} 备份校验失败，未执行迁移：${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(fmt("v{}→v{} 备份校验失败，未执行迁移：{}", "Backup verification failed for v{} → v{}. Migration cancelled. {}", from, SCHEMA_VERSION, error instanceof Error ? error.message : String(error)))
   } finally {
     try {
       probe?.close()
@@ -479,7 +481,7 @@ function migrate(db, dbPath, userVersion) {
         answer.id,
         String(answer.connection ?? ''),
         String(answer.result ?? ''),
-        '旧回答；旧根据仍在该 answer 事件的 grounds 文本里，未拆',
+        tr('旧回答；旧根据仍在该 answer 事件的 grounds 文本里，未拆', "Legacy answer. Original grounds remain in the answer event’s grounds text."),
       )
       result.legacyLines++
     }
@@ -512,7 +514,7 @@ export function openMemory(options = {}) {
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > SCHEMA_VERSION) {
     db.close()
-    throw new Error(`学习库版本 v${version} 高于当前支持的 v${SCHEMA_VERSION}，请先升级问学。`)
+    throw new Error(fmt("学习库版本 v{} 高于当前支持的 v{}，请先升级问学。", "Library schema v{} is newer than supported v{}. Upgrade Inquiry first.", version, SCHEMA_VERSION))
   }
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA busy_timeout = 5000')
@@ -592,7 +594,7 @@ export function openMemory(options = {}) {
 
   function recordEvent(input) {
     const kind = String(input?.kind ?? '').trim()
-    if (!EVENT_KINDS.includes(kind)) throw new Error(`event kind 必须是 ${EVENT_KINDS.join(' / ')}`)
+    if (!EVENT_KINDS.includes(kind)) throw new Error(fmt("event kind 必须是 {}", "Expected an event kind from {}", EVENT_KINDS.join(' / ')))
     const fields = {
       object: String(input?.object ?? '').trim().slice(0, 120),
       objectType: String(input?.objectType ?? input?.object_type ?? '').trim().slice(0, 80),
@@ -619,49 +621,49 @@ export function openMemory(options = {}) {
     const links = JSON.stringify(Array.isArray(input?.links) ? input.links : normalizeDomains(input?.links))
     let quoteStart = Number(input?.quoteStart ?? input?.quote_start ?? -1)
     let quoteEnd = Number(input?.quoteEnd ?? input?.quote_end ?? -1)
-    if (!Number.isInteger(quoteStart) || !Number.isInteger(quoteEnd)) throw new Error('quoteStart/quoteEnd 必须是整数')
+    if (!Number.isInteger(quoteStart) || !Number.isInteger(quoteEnd)) throw new Error(tr('quoteStart/quoteEnd 必须是整数', "quoteStart and quoteEnd must be integers"))
     const hasSpan = quoteStart >= 0 || quoteEnd >= 0
 
     if (kind === 'utterance') {
-      if (fields.quote === '') throw new Error('utterance 事件必须有 quote（原话）')
+      if (fields.quote === '') throw new Error(tr('utterance 事件必须有 quote（原话）', "An utterance needs an exact quote"))
       if (answerTo !== '' || methodRef !== '' || supersedes !== '' || messageId !== '' || hasSpan) {
-        throw new Error('utterance 只承载原话，不带走 answerTo/methodRef/supersedes/messageId/span')
+        throw new Error(tr('utterance 只承载原话，不带走 answerTo/methodRef/supersedes/messageId/span', "An utterance cannot carry answerTo, methodRef, supersedes, messageId or a span"))
       }
     } else if (kind === 'answer') {
       if (answerTo !== '') {
         const target = byId('events', answerTo)
-        if (!target) throw new Error(`answerTo 指向的事件不存在：${answerTo}`)
-        if (target.kind !== 'question') throw new Error('answerTo 必须指向 question 事件')
+        if (!target) throw new Error(fmt("answerTo 指向的事件不存在：{}", "No event for answerTo {}", answerTo))
+        if (target.kind !== 'question') throw new Error(tr('answerTo 必须指向 question 事件', "answerTo must reference a question"))
       }
       if (sourceEvent !== '' || supersedes !== '' || hasSpan) {
-        throw new Error('sourceEvent/supersedes/span 只能用在 question 事件上')
+        throw new Error(tr('sourceEvent/supersedes/span 只能用在 question 事件上', "Only questions may have sourceEvent, supersedes or a span"))
       }
     } else {
-      if (answerTo !== '') throw new Error('只有 answer 事件可以带 answerTo')
-      if (messageId !== '') throw new Error('只有 answer 事件可以带 messageId')
+      if (answerTo !== '') throw new Error(tr('只有 answer 事件可以带 answerTo', "Only answers may have answerTo"))
+      if (messageId !== '') throw new Error(tr('只有 answer 事件可以带 messageId', "Only answers may have messageId"))
       if (kind !== 'question' && (sourceEvent !== '' || supersedes !== '' || hasSpan)) {
-        throw new Error('sourceEvent/supersedes/span 只能用在 question 事件上')
+        throw new Error(tr('sourceEvent/supersedes/span 只能用在 question 事件上', "Only questions may have sourceEvent, supersedes or a span"))
       }
     }
 
     if (methodRef !== '' && !byId('methods', methodRef)) {
-      throw new Error(`methodRef 指向的形式案例不存在：${methodRef}`)
+      throw new Error(fmt("methodRef 指向的形式案例不存在：{}", "No method for methodRef {}", methodRef))
     }
     if (sourceKind !== '' && !['he_asked', 'reconstructed'].includes(sourceKind)) {
-      throw new Error('sourceKind 只能是 he_asked / reconstructed')
+      throw new Error(tr('sourceKind 只能是 he_asked / reconstructed', "sourceKind must be he_asked or reconstructed"))
     }
-    if (sourceKind !== '' && kind !== 'question') throw new Error('只有 question 事件可以带 sourceKind')
+    if (sourceKind !== '' && kind !== 'question') throw new Error(tr('只有 question 事件可以带 sourceKind', "Only questions may have sourceKind"))
     if (follows !== '') {
-      if (kind !== 'question') throw new Error('只有 question 事件可以带 follows')
+      if (kind !== 'question') throw new Error(tr('只有 question 事件可以带 follows', "Only questions may have follows"))
       const target = byId('events', follows)
-      if (!target) throw new Error(`follows 指向的事件不存在：${follows}`)
+      if (!target) throw new Error(fmt("follows 指向的事件不存在：{}", "No event for follows {}", follows))
       if (!['question', 'answer'].includes(target.kind)) {
-        throw new Error('follows 必须指向一条 question 或 answer 事件')
+        throw new Error(tr('follows 必须指向一条 question 或 answer 事件', "follows must reference a question or answer"))
       }
     }
     if (supersedes !== '') {
       const target = byId('events', supersedes)
-      if (!target || target.kind !== 'question') throw new Error('question.supersedes 必须指向一条 question 事件')
+      if (!target || target.kind !== 'question') throw new Error(tr('question.supersedes 必须指向一条 question 事件', "question.supersedes must reference a question"))
     }
 
     const originalQuote = fields.quote
@@ -669,14 +671,14 @@ export function openMemory(options = {}) {
     let fullQuote = originalQuote
     if (kind === 'question' && sourceEvent !== '') {
       const source = byId('events', sourceEvent)
-      if (!source || source.kind !== 'utterance') throw new Error('question.sourceEvent 必须指向一条 utterance 事件')
+      if (!source || source.kind !== 'utterance') throw new Error(tr('question.sourceEvent 必须指向一条 utterance 事件', "question.sourceEvent must reference an utterance"))
       fullQuote = source.quote
     }
     if (hasSpan) {
-      if (fullQuote === '') throw new Error('给了 span 但找不到原话')
-      if (!(quoteStart >= 0 && quoteEnd > quoteStart)) throw new Error('span 必须满足 0 <= start < end')
+      if (fullQuote === '') throw new Error(tr('给了 span 但找不到原话', "Missing quote for span"))
+      if (!(quoteStart >= 0 && quoteEnd > quoteStart)) throw new Error(tr('span 必须满足 0 <= start < end', "Expected 0 <= start < end"))
       const chars = Array.from(fullQuote)
-      if (quoteEnd > chars.length) throw new Error(`span 超出原话长度：${quoteEnd} > ${chars.length}`)
+      if (quoteEnd > chars.length) throw new Error(fmt("span 超出原话长度：{} > {}", "Span exceeds quote length ({} > {})", quoteEnd, chars.length))
       fields.quote = chars.slice(quoteStart, quoteEnd).join('')
     } else {
       quoteStart = -1
@@ -701,7 +703,7 @@ export function openMemory(options = {}) {
     const needsReview = kind === 'question' && fields.question !== '' && fields.question === fields.quote && marks >= 2 ? 1 : 0
     const empty = [fields.object, fields.question, fields.grounds, fields.connection, fields.result, fields.open, fields.quote, fields.response]
       .every((value) => value === '')
-    if (empty && kind !== 'utterance') throw new Error('事件至少要有一个非空字段')
+    if (empty && kind !== 'utterance') throw new Error(tr('事件至少要有一个非空字段', "An event needs at least one nonempty field"))
 
     const id = `evt-${randomUUID()}`
     try {
@@ -731,12 +733,12 @@ export function openMemory(options = {}) {
 
   function recordPortrait(input) {
     const kind = String(input?.kind ?? '').trim()
-    if (!PORTRAIT_KINDS.includes(kind)) throw new Error(`portrait kind 必须是 ${PORTRAIT_KINDS.join(' / ')}`)
+    if (!PORTRAIT_KINDS.includes(kind)) throw new Error(fmt("portrait kind 必须是 {}", "Expected a portrait kind from {}", PORTRAIT_KINDS.join(' / ')))
     const content = String(input?.content ?? '').trim()
-    if (content === '') throw new Error('content 不能为空')
+    if (content === '') throw new Error(tr('content 不能为空', "Content required"))
     const supersedes = String(input?.supersedes ?? '').trim()
     if (supersedes !== '' && !byId('portrait', supersedes)) {
-      throw new Error(`supersedes 指向的画像不存在：${supersedes}`)
+      throw new Error(fmt("supersedes 指向的画像不存在：{}", "No portrait to supersede at {}", supersedes))
     }
     const id = `por-${randomUUID()}`
     insertPortrait.run(
@@ -754,10 +756,10 @@ export function openMemory(options = {}) {
   function recordMethod(input) {
     const content = String(input?.content ?? '').trim()
     const form = String(input?.form ?? '').trim()
-    if (content === '' || form === '') throw new Error('method 需要 content（内容）与 form（形式）')
+    if (content === '' || form === '') throw new Error(tr('method 需要 content（内容）与 form（形式）', "A method needs content and form"))
     const supersedes = String(input?.supersedes ?? '').trim()
     if (supersedes !== '' && !byId('methods', supersedes)) {
-      throw new Error(`supersedes 指向的形式案例不存在：${supersedes}`)
+      throw new Error(fmt("supersedes 指向的形式案例不存在：{}", "No method to supersede at {}", supersedes))
     }
     const id = `mth-${randomUUID()}`
     insertMethod.run(
@@ -775,7 +777,7 @@ export function openMemory(options = {}) {
   function recordMaterial(input) {
     const title = String(input?.title ?? '').trim()
     const location = String(input?.location ?? '').trim()
-    if (title === '' || location === '') throw new Error('material 需要 title 与 location')
+    if (title === '' || location === '') throw new Error(tr('material 需要 title 与 location', "A material needs a title and location"))
     const id = `mat-${randomUUID()}`
     insertMaterial.run(
       id, now(), title.slice(0, 200), location.slice(0, 1000),
@@ -789,20 +791,20 @@ export function openMemory(options = {}) {
 
   function recordGround(input) {
     const content = String(input?.content ?? '').trim()
-    if (content === '') throw new Error('ground 需要 content（一条可引用的根据）')
+    if (content === '') throw new Error(tr('ground 需要 content（一条可引用的根据）', "Provide the content of one citable ground"))
     const kind = String(input?.kind ?? 'other').trim().slice(0, 60) || 'other'
     const source = String(input?.source ?? '').trim().slice(0, 600)
     const note = String(input?.note ?? '').trim().slice(0, MAX_TEXT)
     const status = String(input?.status ?? 'active').trim()
-    if (!GROUND_STATUS.includes(status)) throw new Error(`ground status 必须是 ${GROUND_STATUS.join(' / ')}`)
+    if (!GROUND_STATUS.includes(status)) throw new Error(fmt("ground status 必须是 {}", "Expected a ground status from {}", GROUND_STATUS.join(' / ')))
     const supersedes = String(input?.supersedes ?? '').trim()
     if (supersedes !== '') {
       const old = byId('grounds', supersedes)
-      if (!old) throw new Error(`supersedes 指向的根据不存在：${supersedes}`)
+      if (!old) throw new Error(fmt("supersedes 指向的根据不存在：{}", "No ground to supersede at {}", supersedes))
     }
     const sourceEvent = String(input?.sourceEvent ?? input?.source_event ?? '').trim()
     if (sourceEvent !== '' && !byId('events', sourceEvent)) {
-      throw new Error(`sourceEvent 指向的事件不存在：${sourceEvent}`)
+      throw new Error(fmt("sourceEvent 指向的事件不存在：{}", "No event for sourceEvent {}", sourceEvent))
     }
     const id = `gnd-${randomUUID()}`
     db.exec('BEGIN IMMEDIATE')
@@ -850,18 +852,18 @@ export function openMemory(options = {}) {
     const kind = String(input?.kind ?? '').trim().slice(0, 60)
     const note = String(input?.note ?? '').trim().slice(0, MAX_TEXT)
     const source = String(input?.source ?? 'agent').trim() || 'agent'
-    if (fromLine === '' || toLine === '') throw new Error('fromLine 与 toLine 都不能为空')
-    if (fromLine === toLine) throw new Error('线不能链接到自己')
-    if (kind === '') throw new Error('link 需要 kind')
-    if (!byId('understandings', fromLine)) throw new Error(`fromLine 不存在：${fromLine}`)
-    if (!byId('understandings', toLine)) throw new Error(`toLine 不存在：${toLine}`)
+    if (fromLine === '' || toLine === '') throw new Error(tr('fromLine 与 toLine 都不能为空', "Both fromLine and toLine are required"))
+    if (fromLine === toLine) throw new Error(tr('线不能链接到自己', "A line cannot link to itself"))
+    if (kind === '') throw new Error(tr('link 需要 kind', "Link kind required"))
+    if (!byId('understandings', fromLine)) throw new Error(fmt("fromLine 不存在：{}", "Unknown fromLine {}", fromLine))
+    if (!byId('understandings', toLine)) throw new Error(fmt("toLine 不存在：{}", "Unknown toLine {}", toLine))
     const duplicate = db.prepare('SELECT id FROM line_links WHERE from_line = ? AND to_line = ? AND kind = ?')
       .get(fromLine, toLine, kind)
-    if (duplicate) throw new Error('这条链接已经存在')
+    if (duplicate) throw new Error(tr('这条链接已经存在', "This link already exists"))
     if (kind === 'contrasts_with') {
       const reverse = db.prepare('SELECT id FROM line_links WHERE from_line = ? AND to_line = ? AND kind = ?')
         .get(toLine, fromLine, kind)
-      if (reverse) throw new Error('contrasts_with 是双向关系，反向链接已经存在')
+      if (reverse) throw new Error(tr('contrasts_with 是双向关系，反向链接已经存在', "contrasts_with is symmetric. The reverse link already exists"))
     }
     const id = `lnk-${randomUUID()}`
     db.prepare(`
@@ -873,7 +875,7 @@ export function openMemory(options = {}) {
 
   function insertGroundLinks(lineId, grounds) {
     if (grounds === undefined || grounds === null) return
-    if (!Array.isArray(grounds)) throw new Error('grounds 必须是数组')
+    if (!Array.isArray(grounds)) throw new Error(tr('grounds 必须是数组', "grounds must be an array"))
     const seen = new Set()
     const stmt = db.prepare(`
       INSERT INTO understanding_grounds (line_id, ground_id, role, note)
@@ -881,12 +883,12 @@ export function openMemory(options = {}) {
     `)
     for (const item of grounds) {
       const groundId = String(item?.id ?? item?.groundId ?? '').trim()
-      if (groundId === '') throw new Error('grounds 里每项都要有 id')
-      if (seen.has(groundId)) throw new Error(`同一根据不能重复挂到一条线上：${groundId}`)
+      if (groundId === '') throw new Error(tr('grounds 里每项都要有 id', "Each ground needs an ID"))
+      if (seen.has(groundId)) throw new Error(fmt("同一根据不能重复挂到一条线上：{}", "Duplicate ground on this line ({})", groundId))
       seen.add(groundId)
       const ground = byId('grounds', groundId)
-      if (!ground) throw new Error(`根据不存在：${groundId}`)
-      if (ground.status !== 'active') throw new Error(`根据不是 active，不能挂到线上：${groundId}`)
+      if (!ground) throw new Error(fmt("根据不存在：{}", "Unknown ground {}", groundId))
+      if (ground.status !== 'active') throw new Error(fmt("根据不是 active，不能挂到线上：{}", "Only active grounds may be attached. Check {}", groundId))
       stmt.run(
         lineId,
         groundId,
@@ -898,7 +900,7 @@ export function openMemory(options = {}) {
 
   function insertLineLinks(lineId, links) {
     if (links === undefined || links === null) return
-    if (!Array.isArray(links)) throw new Error('links 必须是数组')
+    if (!Array.isArray(links)) throw new Error(tr('links 必须是数组', "links must be an array"))
     for (const item of links) {
       insertLinkCore({
         fromLine: lineId,
@@ -914,26 +916,26 @@ export function openMemory(options = {}) {
     const questionId = String(input?.questionId ?? input?.question_id ?? old?.question_id ?? '').trim()
     const answerEventId = String(input?.answerEventId ?? input?.answer_event_id ?? old?.answer_event_id ?? '').trim()
     const status = String(input?.status ?? 'proposed').trim()
-    if (!['proposed', 'open'].includes(status)) throw new Error('新线/修订线只能写成 proposed 或 open')
-    if (questionId === '') throw new Error('line 需要 questionId')
-    if (answerEventId === '') throw new Error('line 需要 answerEventId')
+    if (!['proposed', 'open'].includes(status)) throw new Error(tr('新线/修订线只能写成 proposed 或 open', "New and revised lines must be proposed or open"))
+    if (questionId === '') throw new Error(tr('line 需要 questionId', "A line needs questionId"))
+    if (answerEventId === '') throw new Error(tr('line 需要 answerEventId', "A line needs answerEventId"))
     const question = byId('events', questionId)
-    if (!question || question.kind !== 'question') throw new Error('questionId 必须指向 question 事件')
+    if (!question || question.kind !== 'question') throw new Error(tr('questionId 必须指向 question 事件', "questionId must reference a question"))
     const answer = byId('events', answerEventId)
     if (!answer || !['answer', 'utterance', 'totalization'].includes(answer.kind)) {
-      throw new Error('answerEventId 必须指向 answer/utterance/totalization 事件')
+      throw new Error(tr('answerEventId 必须指向 answer/utterance/totalization 事件', "answerEventId must reference an answer, utterance or totalization"))
     }
     const connection = String(input?.connection ?? old?.connection ?? '').trim().slice(0, MAX_TEXT)
     const result = String(input?.result ?? old?.result ?? '').trim().slice(0, MAX_TEXT)
     const open = String(input?.open ?? old?.open ?? '').trim().slice(0, MAX_TEXT)
     if (status === 'proposed' && connection === '' && result === '') {
-      throw new Error('proposed 线至少要有一个非空的 connection 或 result')
+      throw new Error(tr('proposed 线至少要有一个非空的 connection 或 result', "A proposed line needs a connection or result"))
     }
     let spanStart = Number(input?.spanStart ?? input?.span_start ?? old?.span_start ?? -1)
     let spanEnd = Number(input?.spanEnd ?? input?.span_end ?? old?.span_end ?? -1)
-    if (!Number.isInteger(spanStart) || !Number.isInteger(spanEnd)) throw new Error('spanStart/spanEnd 必须是整数')
+    if (!Number.isInteger(spanStart) || !Number.isInteger(spanEnd)) throw new Error(tr('spanStart/spanEnd 必须是整数', "spanStart and spanEnd must be integers"))
     if ((spanStart >= 0 || spanEnd >= 0) && !(spanStart >= 0 && spanEnd > spanStart)) {
-      throw new Error('span 必须满足 0 <= start < end')
+      throw new Error(tr('span 必须满足 0 <= start < end', "Expected 0 <= start < end"))
     }
     if (spanStart < 0) spanEnd = -1
     const note = String(input?.note ?? old?.note ?? '').trim().slice(0, MAX_TEXT)
@@ -993,8 +995,8 @@ export function openMemory(options = {}) {
 
   function reviseLine(input) {
     const old = byId('understandings', String(input?.lineId ?? input?.id ?? '').trim())
-    if (!old) throw new Error('要修订的线不存在')
-    if (old.status === 'superseded') throw new Error('这条线已经被取代，不能再修订')
+    if (!old) throw new Error(tr('要修订的线不存在', "Line to revise not found"))
+    if (old.status === 'superseded') throw new Error(tr('这条线已经被取代，不能再修订', "Cannot revise a superseded line"))
     const line = normalizeLineInput({ ...input, supersedes: old.id }, old)
     const grounds = input?.grounds === undefined
       ? lineGrounds(old.id).map((g) => ({ id: g.id, role: g.use_role, note: g.use_note }))
@@ -1014,7 +1016,7 @@ export function openMemory(options = {}) {
           try {
             insertLinkCore({ fromLine, toLine, kind: link.kind, note: link.note, source: link.source })
           } catch (error) {
-            if (!String(error?.message ?? '').includes('已经存在')) throw error
+            if (!String(error?.message ?? '').includes(tr('已经存在', "already exists"))) throw error
           }
         }
       }
@@ -1042,7 +1044,7 @@ export function openMemory(options = {}) {
 
   function read(kind, id) {
     const table = TABLE_OF[kind]
-    if (!table) throw new Error('kind 只能是 event / portrait / method / material / line / ground')
+    if (!table) throw new Error(tr('kind 只能是 event / portrait / method / material / line / ground', "Expected event, portrait, method, material, line or ground"))
     return byId(table, id)
   }
 
@@ -1069,19 +1071,19 @@ export function openMemory(options = {}) {
 
   function removeRecord(kind, id) {
     const table = TABLE_OF[kind]
-    if (!table) throw new Error('kind 只能是 event / portrait / method / material / line / ground / all')
+    if (!table) throw new Error(tr('kind 只能是 event / portrait / method / material / line / ground / all', "Expected event, portrait, method, material, line, ground or all"))
     const key = String(id ?? '').trim()
-    if (key === '') throw new Error('id 不能为空')
+    if (key === '') throw new Error(tr('id 不能为空', "ID required"))
     const row = byId(table, key)
     if (!row) return { kind, id: key, deleted: 0, referencesCleared: 0 }
 
     if (kind === 'line') {
       if (row.supersedes) {
-        throw new Error('这是一条修订线；删掉它会让被它取代的旧线悬空。先处理旧线，或保留这条。')
+        throw new Error(tr('这是一条修订线；删掉它会让被它取代的旧线悬空。先处理旧线，或保留这条。', "Deleting this revision would orphan the previous line. Resolve the previous line first or keep this one."))
       }
       const successor = db.prepare('SELECT id FROM understandings WHERE supersedes = ?').get(key)
       if (successor) {
-        throw new Error(`这条线已被 ${successor.id} 取代；先删除新线，或保留这条。`)
+        throw new Error(fmt("这条线已被 {} 取代；先删除新线，或保留这条。", "Superseded by {}. Delete the new line first or keep this one.", successor.id))
       }
       let referencesCleared = 0
       db.prepare('DELETE FROM line_feedback WHERE line_id = ?').run(key)
@@ -1093,11 +1095,11 @@ export function openMemory(options = {}) {
 
     if (kind === 'ground') {
       if (row.supersedes) {
-        throw new Error('这是一条纠正根据；删掉它会让被它取代的旧根据悬空。先处理旧根据，或保留这条。')
+        throw new Error(tr('这是一条纠正根据；删掉它会让被它取代的旧根据悬空。先处理旧根据，或保留这条。', "Deleting this correction would orphan the previous ground. Resolve that ground first or keep this one."))
       }
       const successor = db.prepare('SELECT id FROM grounds WHERE supersedes = ?').get(key)
       if (successor) {
-        throw new Error(`这条根据已被 ${successor.id} 取代；先删除新根据，或保留这条。`)
+        throw new Error(fmt("这条根据已被 {} 取代；先删除新根据，或保留这条。", "Superseded by {}. Delete the new ground first or keep this one.", successor.id))
       }
       const referencesCleared = Number(db.prepare('DELETE FROM understanding_grounds WHERE ground_id = ?').run(key).changes ?? 0)
       db.prepare('DELETE FROM grounds WHERE id = ?').run(key)
@@ -1106,21 +1108,21 @@ export function openMemory(options = {}) {
 
     // 删掉一条“纠正”会让它取代的旧判断重新生效；拒绝，并让他先处理旧条。
     if ((kind === 'portrait' || kind === 'method') && row.supersedes) {
-      throw new Error('这是一条纠正记录；删掉它会让被它取代的旧条重新生效。先删除旧条，或新增一条纠正。')
+      throw new Error(tr('这是一条纠正记录；删掉它会让被它取代的旧条重新生效。先删除旧条，或新增一条纠正。', "Removing this correction would reactivate the previous record. Remove the older one first or add a correction."))
     }
 
     if (kind === 'event') {
       const lineRef = db.prepare('SELECT id FROM understandings WHERE question_id = ? OR answer_event_id = ?').get(key, key)
       if (lineRef) {
-        throw new Error(`这条事件还挂着理解线 ${lineRef.id}；先删线，再删事件。`)
+        throw new Error(fmt("这条事件还挂着理解线 {}；先删线，再删事件。", "Remove line {} before deleting this event.", lineRef.id))
       }
       const sourceRef = db.prepare('SELECT id FROM events WHERE source_event = ?').get(key)
       if (sourceRef) {
-        throw new Error(`还有疑问 ${sourceRef.id} 指向这条发言；先删疑问，再删发言。`)
+        throw new Error(fmt("还有疑问 {} 指向这条发言；先删疑问，再删发言。", "Remove question {} before deleting this utterance.", sourceRef.id))
       }
       const groundRef = db.prepare('SELECT id FROM grounds WHERE source_event = ?').get(key)
       if (groundRef) {
-        throw new Error(`还有根据 ${groundRef.id} 指向这条事件；先删根据，再删事件。`)
+        throw new Error(fmt("还有根据 {} 指向这条事件；先删根据，再删事件。", "Remove ground {} before deleting this event.", groundRef.id))
       }
     }
 
@@ -1143,7 +1145,7 @@ export function openMemory(options = {}) {
   /** 清空整个学习库；要逐字确认，免得一句话把长期记忆删了。 */
   function forgetAll(confirm) {
     if (String(confirm ?? '') !== 'DELETE-ALL') {
-      throw new Error('清空学习库要逐字确认：confirm 传 DELETE-ALL')
+      throw new Error(tr('清空学习库要逐字确认：confirm 传 DELETE-ALL', "To clear the library, pass the exact confirmation DELETE-ALL in confirm"))
     }
     const tables = [
       'line_feedback', 'events', 'portrait', 'methods', 'materials', 'sessions',
@@ -1176,7 +1178,7 @@ export function openMemory(options = {}) {
     const allRows = activeRows('portrait')
     if (allRows.length === 0) {
       return {
-        text: '【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。',
+        text: tr('【学习者画像】\n画像还是空的。这是第一次进入问学：先了解他的学习方式、当前目标与状态，再开始；之后用 inquiry_record 记画像。', "[Learner portrait]\nNo portrait yet. Learn about this person’s approach, current goals and circumstances. Save relevant details with inquiry_record."),
         ids: [],
       }
     }
@@ -1194,23 +1196,23 @@ export function openMemory(options = {}) {
     const add = (title, lines) => {
       if (lines.length > 0) sections.push(`${title}\n${lines.join('\n')}`)
     }
-    add('边界（不要做什么）', rowsFor('boundary').map((r) => `- ${tag(r)}${r.content}`))
-    add('目标', rowsFor('goal').map((r) => `- ${tag(r)}${r.content}`))
-    add('最近状态', rowsFor('state')
+    add(tr('边界（不要做什么）', "Boundaries"), rowsFor('boundary').map((r) => `- ${tag(r)}${r.content}`))
+    add(tr('目标', "Goals"), rowsFor('goal').map((r) => `- ${tag(r)}${r.content}`))
+    add(tr('最近状态', "Recent circumstances"), rowsFor('state')
       .filter((r) => now() - r.at <= 7 * 86400000)
       .slice(0, 3)
       .map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
-    add('语言（他用或他拒的词）', rowsFor('language').map((r) => `- ${tag(r)}${r.content}`))
-    add('自我描述', rowsFor('self').slice(0, 6).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
-    add('最近观察', rowsFor('observation').slice(0, 8).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
+    add(tr('语言（他用或他拒的词）', "Language and terminology"), rowsFor('language').map((r) => `- ${tag(r)}${r.content}`))
+    add(tr('自我描述', "Self-description"), rowsFor('self').slice(0, 6).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
+    add(tr('最近观察', "Recent observations"), rowsFor('observation').slice(0, 8).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
     if (sections.length === 0) {
       return {
-        text: `【学习者画像】\n没有与「${topic}」匹配的画像；按当前内容与人现定。`,
+        text: fmt("【学习者画像】\n没有与「{}」匹配的画像；按当前内容与人现定。", "[Learner portrait]\nNo match for “{}”. Adapt to the current learner and content.", topic),
         ids: [],
       }
     }
     const body = sections.join('\n\n')
-    const text = `【学习者画像】\n这些是学习关系里的判断，不是他的属性；说不对就改。\n\n${body}\n\n（来源分 self 与 observation；纠正＝新增一条并指向旧条，旧条不改。）`
+    const text = fmt("【学习者画像】\n这些是学习关系里的判断，不是他的属性；说不对就改。\n\n{}\n\n（来源分 self 与 observation；纠正＝新增一条并指向旧条，旧条不改。）", "[Learner portrait]\nThese judgments depend on context. Correct them when challenged.\n\n{}\n\nKeep self and observation distinct. Add corrections pointing to the old record and keep the original intact.", body)
     return {
       text: text.length > maxChars ? `${text.slice(0, maxChars)}…` : text,
       ids: allRows.map((r) => r.id),
@@ -1219,15 +1221,15 @@ export function openMemory(options = {}) {
 
   function methodLine(m, brief = true) {
     if (brief) {
-      return `- ${m.content}｜${m.form}${m.conditions ? `｜条件：${m.conditions}` : ''}${m.effect ? `｜结果：${m.effect}` : ''}`
+      return `- ${m.content}｜${m.form}${m.conditions ? fmt("｜条件：{}", " · Conditions: {}", m.conditions) : ''}${m.effect ? fmt("｜结果：{}", " · Outcome: {}", m.effect) : ''}`
     }
-    return `- [id=${m.id}] 内容：${m.content}\n  形式：${m.form}\n  条件：${m.conditions || '未记'}\n  反应：${m.response || '未记'}\n  结果：${m.effect || '未记'}`
+    return fmt("- [id={}] 内容：{}\n  形式：{}\n  条件：{}\n  反应：{}\n  结果：{}", "- [id={}] Content: {}\n  Approach: {}\n  Conditions: {}\n  Response: {}\n  Outcome: {}", m.id, m.content, m.form, m.conditions || tr(tr(tr('未记', "Unrecorded"), "Unrecorded"), "Unrecorded"), m.response || tr(tr(tr('未记', "Unrecorded"), "Unrecorded"), "Unrecorded"), m.effect || tr(tr(tr('未记', "Unrecorded"), "Unrecorded"), "Unrecorded"))
   }
 
   function methodCases({ text = '', domains = [], k = 5 } = {}) {
     const rows = activeRows('methods').filter(m => m.conditions && m.effect)
     if (rows.length === 0) {
-      return { text: '【形式案例 · 按条件取用】\n还没有形式案例；缺条件或效果的尝试只供手动查询。按内容与人现定形式。', ids: [] }
+      return { text: tr('【形式案例 · 按条件取用】\n还没有形式案例；缺条件或效果的尝试只供手动查询。按内容与人现定形式。', "[Teaching cases · Check the conditions]\nNo complete cases yet. Retrieve attempts missing conditions or outcomes manually. Adapt to the learner and content."), ids: [] }
     }
     const tokens = tokenize(text)
     const wanted = new Set(normalizeDomains(domains))
@@ -1240,16 +1242,16 @@ export function openMemory(options = {}) {
     let picked = scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k)
     if (picked.length === 0) {
       return {
-        text: '【形式案例 · 按条件取用】\n没有与当前话题匹配的案例；要看全部用 inquiry_methods，按内容与人现定形式。',
+        text: tr('【形式案例 · 按条件取用】\n没有与当前话题匹配的案例；要看全部用 inquiry_methods，按内容与人现定形式。', "[Teaching cases · Check the conditions]\nNo matching cases. Use inquiry_methods to see all cases. Adapt to the learner and content."),
         ids: [],
       }
     }
     const lines = picked.map((x) => methodLine(x.m))
     const block = [
-      '【形式案例 · 按条件取用】',
-      '这些是过去的尝试，带条件与结果。先判断当前情境与条件是否相同；相同可参考，不同就换；用完记下这次的结果。',
+      tr('【形式案例 · 按条件取用】', "[Teaching cases · Check the conditions]"),
+      tr('这些是过去的尝试，带条件与结果。先判断当前情境与条件是否相同；相同可参考，不同就换；用完记下这次的结果。', "Compare past conditions and outcomes with the current situation. Adapt or change the approach as needed and record what happens."),
       lines.join('\n'),
-      '（没有匹配的案例就按内容与人现定形式。）',
+      tr('（没有匹配的案例就按内容与人现定形式。）', "(When nothing fits, choose a form suited to this learner and material.)"),
     ].join('\n')
     return { text: block, ids: picked.map((x) => x.m.id) }
   }
@@ -1257,7 +1259,7 @@ export function openMemory(options = {}) {
   function methodsView({ domain = '', text = '', k = 10 } = {}) {
     const rows = activeRows('methods')
     let picked = rows
-    if (domain !== '') picked = picked.filter((m) => m.domains.includes(domain))
+    if (domain !== '') picked = picked.filter((m) => hasDomain(m.domains, domain))
     if (text !== '') {
       const tokens = tokenize(text)
       picked = picked
@@ -1267,7 +1269,7 @@ export function openMemory(options = {}) {
         .map((x) => x.m)
     }
     picked = picked.slice(0, k)
-    if (picked.length === 0) return { text: '没有形式案例记录。', ids: [] }
+    if (picked.length === 0) return { text: tr('没有形式案例记录。', "No teaching cases yet."), ids: [] }
     return { text: picked.map((m) => methodLine(m, false)).join('\n'), ids: picked.map((m) => m.id) }
   }
 
@@ -1279,7 +1281,7 @@ export function openMemory(options = {}) {
     const allLinks = all('line_links')
     const eventById = new Map(allEvents.map(event => [event.id, event]))
     const questionOf = (line) => eventById.get(line.question_id)
-    const inDomain = (event) => domain === '' || (Array.isArray(event?.domains) && event.domains.includes(domain))
+    const inDomain = (event) => domain === '' || (Array.isArray(event?.domains) && hasDomain(event.domains, domain))
     const lineMatchesObject = (line) => {
       if (object === '') return true
       const question = questionOf(line)
@@ -1347,14 +1349,14 @@ export function openMemory(options = {}) {
       const question = questionOf(line)
       const head = question ? provenance(question.source_kind) + truncate(question.question || question.quote, 180) : line.question_id
       const match = matches.get(line.id)
-      const extra = match ? `｜据（${match.status}）${truncate(match.content,120)}` : ''
-      return `- [${iso(line.at)}] 线 ${line.status}${line.legacy ? ' legacy' : ''}｜${head}｜${truncate(line.connection || line.result || line.open, 180)}${extra}（id=${line.id}）`
+      const extra = match ? fmt("｜据（{}）{}", " · Ground ({}) {}", match.status, truncate(match.content,120)) : ''
+      return fmt("- [{}] 线 {}{}｜{}｜{}{}（id={}）", "- [{}] Line {}{} · {} · {}{} (id={})", iso(line.at), line.status, line.legacy ? ' legacy' : '', head, truncate(line.connection || line.result || line.open, 180), extra, line.id)
     }
     const rows = [
       ...eventRows.map((event) => ({ at: event.at, text: eventLine(event), id: event.id })),
       ...lineRows.map((line) => ({ at: line.at, text: lineSummary(line), id: line.id })),
     ].sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || b.at - a.at).slice(0, k)
-    if (rows.length === 0) return { text: '没有命中的事件或线。', ids: [] }
+    if (rows.length === 0) return { text: tr('没有命中的事件或线。', "No matching events or lines."), ids: [] }
     return { text: rows.map((row) => row.text).join('\n'), ids: rows.map((row) => row.id) }
   }
 
@@ -1365,22 +1367,22 @@ export function openMemory(options = {}) {
     const links = lineLinks(row.id)
     const feedback = db.prepare('SELECT at, previous, status FROM line_feedback WHERE line_id = ? ORDER BY seq').all(row.id)
     const lines = [
-      `理解线 ${row.id}`,
-      `时间：${iso(row.at)}｜状态：${row.status}${row.legacy ? '｜legacy' : ''}`,
-      question ? `疑问：${question.question || question.quote}（id=${question.id}）` : `疑问：${row.question_id}（找不到）`,
-      answer ? `回答事件：${answer.id}（${answer.kind}）` : '回答事件：未记',
-      row.connection ? `连接：${row.connection}` : '',
-      row.result ? `结果：${row.result}` : '',
-      row.open ? `仍开着：${row.open}` : '',
+      fmt("理解线 {}", "Line of understanding {}", row.id),
+      fmt("时间：{}｜状态：{}{}", "Time: {} · Status: {}{}", iso(row.at), row.status, row.legacy ? '｜legacy' : ''),
+      question ? fmt("疑问：{}（id={}）", "Question: {} (id={})", question.question || question.quote, question.id) : fmt("疑问：{}（找不到）", "Question: {} (missing)", row.question_id),
+      answer ? fmt("回答事件：{}（{}）", "Answer event: {} ({})", answer.id, answer.kind) : tr('回答事件：未记', "No answer event recorded"),
+      row.connection ? fmt("连接：{}", "Reasoning: {}", row.connection) : '',
+      row.result ? fmt("结果：{}", "Result: {}", row.result) : '',
+      row.open ? fmt("仍开着：{}", "Still open: {}", row.open) : '',
       grounds.length
-        ? `根据：\n${grounds.map((g) => `- ${g.content}（id=${g.id}，${g.status}）`).join('\n')}`
-        : '根据：未挂（旧根据可能在回答事件的 grounds 文本里）',
+        ? fmt("根据：\n{}", "Grounds:\n{}", grounds.map((g) => `- ${g.content}（id=${g.id}，${g.status}）`).join('\n'))
+        : tr('根据：未挂（旧根据可能在回答事件的 grounds 文本里）', "No linked grounds. Older grounds may remain in the answer event’s grounds text."),
       links.length
-        ? `线关系：\n${links.map((link) => `- ${link.from_line === row.id ? '→' : '←'} ${link.from_line === row.id ? link.to_line : link.from_line}（${link.kind}）`).join('\n')}`
+        ? fmt("线关系：\n{}", "Relations:\n{}", links.map((link) => `- ${link.from_line === row.id ? '→' : '←'} ${link.from_line === row.id ? link.to_line : link.from_line}（${link.kind}）`).join('\n'))
         : '',
-      ...feedback.map(f => `本人反馈 [${iso(f.at)}] ${f.previous} → ${f.status}`),
-      row.supersedes ? `取代：${row.supersedes}` : '',
-      row.note ? `备注：${row.note}` : '',
+      ...feedback.map(f => fmt("本人反馈 [{}] {} → {}", "Learner feedback [{}] {} → {}", iso(f.at), f.previous, f.status)),
+      row.supersedes ? fmt("取代：{}", "Supersedes: {}", row.supersedes) : '',
+      row.note ? fmt("备注：{}", "Note: {}", row.note) : '',
     ]
     return lines.filter(Boolean).join('\n')
   }
@@ -1392,83 +1394,83 @@ export function openMemory(options = {}) {
       WHERE ug.ground_id = ? ORDER BY u.at
     `).all(row.id)
     return [
-      `根据 ${row.id}`,
-      `时间：${iso(row.at)}｜类型：${row.kind}｜状态：${row.status}${row.legacy ? '｜legacy' : ''}`,
+      fmt("根据 {}", "Ground {}", row.id),
+      fmt("时间：{}｜类型：{}｜状态：{}{}", "Time: {} · Kind: {} · Status: {}{}", iso(row.at), row.kind, row.status, row.legacy ? '｜legacy' : ''),
       row.content,
-      row.source ? `出处：${row.source}` : '',
-      row.note ? `备注：${row.note}` : '',
-      row.supersedes ? `取代：${row.supersedes}` : '',
-      uses.length ? `被这些线用过：${uses.map((u) => `${u.id}（${u.status}）`).join('、')}` : '还没有线用它。',
+      row.source ? fmt("出处：{}", "Source: {}", row.source) : '',
+      row.note ? fmt("备注：{}", "Note: {}", row.note) : '',
+      row.supersedes ? fmt("取代：{}", "Supersedes: {}", row.supersedes) : '',
+      uses.length ? fmt("被这些线用过：{}", "Used by lines: {}", uses.map((u) => `${u.id}（${u.status}）`).join(tr('、', ', '))) : tr('还没有线用它。', "No lines reference this ground yet."),
     ].filter(Boolean).join('\n')
   }
 
   function describe(kind, row) {
-    if (!row) return '没有这条记录。'
+    if (!row) return tr('没有这条记录。', "Record not found.")
     if (kind === 'line') return describeLine(row)
     if (kind === 'ground') return describeGround(row)
     if (kind === 'event') {
       const lines = [
-        `事件 ${row.id}`,
-        `时间：${iso(row.at)}｜类型：${row.kind}${row.object ? `｜对象：${row.object}` : ''}${row.object_type ? `（${row.object_type}）` : ''}`,
-        row.intent ? `意向：${row.intent}` : '',
-        row.domains.length ? `领域：${row.domains.join('、')}` : '',
-        row.form ? `形式：${row.form}` : '',
-        row.situation ? `情境：${row.situation}` : '',
-        row.question ? `疑问：${row.question}` : '',
-        row.grounds ? `根据：${row.grounds}` : '',
-        row.connection ? `连接：${row.connection}` : '',
-        row.result ? `结果：${row.result}` : '',
-        row.open ? `未答：${row.open}` : '',
-        row.response ? `他的反应：${row.response}` : '',
-        row.quote ? `他的原话：${row.quote}` : '',
-        row.source_event ? `原话事件：${row.source_event}` : '',
-        row.quote_start >= 0 ? `原话 span：${row.quote_start}-${row.quote_end}` : '',
-        row.answer_to ? `回答的是：${row.answer_to}` : '',
-        row.follows ? `追问上一问/上一答：${row.follows}` : '',
-        row.source_kind ? `来源：${row.source_kind === 'he_asked' ? '他的发问' : row.source_kind === 'reconstructed' ? '从陈述里提炼（不进动作栏）' : row.source_kind}` : '',
-        row.message_id ? `消息：${row.message_id}` : '',
-        row.needs_split ? '标记：待拆分（多问句）' : '',
-        row.needs_review ? '标记：待复核' : '',
-        row.supersedes ? `取代疑问：${row.supersedes}` : '',
-        row.method_ref ? `形式案例：${row.method_ref}` : '',
-        row.portrait_refs.length ? `画像：${row.portrait_refs.join('、')}` : '',
-        row.links.length ? `相关：${row.links.join('、')}` : '',
+        fmt("事件 {}", "Event {}", row.id),
+        fmt("时间：{}｜类型：{}{}{}", "Time: {} · Kind: {}{}{}", iso(row.at), row.kind, row.object ? fmt("｜对象：{}", " · Object: {}", row.object) : '', row.object_type ? `（${row.object_type}）` : ''),
+        row.intent ? fmt("意向：{}", "Intent: {}", row.intent) : '',
+        row.domains.length ? fmt("领域：{}", "Domains: {}", row.domains.join(tr('、', ', '))) : '',
+        row.form ? fmt("形式：{}", "Approach: {}", row.form) : '',
+        row.situation ? fmt("情境：{}", "Situation: {}", row.situation) : '',
+        row.question ? fmt("疑问：{}", "Question: {}", row.question) : '',
+        row.grounds ? fmt("根据：{}", "Grounds: {}", row.grounds) : '',
+        row.connection ? fmt("连接：{}", "Reasoning: {}", row.connection) : '',
+        row.result ? fmt("结果：{}", "Result: {}", row.result) : '',
+        row.open ? fmt("未答：{}", "Unanswered: {}", row.open) : '',
+        row.response ? fmt("他的反应：{}", "Learner response: {}", row.response) : '',
+        row.quote ? fmt("他的原话：{}", "Learner’s words: {}", row.quote) : '',
+        row.source_event ? fmt("原话事件：{}", "Source utterance: {}", row.source_event) : '',
+        row.quote_start >= 0 ? fmt("原话 span：{}-{}", "Quote span: {}–{}", row.quote_start, row.quote_end) : '',
+        row.answer_to ? fmt("回答的是：{}", "Answers: {}", row.answer_to) : '',
+        row.follows ? fmt("追问上一问/上一答：{}", "Follows: {}", row.follows) : '',
+        row.source_kind ? fmt("来源：{}", "Source: {}", row.source_kind === 'he_asked' ? tr('他的发问', "Asked by the learner") : row.source_kind === 'reconstructed' ? tr('从陈述里提炼（不进动作栏）', "Inferred from a statement (excluded from feedback controls)") : row.source_kind) : '',
+        row.message_id ? fmt("消息：{}", "Message: {}", row.message_id) : '',
+        row.needs_split ? tr('标记：待拆分（多问句）', "Flag: Multiple questions to split") : '',
+        row.needs_review ? tr('标记：待复核', "Flag: Needs review") : '',
+        row.supersedes ? fmt("取代疑问：{}", "Supersedes question: {}", row.supersedes) : '',
+        row.method_ref ? fmt("形式案例：{}", "Teaching case: {}", row.method_ref) : '',
+        row.portrait_refs.length ? fmt("画像：{}", "Portrait: {}", row.portrait_refs.join(tr('、', ', '))) : '',
+        row.links.length ? fmt("相关：{}", "Related: {}", row.links.join(tr('、', ', '))) : '',
       ]
       return lines.filter(Boolean).join('\n')
     }
     if (kind === 'portrait') {
       return [
-        `画像 ${row.id}`,
-        `时间：${iso(row.at)}｜类型：${row.kind}${row.topic ? `｜主题：${row.topic}` : ''}`,
-        `来源：${row.source}`,
+        fmt("画像 {}", "Portrait {}", row.id),
+        fmt("时间：{}｜类型：{}{}", "Time: {} · Kind: {}{}", iso(row.at), row.kind, row.topic ? fmt("｜主题：{}", " · Topic: {}", row.topic) : ''),
+        fmt("来源：{}", "Source: {}", row.source),
         row.content,
-        row.evidence.length ? `证据：${row.evidence.join('、')}` : '',
-        row.supersedes ? `取代：${row.supersedes}` : '',
+        row.evidence.length ? fmt("证据：{}", "Evidence: {}", row.evidence.join(tr('、', ', '))) : '',
+        row.supersedes ? fmt("取代：{}", "Supersedes: {}", row.supersedes) : '',
       ].filter(Boolean).join('\n')
     }
     if (kind === 'method') {
       return [
-        `形式案例 ${row.id}`,
-        `时间：${iso(row.at)}`,
-        `内容：${row.content}`,
-        `形式：${row.form}`,
-        `条件：${row.conditions || '未记'}`,
-        `反应：${row.response || '未记'}`,
-        `结果：${row.effect || '未记'}`,
-        row.domains.length ? `领域：${row.domains.join('、')}` : '',
-        row.evidence.length ? `证据：${row.evidence.join('、')}` : '',
-        row.supersedes ? `取代：${row.supersedes}` : '',
+        fmt("形式案例 {}", "Teaching case {}", row.id),
+        fmt("时间：{}", "Time: {}", iso(row.at)),
+        fmt("内容：{}", "Content: {}", row.content),
+        fmt("形式：{}", "Approach: {}", row.form),
+        fmt("条件：{}", "Conditions: {}", row.conditions || tr('未记', "Unrecorded")),
+        fmt("反应：{}", "Response: {}", row.response || tr('未记', "Unrecorded")),
+        fmt("结果：{}", "Result: {}", row.effect || tr('未记', "Unrecorded")),
+        row.domains.length ? fmt("领域：{}", "Domains: {}", row.domains.join(tr('、', ', '))) : '',
+        row.evidence.length ? fmt("证据：{}", "Evidence: {}", row.evidence.join(tr('、', ', '))) : '',
+        row.supersedes ? fmt("取代：{}", "Supersedes: {}", row.supersedes) : '',
       ].filter(Boolean).join('\n')
     }
     return [
-      `资料 ${row.id}`,
-      `时间：${iso(row.at)}`,
-      `标题：${row.title}`,
-      `位置：${row.location}`,
-      `用途：${row.usage || '未记'}`,
-      `可信度：${row.reliability || '未记'}`,
-      `坑：${row.caveats || '未记'}`,
-      row.domains.length ? `领域：${row.domains.join('、')}` : '',
+      fmt("资料 {}", "Material {}", row.id),
+      fmt("时间：{}", "Time: {}", iso(row.at)),
+      fmt("标题：{}", "Title: {}", row.title),
+      fmt("位置：{}", "Location: {}", row.location),
+      fmt("用途：{}", "Use: {}", row.usage || tr('未记', "Unrecorded")),
+      fmt("可信度：{}", "Reliability: {}", row.reliability || tr('未记', "Unrecorded")),
+      fmt("坑：{}", "Caveats: {}", row.caveats || tr('未记', "Unrecorded")),
+      row.domains.length ? fmt("领域：{}", "Domains: {}", row.domains.join(tr('、', ', '))) : '',
     ].filter(Boolean).join('\n')
   }
 
@@ -1481,7 +1483,7 @@ export function openMemory(options = {}) {
     for (const r of db.prepare("SELECT DISTINCT topic FROM portrait WHERE topic<>''").all()) known.add(r.topic)
     let best = ''
     for (const d of known) {
-      if (d && t.includes(d) && d.length > best.length) best = d
+      if (d && t.toLowerCase().includes(d.toLowerCase()) && d.length > best.length) best = d
     }
     return best
   }
@@ -1679,15 +1681,15 @@ export function openMemory(options = {}) {
   function setMessageFeedback(sessionId, messageId, verdictInput) {
     const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
-    if (sid === '' || mid === '') throw new Error('sessionId/messageId 不能为空')
+    if (sid === '' || mid === '') throw new Error(tr('sessionId/messageId 不能为空', "sessionId and messageId required"))
     const verdict = String(verdictInput ?? '').trim()
-    if (!['', 'accepted', 'rejected'].includes(verdict)) throw new Error('verdict 必须是 accepted、rejected 或空')
+    if (!['', 'accepted', 'rejected'].includes(verdict)) throw new Error(tr('verdict 必须是 accepted、rejected 或空', "verdict must be accepted, rejected or empty"))
     if (verdict === '') {
       db.prepare('DELETE FROM message_feedback WHERE message_id = ? AND session_id = ?').run(mid, sid)
       return null
     }
     const existing = db.prepare('SELECT session_id FROM message_feedback WHERE message_id = ?').get(mid)
-    if (existing && existing.session_id !== sid) throw new Error('这条消息属于另一个会话')
+    if (existing && existing.session_id !== sid) throw new Error(tr('这条消息属于另一个会话', "This message belongs to another session"))
     db.prepare(`
       INSERT INTO message_feedback (message_id, at, session_id, verdict, note)
       VALUES (?, ?, ?, ?, '')
@@ -1702,17 +1704,17 @@ export function openMemory(options = {}) {
     const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     const id = String(lineId ?? '').trim()
-    if (sid === '' || mid === '' || id === '') throw new Error('sessionId/messageId/lineId 不能为空')
+    if (sid === '' || mid === '' || id === '') throw new Error(tr('sessionId/messageId/lineId 不能为空', "sessionId, messageId and lineId required"))
     const status = String(statusInput ?? '').trim()
-    if (!['confirmed', 'rejected', 'proposed'].includes(status)) throw new Error('无效的理解反馈')
+    if (!['confirmed', 'rejected', 'proposed'].includes(status)) throw new Error(tr('无效的理解反馈', "Invalid understanding feedback"))
     return transaction(() => {
       const row = db.prepare(`
         SELECT u.id, u.status FROM understandings u
         JOIN events a ON a.id = u.answer_event_id
         WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
       `).get(id, sid, mid)
-      if (!row) throw new Error('这条理解线不属于这条消息')
-      if (row.status === 'superseded') throw new Error('这条线已被取代，不能再确认')
+      if (!row) throw new Error(tr('这条理解线不属于这条消息', "This line does not belong to this message"))
+      if (row.status === 'superseded') throw new Error(tr('这条线已被取代，不能再确认', "Cannot confirm a superseded line"))
       const initial = db.prepare('SELECT previous FROM line_feedback WHERE line_id = ? ORDER BY seq LIMIT 1').get(id)
       const restoreOpen = row.status === 'open' || initial?.previous === 'open'
       const next = status === 'proposed' && restoreOpen ? 'open' : status
@@ -1728,15 +1730,15 @@ export function openMemory(options = {}) {
   function feedbackDigest(sid, mid) {
     const verdict = messageFeedbackFor(sid,mid)?.verdict
     const parts = []
-    if (verdict) parts.push(verdict === 'accepted' ? '认可上一条回复' : '不认可上一条回复')
+    if (verdict) parts.push(verdict === 'accepted' ? tr('认可上一条回复', "Endorsed the last reply") : tr('不认可上一条回复', "Disagreed with the last reply"))
     const lines = linesForMessage(sid, mid).filter(l => l.sourceKind === 'he_asked')
     const adopted = new Set(lines.filter(l => l.status === 'confirmed' && l.grounds.every(g => g.status === 'active')).map(l => l.questionId))
     for (const l of lines) {
       if (l.status !== 'rejected' || adopted.has(l.questionId)) continue
-      parts.push('本人标记不理解：' + truncate(l.question,100) + '｜' + truncate(l.open || l.connection || l.result,120))
+      parts.push(tr('本人标记不理解：', "Marked unclear: ") + truncate(l.question,100) + '｜' + truncate(l.open || l.connection || l.result,120))
       if (parts.length >= 4) break
     }
-    return parts.length ? '【上一条回复的反馈】' + parts.join('；') + '。只在相关时接着讲，尊重当前意向。' : ''
+    return parts.length ? tr('【上一条回复的反馈】', "[Feedback on the last reply] ") + parts.join(tr('；', '. ')) + tr('。只在相关时接着讲，尊重当前意向。', ". Continue only if relevant. Respect the learner’s current intent.") : ''
   }
 
   function actionView(sessionId, messageId) {
@@ -1783,8 +1785,8 @@ export function openMemory(options = {}) {
   function assertQuestions(ids) {
     for (const id of ids) {
       const row = byId('events', id)
-      if (!row) throw new Error(`疑问事件不存在：${id}`)
-      if (row.kind !== 'question') throw new Error(`只能把 question 事件放进问题集：${id}`)
+      if (!row) throw new Error(fmt("疑问事件不存在：{}", "Question not found: {}", id))
+      if (row.kind !== 'question') throw new Error(fmt("只能把 question 事件放进问题集：{}", "Only questions can be added to sets. Check {}", id))
     }
   }
 
@@ -1826,7 +1828,7 @@ export function openMemory(options = {}) {
 
   function createQuestionSet({ name, note = '', sessionId = '', questionIds = [] } = {}) {
     const title = String(name ?? '').trim().slice(0, 120)
-    if (title === '') throw new Error('问题集需要 name')
+    if (title === '') throw new Error(tr('问题集需要 name', "Question set name required"))
     const ids = normalizeIds(questionIds)
     assertQuestions(ids)
     const id = `qset-${randomUUID()}`
@@ -1851,7 +1853,7 @@ export function openMemory(options = {}) {
 
   function addToQuestionSet(setId, questionIds, note = '') {
     const set = readQuestionSet(setId)
-    if (!set) throw new Error(`问题集不存在：${setId}`)
+    if (!set) throw new Error(fmt("问题集不存在：{}", "Question set not found: {}", setId))
     const ids = normalizeIds(questionIds)
     assertQuestions(ids)
     const next = set.items.reduce((max, item) => Math.max(max, item.ord + 1), 0)
@@ -1879,7 +1881,7 @@ export function openMemory(options = {}) {
 
   function removeQuestionSet(setId) {
     const set = readQuestionSet(setId)
-    if (!set) throw new Error(`问题集不存在：${setId}`)
+    if (!set) throw new Error(fmt("问题集不存在：{}", "Question set not found: {}", setId))
     db.exec('BEGIN IMMEDIATE')
     try {
       db.prepare('DELETE FROM question_set_items WHERE set_id = ?').run(set.id)
@@ -2008,9 +2010,9 @@ export function openMemory(options = {}) {
       return {
         text: [p.text, m.text, recalled?.text].filter(Boolean).join('\n\n'),
         sections: [
-          { name: '学习者画像', text: p.text },
-          { name: '形式案例', text: m.text },
-          ...(recalled ? [{ name: '接续候选', text: recalled.text }] : []),
+          { name: tr('学习者画像', "Learner portrait"), text: p.text },
+          { name: tr('形式案例', "Teaching cases"), text: m.text },
+          ...(recalled ? [{ name: tr('接续候选', "Possible starting points"), text: recalled.text }] : []),
         ],
         ids: [...p.ids, ...m.ids, ...(recalled?.ids ?? [])],
         kind: 'first',
@@ -2019,7 +2021,7 @@ export function openMemory(options = {}) {
     }
     if (recalled) {
       saveSession(sid, { topic: topic || state.topic, lastMessageKey: key })
-      return { ...recalled, sections: [{ name: '接续候选', text: recalled.text }], kind: 'resume', topic }
+      return { ...recalled, sections: [{ name: tr('接续候选', "Possible starting points"), text: recalled.text }], kind: 'resume', topic }
     }
     if (topic !== '' && topic !== state.topic) {
       const m = methodCases({ text, domains: [topic] })
@@ -2027,7 +2029,7 @@ export function openMemory(options = {}) {
       if (m.ids.length > 0) {
         return {
           text: m.text,
-          sections: [{ name: `形式案例 · ${topic}`, text: m.text }],
+          sections: [{ name: fmt("形式案例 · {}", "Teaching cases · {}", topic), text: m.text }],
           ids: m.ids,
           kind: 'topic-shift',
           topic,
