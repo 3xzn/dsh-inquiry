@@ -33,5 +33,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dsh-inquiry-1.6.0.tgz SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "问学 v1.6.0 · Atlas 与跨会话整理 / Agent-curated maps" \
+            --title "问学 v1.6.0 · 从疑问到跨会话图谱 / From questions to cross-session maps" \
             --notes-file .github/release-1.6.0.md
