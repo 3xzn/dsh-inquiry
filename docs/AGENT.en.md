@@ -34,7 +34,7 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 
 When enabled, the host offers this manual and eight read tools across modes. Inquiry mode adds seven tools for recording and managing work, plus contextual recall. Check the current tool list. Help works even with an empty library.
 
-On dsh-Go, use the Inquiry panel with a compatible native bridge. Continue fills a draft. Review it before sending. See [mobile guide](GO.en.md) for SSH, relay and Web alternatives.
+For dsh-Go see `go`. Review explanations and undo feedback from the native reply menu or Inquiry → Recent. Continue fills a draft. Review it before sending. See [mobile guide](GO.en.md) for SSH, relay and Web alternatives.
 
 ## teach · Fit the approach to the person and the question
 

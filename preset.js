@@ -1,3 +1,4 @@
+import { offerGoGuide } from './go-intro.js'
 import { questionCue } from './asking.js'
 import { buildBatch } from './batch.js'
 import { tr, fmt, withLanguage, hostLanguage, localizedTool, bindLanguage, isEnglish } from './language.js'
@@ -1055,7 +1056,8 @@ function install(ctx, config, locale) {
       const feedback = lastAssistantId ? mem.feedbackDigest(sid, lastAssistantId) : ''
       const cue = questionCue(text,state)
       const digestText = contractDigest(mem, failures) + (cue ? '\n'+cue : '') +
-        (feedback && state.feedbackKey !== feedback ? '\n' + feedback : '')
+        (feedback && state.feedbackKey !== feedback ? '\n' + feedback : '') +
+        offerGoGuide(homeDir,sid,locale)
       state.feedbackKey = feedback
 
       const injected = []

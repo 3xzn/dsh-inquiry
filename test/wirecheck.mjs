@@ -754,6 +754,16 @@ try {
   check('host read ground', groundRead.text.includes('同一个 ε') && groundRead.text.includes('被这些线用过'), groundRead.text)
 
   await checkEfficiency({preset,root,check,makeAgent,userMessage})
+  const {watchNative}=await import(pathToFileURL(join(root,'go-intro.js')).href)
+  const stopGo=watchNative(home,'sess-phone')
+  const goAgent=makeAgent({id:'sess-phone'})
+  async function askPhone(){
+    const msg=userMessage('帮我辨认和声')
+    return JSON.stringify((await handler({agent:goAgent,messages:[msg],signal:{aborted:false}},()=>enter([msg]))).messages)
+  }
+  check('native onboarding only on active Go chat',!JSON.stringify(out1).includes('dsh-Go 原生端在线')&&(await askPhone()).includes('dsh-Go 原生端在线'))
+  check('native onboarding is not repeated',!(await askPhone()).includes('dsh-Go 原生端在线'))
+  stopGo()
   await checkEnglish({root,check,makeAgent,userMessage})
   for (const dispose of dreamDisposers) dispose()
   for (const dispose of hostDisposers) dispose()

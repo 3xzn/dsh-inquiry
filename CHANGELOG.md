@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.6.1] — 2026-12-23
+
+- Review individual explanations and rate a saved reply in dsh-Go's native message menu or the Recent panel. Undo either choice independently. Stale taps cannot overwrite a newer selection.
+- Offer a walkthrough once per library when a native session is active in Inquiry. The bilingual `inquiry_help` topic `go` and panel draft remain available on demand.
+- Keep Web feedback in one compact button on phones and open the controls in a bottom sheet. No database migration is required.
+
 ## [1.6.0] — 2026-12-23
 
 - The current DSH agent can curate a scoped Atlas, including titles, topics and explained connections across sessions. Use `inquiry_help` topic `atlas` for the installed script paths and workflow.

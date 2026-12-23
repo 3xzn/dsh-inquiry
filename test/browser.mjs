@@ -1,5 +1,6 @@
 // Optional browser check. Set INQUIRY_BROWSER_DEPS to a folder containing
 // node_modules/{react,react-dom,playwright-core,esbuild}, BROWSER_EXE to Edge/Chrome.
+import {mobileFeedback} from './mobile-feedback.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -57,7 +58,7 @@ const server=createServer(async (req,res)=>{
   if(url.pathname==='/client.js') return res.end(readFileSync(new URL('../client.js',import.meta.url)))
   if(url.pathname==='/test/fold-fixture.html') return res.end(readFileSync(new URL('./fold-fixture.html',import.meta.url)))
   if(url.pathname!=='/') return res.writeHead(204).end()
-  res.end(`<!doctype html><html lang="${url.searchParams.get('lang')==='en'?'en':'zh'}"><meta charset="utf-8"><style>
+  res.end(`<!doctype html><html lang="${url.searchParams.get('lang')==='en'?'en':'zh'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
   body{margin:0;font:16px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;display:flex;height:100vh;color-scheme:light dark;color:CanvasText;background:Canvas}
   *{box-sizing:border-box}nav{width:226px;background:rgba(128,128,128,.06);padding:20px 12px}
   nav button{background:none;border:none;padding:12px;font:inherit;display:flex;align-items:center;gap:8px}
@@ -103,6 +104,7 @@ try {
   assert.equal(m.read('line',l.id).status,'proposed')
   await page.keyboard.press('Escape')
   console.log('PASS feedback and undo')
+  await mobileFeedback(browser,root)
   await click('学习视图')
   await seen(q.question)
   await page.getByLabel('搜索学习记录').fill('停顿 总谱')
@@ -171,7 +173,7 @@ try {
   await seen('换掉低音')
   await click('返回会话')
   await page.locator('.dsh-inquiry-viewer').waitFor({state:'detached'})
-  await seen('理解与否')
+  await page.getByRole('button',{name:'问学反馈 0/1'}).waitFor()
   await click('学习视图')
   await seen('换掉低音')
   assert.equal(await page.getByLabel('会话范围').inputValue(),'全部会话')

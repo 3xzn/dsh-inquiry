@@ -510,13 +510,18 @@ export function openMemory(options = {}) {
   const homeDir = resolve(options.homeDir || defaultHomeDir())
   const dbPath = join(homeDir, 'learn.db')
   const readOnly = options.readOnly === true
-  if (!readOnly) mkdirSync(dirname(dbPath), { recursive: true })
+  const feedbackOnly = options.feedbackOnly === true
+  if (feedbackOnly && !existsSync(dbPath)) throw Error('No Inquiry library')
+  if (!readOnly && !feedbackOnly) mkdirSync(dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath, {readOnly})
-  if (readOnly) {
+  const byIdStmt = (table) => db.prepare('SELECT * FROM '+table+' WHERE id = ?')
+  if (readOnly || feedbackOnly) {
     try {
       if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) throw Error('Unsupported Inquiry schema')
-      db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=500')
-      return {viewRows,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version}
+      db.exec('PRAGMA busy_timeout=500')
+      if (feedbackOnly && !readOnly) return {applyFeedback,close}
+      db.exec('PRAGMA query_only=ON')
+      return {viewRows,boundFeedback,replyForLine,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version}
     } catch(error) { close(); throw error }
   }
   const version = db.prepare('PRAGMA user_version').get().user_version
@@ -539,7 +544,6 @@ export function openMemory(options = {}) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
 
   const allStmt = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY at DESC`)
-  const byIdStmt = (table) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`)
 
   const insertEvent = db.prepare(`
     INSERT INTO events (id, at, workspace, session_id, kind, object, object_type, domains, form, situation,
@@ -1651,7 +1655,7 @@ export function openMemory(options = {}) {
   }
 
   /** 一条助手消息对应的理解线：线的 answer 事件带着这条 message id。 */
-  function linesForMessage(sessionId, messageId) {
+  function linesForMessage(sessionId, messageId, includeGrounds = true) {
     const sid = String(sessionId ?? '').trim()
     const mid = String(messageId ?? '').trim()
     if (sid === '' || mid === '') return []
@@ -1673,7 +1677,7 @@ export function openMemory(options = {}) {
       open: row.open,
       questionId: row.question_id,
       answerEventId: row.answer_event_id,
-      grounds: lineGrounds(row.id).map(({ id, content, status, source }) => ({ id, content, status, source })),
+      grounds: includeGrounds ? lineGrounds(row.id).map(({ id, content, status, source }) => ({ id, content, status, source })) : [],
       sourceKind: String(row.sourceKind ?? ''),
       question: String(row.question ?? '').trim() || String(row.object ?? '').trim() || String(row.quote ?? '').trim(),
     }))
@@ -1717,23 +1721,53 @@ export function openMemory(options = {}) {
     if (sid === '' || mid === '' || id === '') throw new Error(tr('sessionId/messageId/lineId 不能为空', "sessionId, messageId and lineId required"))
     const status = String(statusInput ?? '').trim()
     if (!['confirmed', 'rejected', 'proposed'].includes(status)) throw new Error(tr('无效的理解反馈', "Invalid understanding feedback"))
-    return transaction(() => {
-      const row = db.prepare(`
-        SELECT u.id, u.status FROM understandings u
-        JOIN events a ON a.id = u.answer_event_id
-        WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
-      `).get(id, sid, mid)
-      if (!row) throw new Error(tr('这条理解线不属于这条消息', "This line does not belong to this message"))
-      if (row.status === 'superseded') throw new Error(tr('这条线已被取代，不能再确认', "Cannot confirm a superseded line"))
-      const initial = db.prepare('SELECT previous FROM line_feedback WHERE line_id = ? ORDER BY seq LIMIT 1').get(id)
-      const restoreOpen = row.status === 'open' || initial?.previous === 'open'
-      const next = status === 'proposed' && restoreOpen ? 'open' : status
-      if (next !== row.status) {
-        db.prepare('INSERT INTO line_feedback(line_id, at, previous, status) VALUES (?, ?, ?, ?)')
-          .run(id, now(), row.status, next)
-        db.prepare('UPDATE understandings SET status = ? WHERE id = ?').run(next, id)
+    return transaction(() => saveLineStatus(sid,mid,id,status))
+  }
+
+  function saveLineStatus(sid,mid,id,status) {
+    const row = db.prepare(`
+      SELECT u.id, u.status FROM understandings u
+      JOIN events a ON a.id = u.answer_event_id
+      WHERE u.id = ? AND a.session_id = ? AND a.message_id = ?
+    `).get(id, sid, mid)
+    if (!row) throw new Error(tr('这条理解线不属于这条消息', "This line does not belong to this message"))
+    if (row.status === 'superseded') throw new Error(tr('这条线已被取代，不能再确认', "Cannot confirm a superseded line"))
+    const initial = db.prepare('SELECT previous FROM line_feedback WHERE line_id = ? ORDER BY seq LIMIT 1').get(id)
+    const restoreOpen = row.status === 'open' || initial?.previous === 'open'
+    const next = status === 'proposed' && restoreOpen ? 'open' : status
+    if (next !== row.status) {
+      db.prepare('INSERT INTO line_feedback(line_id, at, previous, status) VALUES (?, ?, ?, ?)')
+        .run(id, now(), row.status, next)
+      db.prepare('UPDATE understandings SET status = ? WHERE id = ?').run(next, id)
+    }
+    return { line: byId('understandings', id) }
+  }
+
+  // Native feedback is only available for a stored answer in its original session.
+  function replyForLine(id) {
+    return db.prepare(`SELECT a.session_id AS sid, a.message_id AS mid FROM understandings u
+      JOIN events a ON a.id=u.answer_event_id WHERE u.id=? AND a.kind='answer'
+      AND a.message_id<>'' AND u.status<>'superseded'`).get(id)
+  }
+
+  function boundFeedback(sid,mid) {
+    if (!sid || !mid || !db.prepare("SELECT 1 FROM events WHERE kind='answer' AND session_id=? AND message_id=? LIMIT 1").get(sid,mid)) return null
+    const lines=linesForMessage(sid,mid,false).filter(l=>l.sourceKind==='he_asked' && l.status!=='superseded')
+    return { lines, verdict:messageFeedbackFor(sid,mid)?.verdict||'' }
+  }
+
+  function applyFeedback(sid,mid,{lineId,previous,choice}) {
+    return transaction(()=>{
+      const reply=boundFeedback(sid,mid)
+      if(!reply)throw Error('Missing answer')
+      if(lineId){
+        const line=reply.lines.find(l=>l.id===lineId)
+        if(!line||line.status!==previous||!['confirmed','rejected'].includes(choice))throw Error('Stale line')
+        saveLineStatus(sid,mid,lineId,choice===previous?'proposed':choice)
+      }else{
+        if(reply.verdict!==previous||!['accepted','rejected'].includes(choice))throw Error('Stale reply')
+        setMessageFeedback(sid,mid,choice===previous?'':choice)
       }
-      return { line: byId('understandings', id) }
     })
   }
 

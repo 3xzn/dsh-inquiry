@@ -269,7 +269,7 @@ export function manifest(check,dshGoManifest){
     for (const item of list) ids.push(item.id)
   }
   check('manifest: ids are unique and well-formed', ids.every((id) => idRe.test(id)) && new Set(ids).size === ids.length)
-  const cap = { 'composer.actions': 2, 'composer.strip': 1, panels: 4 }
+  const cap = { 'message.actions': 2, 'composer.actions': 2, 'composer.strip': 1, panels: 4 }
   check('manifest: per-surface counts within limits', Object.entries(m.contributes).every(([surface, list]) => list.length <= cap[surface]))
   const textLen = (value) => Array.isArray(Array.from(value)) ? Array.from(value).length : 0
   const textOf = (value) => typeof value === 'string' ? value : Object.values(value ?? {})

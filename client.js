@@ -354,7 +354,7 @@
   }
 
   var ACTIONS_CSS = [
-    '.dsh-inquiry-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; position: relative; }',
+    '.dsh-inquiry-actions { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 4px; position: relative; }',
     '.dsh-inquiry-pill {',
     '  appearance: none; display: inline-flex; align-items: center; gap: 4px;',
     '  padding: 2px 9px; font: inherit; font-size: 12px; line-height: 1.7; white-space: nowrap;',
@@ -378,6 +378,11 @@
     '  box-shadow: 0 18px 48px rgba(0,0,0,.26);',
     '  font-size: 12.5px; line-height: 1.6;',
     '}',
+    '.dsh-inquiry-actions.is-compact { flex: 0 0 38px; width: 38px; height: 28px; align-self:center; }',
+    '.dsh-inquiry-actions.is-compact > button.dsh-inquiry-compact { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; padding:0 !important; min-width:0 !important; min-height:0 !important; width:38px; height:28px; font:500 12px/1 sans-serif; touch-action:manipulation; }',
+    '.dsh-inquiry-panel.is-compact { inset:auto; margin:0; overscroll-behavior:contain; text-align:left; white-space:normal; }',
+    '.dsh-inquiry-panel.is-compact .dsh-inquiry-line-row { margin:0 0 8px; }',
+    '.dsh-inquiry-panel.is-compact .dsh-inquiry-close { margin-inline-start:auto; }',
     '.dsh-inquiry-panel-title { font-size: 12.5px; font-weight: 650; color: var(--dsw-alias-label-primary, inherit); margin: 0 0 8px; }',
     '.dsh-inquiry-line { padding: 9px 0; border-top: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.15)); }',
     '.dsh-inquiry-line:first-child { border-top: 0; padding-top: 0; }',
@@ -401,14 +406,14 @@
     '  .dsh-inquiry-panel { max-width: calc(100vw - 12px); max-height: 76vh; padding: 12px; }',
     '}',
     '@media (max-width: 600px) {',
-    '  .dsh-inquiry-actions { row-gap: 8px; }',
+    '  .dsh-inquiry-panel .dsh-inquiry-pill { min-height: 42px; touch-action: manipulation; }',
     '  .dsh-inquiry-line-row { gap: 8px; }',
     '}',
   ].join('\n')
 
   var actionStyleRefs = 0
   function installActionsStyle(doc) {
-    var id = 'dsh-inquiry-actions-css-2'
+    var id = 'dsh-inquiry-actions-css-3'
     var style = doc.getElementById(id)
     if (style === null) {
       style = doc.createElement('style')
@@ -466,6 +471,20 @@
     var prevKey = prevKeyState[0]
     var setPrevKey = prevKeyState[1]
 
+    var media = React.useState(function () {
+      return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 760px), (pointer: coarse)') : null
+    })[0]
+    var compactState = React.useState(!!(media && media.matches))
+    var compact = compactState[0]
+    React.useEffect(function () {
+      if (!media) return
+      function update() { compactState[1](media.matches) }
+      if (media.addEventListener) {
+        media.addEventListener('change', update)
+        return function () { media.removeEventListener('change', update) }
+      }
+    }, [])
     var wrapRef = React.useRef(null)
     var panelRef = React.useRef(null)
     var reqRef = React.useRef(0)
@@ -559,6 +578,10 @@
         var rect = el.getBoundingClientRect()
         var vw = window.innerWidth
         var vh = window.innerHeight
+        if (compact) {
+          setPos({ left:'8px', bottom:'max(8px, env(safe-area-inset-bottom))', width:'calc(100vw - 16px)', maxHeight:Math.min(580, vh - 24) + 'px' })
+          return
+        }
         var width = Math.min(460, vw - 16)
         var left = Math.max(8, Math.min(vw - width - 8, rect.left))
         var above = rect.top > 320
@@ -573,6 +596,12 @@
         })
       }
       place()
+      // Use the top layer to escape the host toolbar's transform and clipping.
+      var popup = panelRef.current
+      if (compact && popup && typeof popup.showPopover === 'function') {
+        try { popup.setAttribute('popover','manual'); popup.showPopover() }
+        catch (_) { popup.removeAttribute('popover') }
+      }
       function onKey(event) {
         if (event.key === 'Escape') setOpen(false)
       }
@@ -588,12 +617,13 @@
       window.addEventListener('keydown', onKey)
       window.addEventListener('pointerdown', onDown)
       return function () {
+        if (popup && popup.removeAttribute) popup.removeAttribute('popover')
         window.removeEventListener('resize', place)
         window.removeEventListener('scroll', place, true)
         window.removeEventListener('keydown', onKey)
         window.removeEventListener('pointerdown', onDown)
       }
-    }, [open])
+    }, [open, compact])
 
     function post(path, payload) {
       if (busy !== '') return
@@ -781,7 +811,13 @@
     })
 
     var children = []
-    if (total > 0) {
+    if (compact) {
+      children.push(React.createElement('button', {
+        key:'compact', type:'button', className:'dsh-inquiry-pill dsh-inquiry-compact' + (feedback || understood ? ' is-on' : ''),
+        'aria-label': tr('问学反馈', 'Inquiry feedback') + (total ? ' ' + understood + '/' + total : ''),
+        'aria-expanded': open ? 'true' : 'false', 'aria-haspopup':'dialog', onClick:toggleOpen,
+      }, readFailure ? '!' : total ? understood + '/' + total : tr('问学', 'Rate')))
+    } else if (total > 0) {
       children.push(React.createElement('button', {
         key: 'understood',
         type: 'button',
@@ -791,7 +827,8 @@
         onClick: toggleOpen,
       }, label))
     }
-    children.push(React.createElement('button', {
+    var ratings = compact ? [] : children
+    ratings.push(React.createElement('button', {
       key: 'accepted',
       type: 'button',
       className: 'dsh-inquiry-pill' + (feedback === 'accepted' ? ' is-on' : ''),
@@ -800,7 +837,7 @@
       disabled: busy !== '',
       onClick: function () { setVerdict('accepted') },
     }, tr('认可', "Endorse")))
-    children.push(React.createElement('button', {
+    ratings.push(React.createElement('button', {
       key: 'rejected',
       type: 'button',
       className: 'dsh-inquiry-pill' + (feedback === 'rejected' ? ' is-on' : ''),
@@ -811,14 +848,14 @@
     }, tr('不认可', "Disagree")))
 
     if (failure !== '') {
-      children.push(React.createElement('span', {
+      ratings.push(React.createElement('span', {
         key: 'failure',
         className: 'dsh-inquiry-failure',
         title: tr('宿主没有确认这次操作；这条消息的状态没有改变', "DSH did not confirm the change. The message is unchanged."),
       }, failure))
     }
 
-    if (!open && readFailure !== '') {
+    if (!compact && !open && readFailure !== '') {
       children.push(React.createElement('span', { key: 'readfail', className: 'dsh-inquiry-failure', role: 'alert' }, readFailure))
       children.push(React.createElement('button', {
         key: 'readretry', type: 'button', className: 'dsh-inquiry-pill',
@@ -829,6 +866,10 @@
     if (open) {
       var panelChildren = [React.createElement('div', { key: 'title', className: 'dsh-inquiry-panel-title' },
         tr('这条回答里的理解线', "Explanations in this reply") + (total > 0 ? ' · ' + total : ''))]
+      if (compact) {
+        ratings.push(React.createElement('button',{key:'close',type:'button',className:'dsh-inquiry-pill dsh-inquiry-close',onClick:function(){setOpen(false)}},tr('关闭','Close')))
+        panelChildren.unshift(React.createElement('div',{key:'ratings',className:'dsh-inquiry-line-row'},ratings))
+      }
       if (readFailure !== '') {
         panelChildren.push(React.createElement('div', { key: 'readfail', className: 'dsh-inquiry-readfail', role: 'alert' }, [
           React.createElement('span', { key: 'm' }, readFailure + tr('。没有显示上一次的结果。', ". Previous results are hidden.")),
@@ -845,7 +886,7 @@
       children.push(React.createElement('div', {
         key: 'panel',
         ref: panelRef,
-        className: 'dsh-inquiry-panel',
+        className: 'dsh-inquiry-panel' + (compact ? ' is-compact' : ''),
         role: 'dialog',
         'aria-label': tr('这条回答里的理解线', "Explanations in this reply"),
         style: pos || undefined,
@@ -853,7 +894,7 @@
     }
 
     return React.createElement('div', {
-      className: 'dsh-inquiry-actions',
+      className: 'dsh-inquiry-actions' + (compact ? ' is-compact' : ''),
       ref: wrapRef,
       'data-dsh-inquiry-actions': messageId,
     }, children)

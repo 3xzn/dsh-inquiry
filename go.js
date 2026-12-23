@@ -1,4 +1,6 @@
 // Native dsh-Go panel. No bridge, no subscription and no database access.
+import {watchNative} from './go-intro.js'
+import {PAGE,withFeedback,vote} from './go-feedback.js'
 import { existsSync,readFileSync } from 'node:fs'
 import { join,resolve } from 'node:path'
 import { openMemory, defaultHomeDir } from './memory.js'
@@ -15,6 +17,12 @@ export function apply(ctx, config = {}) {
   const states = new Map()
   const feeds = new Map()
   const timers = new Set()
+  const watchers = new Set()
+  function track(scope){
+    const stop=watchNative(resolvedHome,scope?.sessionId)
+    watchers.add(stop)
+    return ()=>{stop();watchers.delete(stop)}
+  }
 
   function closeLibrary() {
     try {
@@ -47,6 +55,8 @@ export function apply(ctx, config = {}) {
   }
 
   function dataFor(scope, locale) {
+    // A message review uses static controls. Never send the session list alongside it.
+    if(scope?.messageId && hasSessionScope(scope))return {}
     try {
       const current = library()
       if (current === null) return emptyData(locale, hasSessionScope(scope), 'none')
@@ -71,6 +81,7 @@ export function apply(ctx, config = {}) {
   function dataFeed(scope, emit, caps) {
     const locale = typeof caps?.locale === 'string' ? caps.locale : ''
     const key = scopeKey(scope)
+    const unwatch=track(scope)
     const feed = { emit, locale }
     let set = feeds.get(key)
     if (!set) {
@@ -87,6 +98,7 @@ export function apply(ctx, config = {}) {
     }
     push()
     return () => {
+      unwatch()
       set.delete(feed)
       if (set.size === 0) feeds.delete(key)
     }
@@ -94,6 +106,7 @@ export function apply(ctx, config = {}) {
 
   function stripFeed(scope, emit, caps) {
     const locale = typeof caps?.locale === 'string' ? caps.locale : ''
+    const unwatch=track(scope)
     let stopped = false
     let revision, previous
     const push = () => {
@@ -120,6 +133,7 @@ export function apply(ctx, config = {}) {
     timers.add(timer)
     timer.unref?.()
     return () => {
+      unwatch()
       stopped = true
       timers.delete(timer)
       clearInterval(timer)
@@ -130,8 +144,12 @@ export function apply(ctx, config = {}) {
     const locale = caps?.locale ?? ''
     try {
       const current = library()
-      if (current === null) return emptyView(locale)
-      return panelView(scope || {}, caps || {}, stateFor(scope || {}), current)
+      const state=stateFor(scope || {})
+      const view=current?panelView(scope || {},caps || {},state,current):emptyView(locale)
+      if(!state.selected&&(!scope?.messageId||!hasSessionScope(scope)||!current)){
+        view.children.push({type:'actions',items:[{label:t(locale,'请 Agent 讲解问学','Ask for a walkthrough'),action:'guide'}]})
+      }
+      return withFeedback(view,current,scope || {},state,locale)
     } catch {
       return errorView(locale)
     }
@@ -146,6 +164,26 @@ export function apply(ctx, config = {}) {
   }
 
   const actions = {
+    guide: handler((_scope,event)=>[
+      {type:'insert',text:t(event.locale,'我在用 dsh-Go。请查 inquiry_help 的 go 章，简要讲解问学的原生确认、撤回和续学操作。','I use dsh-Go. Read inquiry_help topic go and show me how to give feedback, undo it and resume learning.')},
+      {type:'toast',text:t(event.locale,'已放进输入框，确认后再发送','Inserted. Review, then send.')},
+    ]),
+    page: handler((scope,event)=>{
+      const start=event.value?.start
+      if(!scope.messageId||!Number.isSafeInteger(start)||start<0||start%PAGE!==0)return
+      stateFor(scope).start=start
+      return {refresh:true}
+    }),
+    feedback: handler((scope,event)=>{
+      try{
+        vote(library(),resolvedHome,scope,stateFor(scope),event)
+      }catch{
+        publish(scope)
+        return {refresh:true,toast:t(event.locale,'未保存，请核对最新状态后重试','Not saved. Check the latest state and retry.')}
+      }
+      publish(scope)
+      return {refresh:true,toast:t(event.locale,'已更新','Updated')}
+    }),
     mode: handler((scope, event) => {
       const value = event?.value && typeof event.value === 'object' ? event.value.value : event?.value
       if (value !== 'pending' && value !== 'recent') return undefined
@@ -236,6 +274,8 @@ export function apply(ctx, config = {}) {
     feeds.clear()
     for (const timer of timers) clearInterval(timer)
     timers.clear()
+    for(const stop of watchers)stop()
+    watchers.clear()
   })
 
   if (typeof ctx.inject !== 'function') return

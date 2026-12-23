@@ -39,7 +39,7 @@ export async function checkHelp({root, load, check, tools, run}) {
         return [tool.slice('inquiry_'.length),args]
       })
     }
-    check(locale+' help index covers the manual',ids.length===16 && Object.values(examples).flat().length===17)
+    check(locale+' help index covers the manual',ids.length===17 && Object.values(examples).flat().length===17)
     const atlas=(await help.execute({topic:'atlas',locale})).text
     const paths=JSON.parse(atlas.split('\n').at(-1))
     assert.ok(existsSync(join(paths.scripts,'curate.mjs')) && paths.db===join(homeDir,'learn.db'))

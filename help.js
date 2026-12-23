@@ -5,7 +5,7 @@ import { isEnglish, tr } from './language.js'
 // on GitHub and in DSH. Loading a section must never require a learning DB.
 export const helpTopics = [
   'overview', 'start', 'teach', 'ask', 'review', 'resume', 'view', 'sources', 'organize',
-  'record', 'extensions', 'atlas', 'graph', 'develop', 'privacy', 'fix',
+  'record', 'extensions', 'atlas', 'go', 'graph', 'develop', 'privacy', 'fix',
 ]
 
 export function inquiryHelp({ topic = 'overview', locale } = {}) {

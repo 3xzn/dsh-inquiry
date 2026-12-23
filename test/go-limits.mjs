@@ -90,7 +90,7 @@ export function limits({check,root,makeHost,invoke,subscribe}){
   const clientPath = fileURLToPath(new URL('../client.js', import.meta.url))
   const source = readFileSync(clientPath, 'utf8')
   check('client.js: parses as a classic script', (() => { try { new Function(source); return true } catch { return false } })())
-  check('client.js: bumps the injected style ids so hot reload picks up new CSS', source.includes("'dsh-inquiry-page-css-123'") && source.includes("'dsh-inquiry-actions-css-2'"))
+  check('client.js: bumps the injected style ids so hot reload picks up new CSS', source.includes("'dsh-inquiry-page-css-123'") && source.includes("'dsh-inquiry-actions-css-3'"))
   check('client.js: mobile touch CSS adds 44px controls and 16px inputs', source.includes('min-height: 44px') && source.includes('font-size: 16px') && source.includes('touch-action: manipulation'))
   check('client.js: coarse-pointer sizing for the assistant action pills', source.includes('@media (pointer: coarse)') && source.includes('.dsh-inquiry-pill { min-height: 40px'))
   check('client.js: keeps the existing narrow-container layout', source.includes('@container (max-width: 820px)') && source.includes('.dsh-inquiry-viewer-layout { flex-direction: column; overflow-y: auto; }'))

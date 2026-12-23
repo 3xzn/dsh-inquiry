@@ -1,4 +1,5 @@
 import {makeHost,manifest,V2_CAPS,caps,TONES,checkView,viewHasType,hasNodeId} from './go-schema.mjs'
+import {feedbackTests} from './go-feedback.mjs'
 import {limits} from './go-limits.mjs'
 
 
@@ -253,5 +254,6 @@ host.dispose()
 }
 
 limits({check,root,makeHost,invoke,subscribe})
+feedbackTests({home,l1,lRej,invoke,subscribe,check})
 try { rmSync(root, { recursive: true, force: true }) } catch { /* ignore */ }
 done()
