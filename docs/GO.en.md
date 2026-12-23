@@ -14,4 +14,9 @@ A local DSH engine needs the `dshGo` bridge service for native slots. SSH needs 
 
 Keep `homeDir` identical on `inquiry-memory-host`, `inquiry-memory-go` and the preset's `inquiry-memory`. The panel opens an existing schema 6 library read-only. Back up and upgrade older libraries in Inquiry mode. The strip checks for changes about every 20 seconds while subscribed. Filters reset on restart and can be shared by clients in the same session. They do not isolate permissions.
 
-Targets [dsh-Go 2.3.0 native slots](https://github.com/ccch1mneyyy/dsh-Go/tree/6887ed0eb319a85e6316b33834aa3fe3e88939b0/docs/plugins/en). `node test/go.mjs` checks manifest, layouts, scope, forms, languages and drafts against a simulated bridge and temporary library. Physical device validation is still needed.
+Targets [dsh-Go 2.3.0 native slots](https://github.com/ccch1mneyyy/dsh-Go/tree/6887ed0eb319a85e6316b33834aa3fe3e88939b0/docs/plugins/en). `node test/go.mjs` checks manifest, layouts, scope, forms, languages and drafts against a simulated bridge and temporary library.
+
+## Physical device check
+
+- 2026-12-23: the panel and status strip work on Android 13 with dsh-Go 2.3.0.
+- Other mobile operating systems are unverified. Only the panel and status strip were checked.
