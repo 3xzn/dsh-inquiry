@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { openMemory } from '../memory.js'
+import { brief, curate, main as edit } from '../examples/atlas/curate.mjs'
 import { main, collect } from '../examples/atlas/export.mjs'
 
 export function testAtlas(check,root){
@@ -35,6 +36,28 @@ export function testAtlas(check,root){
     assert.throws(()=>run('--domain','Acoustics'),{code:'EEXIST'})
     assert.throws(()=>run('--max','0'))
     check('reruns preserve files and library',readFileSync(join(out,'index.html'),'utf8')===html && JSON.stringify(before)===JSON.stringify(db.stats().rows))
+    const input=JSON.parse(edit([out]))
+    assert.equal(input.snapshot,brief(data).snapshot)
+    assert.ok(!JSON.stringify(input).includes('PRIVATE'))
+    const a=input.questions.find(q=>q.question==='Unanswered').id
+    const b=input.questions.find(q=>q.question==='Tuning').id
+    const c=input.questions.find(q=>q.id!==a&&q.id!==b).id
+    const edge={from:a,to:b,note:'Shared test </script><script>throw 2</script>'}
+    const plan={snapshot:input.snapshot,topics:{[a]:'Compare'},titles:{[a]:'Question'},links:[edge]}
+    for(const change of [{snapshot:'stale'},{topics:{Q999:'invalid'}},{extra:true},
+      {links:[{...edge,to:a}]},{links:[{...edge,to:'Q999'}]},{links:[{...edge,note:' '}]},
+      {links:[edge,{...edge,from:b,to:a}]},{links:[{...edge,from:c}]}])
+      assert.throws(()=>curate(data,{...plan,...change}))
+    const folder=join(root,'curated'),file=join(root,'plan.json')
+    writeFileSync(file,JSON.stringify(plan))
+    const path=JSON.parse(edit([out,'--apply',file,'--out',folder])).path
+    assert.ok(!readFileSync(path,'utf8').includes('<script>throw 2'))
+    const {editorial,...rest}=JSON.parse(readFileSync(join(folder,'graph-data.json')))
+    assert.deepEqual(rest,data)
+    assert.equal(editorial.links[0].kind,'agent_hint')
+    assert.match(readFileSync(join(folder,'notes',b+'.md'),'utf8'),/Agent 编注/)
+    assert.equal(readFileSync(join(out,'index.html'),'utf8'),html)
+    assert.throws(()=>edit([folder]))
     const paged=params=>db.graph({...params,limit:1})
     check('pages and cap',collect(paged,{},5).questions.length===4 && collect(paged,{},2).more)
     const demo=main(['--demo','--out',join(root,'demo'),'--lang','en'])

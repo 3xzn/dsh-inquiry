@@ -1,0 +1,37 @@
+name: Publish Inquiry
+on:
+  push:
+    tags:
+      - 'v1.6.0'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify tag and package
+        run: |
+          set -eu
+          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+          npm test
+          npm pack --ignore-scripts
+          tar -tzf dsh-inquiry-1.6.0.tgz | grep -Fx 'package/examples/atlas/curate.mjs'
+          sha256sum dsh-inquiry-1.6.0.tgz > SHA256SUMS
+      - name: Publish release and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dsh-inquiry-1.6.0.tgz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "问学 v1.6.0 · Atlas 与跨会话整理 / Agent-curated maps" \
+            --notes-file .github/release-1.6.0.md

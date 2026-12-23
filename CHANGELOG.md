@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.6.0] — 2026-12-23
+
+- The current DSH agent can curate a scoped Atlas, including titles, topics and explained connections across sessions. Use `inquiry_help` topic `atlas` for the installed script paths and workflow.
+- Toggle the interpretation layer in the offline graph. Linked notes label agent interpretations separately. The original snapshot and library stay unchanged.
+- The core now moves into maintenance. Further development focuses on compatibility and standalone companions.
+
 ## [1.5.2] — 2026-12-23
 
 - Atlas uses object titles, offers finer subject groups and can show only grounds shared by distinct questions.

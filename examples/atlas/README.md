@@ -12,6 +12,25 @@
 
 ![保留关系方向的三步寻路](../../docs/example-atlas-route.png)
 
+### 请当前 DSH Agent 来整理
+
+直接说「把我的数学分析问题集做成 Atlas。按我想弄清的事情归组，找出跨会话的联系。每条线都说明两边的依据，不确定的地方也写出来。」Agent 可用 `inquiry_help` 的 `atlas` 章找到本机脚本和库路径。需要能读写文件并运行 Node 的 DSH 会话。只要普通快照时可以说“仅原样导出”。
+
+Agent 读取摘要时，选定内容会进入当前会话和配置的模型服务。命令本身只在本地运行。原始快照、计划和成品都可能包含私人内容。
+
+1. 按下文导出原版到新目录，或选一份已有的未编注快照。运行 `node examples/atlas/curate.mjs ./demo-01` 获取摘要。Q001 与 `notes/Q001.md` 对应，S1 等只标识快照内的会话。摘要有截断，关键联系回看笔记。
+2. Agent 根据摘要写 `plan.json`。下例用于调琴演示，把 `snapshot` 换成实际值。只列改动，若只整理主题则用 `"links":[]`。禁止自环、重复已有关系或使用范围外编号。
+3. 运行 `node examples/atlas/curate.mjs ./demo-01 --apply ./plan.json --out ./demo-edited`。点击青色连线的任一端查看说明。关闭“Agent 编注”恢复自动分组和线索。笔记和 JSON 的 `editorial` 也保留编注来源。修订时修改计划，从同一原版输出到新目录。旧计划不能直接套用到别的快照。
+
+```json
+{
+  "snapshot": "COPY_FROM_BRIEF",
+  "topics": {"Q011":"有限时间里的测量", "Q013":"有限时间里的测量"},
+  "titles": {"Q013":"补零会延长观测吗？"},
+  "links": [{"from":"Q011","to":"Q013","note":"一秒可能听不到一轮慢拍。把这一秒补零也没有听到后续振动。两问都要区分观测时间和处理方式。"}]
+}
+```
+
 ### 如何读图
 
 - 示例按首个标签着色。个人导出优先用原记录的具体标签，在部分数学分析和算法主题中按对象关键词自动细分。可切回首个标签。完整标签仍可检索。点分组显隐，搜索和筛选在整个快照里找，通过结果可重新显示相应分组。空格分词，所有词都要匹配。
@@ -36,6 +55,10 @@ node examples/atlas/export.mjs --db "/path/to/learn.db" --setId "SET_ID" --max 1
 - 开发者可替换 `export.mjs` 的 `collect(graph, scope, max)` 数据源或修改 `map.js` 的布局和 `viewer.js` 的筛选。`node test/library.mjs` 覆盖范围和隐私；`node test/atlas-browser.mjs` 需要与仓库浏览器测试相同的环境。
 
 ## English
+
+**Ask DSH to curate the graph.** “Build an Atlas of this question set. Group by what I was trying to understand. Explain the evidence for each cross-session connection.” Use `inquiry_help` topic `atlas` for the installed paths. The agent needs local file and Node access. Reading the brief shares selected content with the current session and configured model service. The scripts make no model calls. Ask for a raw snapshot to skip interpretation.
+
+Run `node examples/atlas/curate.mjs ./demo-01` on an unedited export. Each Q number corresponds to a note. S numbers, when available, distinguish sessions within this export. Check clipped items against their notes. Write the JSON plan shown above with the actual snapshot key. Include only changed topics and titles and justified links, or an empty links array. Run `node examples/atlas/curate.mjs ./demo-01 --apply ./plan.json --out ./demo-edited --lang en`. Toggle **Agent interpretation** for the original grouping. Inspect a teal link at either endpoint. Interpretations also appear in Markdown and JSON, separately from recorded relations. Revise from the same original into another new folder.
 
 Open `index.html` alongside `atlas.css`, `map.js`, `sidebar.js` and `viewer.js`. The sample keeps the original Chinese wording of 21 fictional questions. Switch to English with **EN**.
 

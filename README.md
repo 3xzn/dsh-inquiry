@@ -10,11 +10,13 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-126555)](CHANGELOG.md)
+[![Version 1.6.0](https://img.shields.io/badge/version-1.6.0-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-890-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
+
+**Project status · v1.6.0** is the last planned core feature release for this phase. Maintenance and fixes continue for the library, teaching protocol and Learning view. Development now focuses on compatibility with other projects and on companion apps and plugins built on Inquiry’s read-only interfaces. [Roadmap](docs/ROADMAP.md)
 
 ## Why Inquiry
 
@@ -128,27 +130,19 @@ Open **Learning view** in the DSH sidebar. The actual client below uses syntheti
 
 Ask the agent to collect the questions where you wondered “How would I think of that?” and export a Markdown note in follow-up order with the supporting reasons. A question set stores references. Removing the set leaves the original records intact. Notes include source IDs, generation time and parameters for rebuilding them. For books, papers and personal notes you can record location, purpose, reliability and caveats.
 
-The same collection can support a review plugin that lists unanswered questions, a diagram that shows which explanations share a premise, or an agent tracing a claim to its source. **Agent tools, same-origin HTTP and a read-only Node.js module** expose paginated nodes and edges by ID, neighborhood, tag, session or time range. An external viewer can build an interactive network from this data. [Graph API and examples](docs/LIBRARY.en.md)
+A review plugin can find unanswered questions, a graph can show explanations that share a premise, and a course plugin can keep its own grades. Inquiry offers [agent tools, same-origin HTTP and a read-only Node.js module](docs/LIBRARY.en.md).
 
-The 2026-12-22 mathematics exploration is one example. Eighteen mathematics questions and one logic question linked by a line became 20 Markdown notes. Opened in Obsidian, they join the existing notes in the graph view:
+**Try asking DSH “Make an Atlas of my calculus questions. Group them by what I wanted to understand. Where did I rely on the same premise in different sessions? Explain each link.”** The agent reads a scoped brief, curates topics, short titles and connections, then builds an offline graph and linked notes. Toggle **Agent interpretation** to compare with the records. Edits stay outside the library. [Use Atlas](examples/atlas/README.md)
 
-![Notes in Obsidian's graph view](docs/example-math-obsidian.png)
+The earlier [math exploration](docs/EXAMPLE-graph.en.md) grouped 19 questions into seven topics and attributed 20 links. Select a node to inspect its question, reasoning and open issues. Turn on grounds to trace the uses of a premise.
 
-The same records became a separate interactive graph: 19 question nodes in seven coloured groups, with 20 relations labelled as Inquiry line links, context continuations in the record, same-session or same-round links, or editorial notes:
+![Notes in Obsidian](docs/example-math-obsidian.png)
 
-![The mathematics exploration graph](docs/example-math-graph.png)
+![Math exploration](docs/example-math-graph.png)
 
-Selecting a node opens its details on the right: original question, recorded answer, reasoning, what remains open and linked notes. On the left, the node and its neighbours stay bright; the rest fade out:
+![Selected question](docs/example-math-graph-detail.png)
 
-![Selected node](docs/example-math-graph-detail.png)
-
-The grounds layer starts collapsed. Turned on, it adds 29 grounds and 37 references:
-
-![Graph with grounds on](docs/example-math-graph-grounds.png)
-
-[Build your own offline graph and notes](examples/atlas/README.md) · [Math example](docs/EXAMPLE-graph.en.md)
-
-Course and exam plugins can keep their own chapters, levels, progress and grades. Inquiry records the learning that occurs along the way. Compatibility with a particular plugin combination needs testing.
+![Grounds and their uses](docs/example-math-graph-grounds.png)
 
 ## Install
 

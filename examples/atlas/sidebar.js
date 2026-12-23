@@ -1,5 +1,5 @@
 // Controls for an existing snapshot. Keep group state in the viewer.
-function atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,hints,showHints,
+function atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,hints,showHints,curated,
   groups,hidden,usage,uses,group,auto,layer,shared,local,focus,toggleGroup}) {
     set('brand',t('问学','Inquiry')+' · Atlas')
     set('count',(data.sample?t('虚构示例','Sample'):t('只读快照','Read-only'))+
@@ -18,7 +18,12 @@ function atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,
     $('mode').replaceChildren(...modes().map((s,i)=>new Option(s,i)))
     $('mode').value=mode
     const basis=$('basis')
-    basis.hidden=!questions.some(q=>q.group&&q.group!==q.tags[0])
+    $('editorial').hidden=!data.editorial
+    if(data.editorial){
+      set('editorial',(curated?'✓ ':'')+t('Agent 编注','Agent interpretation')+' · '+data.editorial.links.length+t(' 条关联',' links'))
+      pressed('editorial',curated)
+    }
+    basis.hidden=curated||!questions.some(q=>q.group&&q.group!==q.tags[0])
     basis.setAttribute('aria-label',t('归组方式','Group by'))
     basis.replaceChildren(new Option(t('自动细分','Subtopics'),'1'),new Option(t('首个标签','First tag'),'0'))
     basis.value=auto?'1':'0'
@@ -54,6 +59,7 @@ function atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,
       const row=el(legend,'div')
       el(row,'i',null,style);el(row,'span',text)
     }
+    if(curated)el(legend,'small',t('青色点线是 Agent 的解释，点节点查看理由。','Teal dots show agent interpretations. Select a node for reasons.'))
     if(hints.length)el(legend,'small',t('紫色点线仅提示同会话中相近的记录，不能确认追问。','Dotted purple links suggest nearby questions in a session.'))
     el(legend,'small',t('？候选或暂无解释　◆ 根据','? Candidate or no line   ◆ Ground'))
 }

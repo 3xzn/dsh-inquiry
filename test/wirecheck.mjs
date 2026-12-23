@@ -38,6 +38,7 @@ export function boundContextSummary(text) {
 for (const file of JSON.parse(readFileSync(join(packageRoot,'package.json'),'utf8')).files) {
   if (file.endsWith('.js')) cpSync(join(packageRoot,file), join(root,file))
 }
+cpSync(join(packageRoot,'examples','atlas'), join(root,'examples','atlas'), {recursive:true})
 for (const guide of ['PRACTICE.md','PRACTICE.en.md','AGENT.md','AGENT.en.md','COMPANIONS.md','COMPANIONS.en.md']) {
   cpSync(join(packageRoot,'docs',guide), join(root,'docs',guide))
 }

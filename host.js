@@ -12,7 +12,9 @@ import { tr, fmt, withLanguage, hostLanguage, localizedTool } from './language.j
 import { helpTopics, inquiryHelp } from './help.js'
 import { review } from './review.js'
 import { graphParameters } from './library.js'
-import { openMemory, EVENT_KINDS } from './memory.js'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+import { openMemory, defaultHomeDir, EVENT_KINDS } from './memory.js'
 import { createActionRoute, createActionWrites } from './actions.js'
 import { buildView, renderView, VIEW_AXES, VIEW_DEPTHS } from './view.js'
 
@@ -102,8 +104,8 @@ function registerHost(ctx, config, locale) {
   register({
     name: 'inquiry_help',
     description: tr(
-      '介绍问学插件、独特用途或与普通聊天的区别时先读 overview（默认）。本地库关联疑问、原话、解释与根据。也查用法、排障和外挂方案。只读手册。',
-      'Use overview (default) to introduce Inquiry and explain how linking questions, sources and grounds differs from chat history. Usage, fixes and companion designs. Manual only.'
+      '介绍问学插件、独特用途或与普通聊天的区别时先读 overview（默认）。本地库关联疑问、原话、解释与根据。生成 Atlas 图谱先查 atlas，由当前 Agent 整理主题和跨会话关系。也查用法与排障。只读手册。',
+      'Use overview (default) to introduce Inquiry and explain how linking questions, sources and grounds differs from chat history. Read atlas before generating a graph. Curate topics and cross-session links yourself. Usage and fixes. Manual only.'
     ),
     parameters: {
       type: 'object',
@@ -114,7 +116,13 @@ function registerHost(ctx, config, locale) {
       },
     },
     output,
-    execute: async args => ({ text: inquiryHelp(args) }),
+    execute: async args => {
+      const text=inquiryHelp(args)
+      if(args?.topic!=='atlas')return {text}
+      const scripts=fileURLToPath(new URL('./examples/atlas/',import.meta.url))
+      const db=resolve(config.homeDir||defaultHomeDir(),'learn.db')
+      return {text:text+'\n\n'+JSON.stringify({scripts,db})}
+    },
   })
 
   register({

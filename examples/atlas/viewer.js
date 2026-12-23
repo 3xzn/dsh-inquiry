@@ -2,6 +2,11 @@
   const $=id=>document.getElementById(id)
   const data=JSON.parse($('data').textContent)
   const {questions,grounds,relations:recorded,hints=[]}=data
+  const editorial=data.editorial
+  let curated=!!editorial
+  const edit=n=>curated?editorial.nodes[n.id]:undefined
+  const pair=e=>JSON.stringify([e.from,e.to].sort())
+  const interpreted=new Set(editorial?.links.map(pair))
   let relations=recorded,auto=true,showHints=true,shared=false
   const nodes=new Map([...questions,...grounds].map(n=>[n.id,n]))
   const uses=new Map(grounds.map(g=>[g.id,[]]))
@@ -13,7 +18,7 @@
     subsumes:'收编',supersedes:'修订',via_answer:'追问同一回答，疑问待核对',
     confirmed:'本人理解',rejected:'本人不理解',proposed:'未确认',open:'未决',
     refuted:'已反驳',superseded:'已取代',active:'在用',he_asked:'本人发问',reconstructed:'候选，待核对'}
-  const label=k=>k==='object_hint'?t('语境提到先前对象 · 候选','Object mentioned · candidate')
+  const label=k=>k==='agent_hint'?t('Agent 编注','Agent interpretation'):k==='object_hint'?t('语境提到先前对象 · 候选','Object mentioned · candidate')
     :k==='session_hint'?t('同会话近时同标签 · 候选','Nearby, same tag · candidate')
     :k==='context_hint'?t('同会话语境 · 候选','Context · candidate')
     :k==='via_answer'?t(kinds[k],'Via reply · verify question')
@@ -22,7 +27,7 @@
   const lookup=id=>nodes.get(id)
   let origin,focus,local=false,layer=!relations.some(e=>e.from!==e.to)&&grounds.length>0,dark=false,visible=[],links=[]
   const palette=['#4173e6','#8960d8','#149b82','#dc8650','#ce537e','#258cb2','#77863b','#627189','#aa7144','#337681']
-  const group=q=>(auto&&(en?q.groupEn||q.group:q.group))||q.tags[0]||''
+  const group=q=>edit(q)?.topic||(auto&&(en?q.groupEn||q.group:q.group))||q.tags[0]||''
   const groups=new Map(),hidden=new Set()
   function regroup(){
     groups.clear()
@@ -34,7 +39,7 @@
   }
   const color=n=>n.lines?groups.get(group(n)).color:['refuted','superseded'].includes(n.status)?'#cd4f49':'#d69629'
   const short=n=>{
-    const text=(n.title||n.text).replace(/\s+/g,' ').trim()
+    const text=(edit(n)?.title||n.title||n.text).replace(/\s+/g,' ').trim()
     let w=0,s=''
     for(const c of text){w+=c.codePointAt(0)>255?2:1;if(w>(n.lines?25:17))return n.lines?Array.from(s).slice(0,-2).join('')+'…'+Array.from(text).slice(-2).join(''):s+'…';s+=c}
     return s
@@ -114,7 +119,7 @@
       grounds.filter(g=>new Set(uses.get(g.id).map(x=>x.q.id)).size>1),grounds][mode]
     const terms=$('search').value.toLowerCase().trim().split(/\s+/)
     return root.filter(n=>{
-      const s=[n.text,n.title,n.object,n.group,n.groupEn,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
+      const s=[edit(n)?.title,edit(n)?.topic,n.text,n.title,n.object,n.group,n.groupEn,n.id,n.quote,n.intent,n.open,n.source,...(n.tags||[]),
         ...(n.lines||[]).flatMap(l=>[l.id,l.answer,l.result,l.reason,l.open,...l.grounds.map(g=>lookup(g.id)?.text)])].join(' ').toLowerCase()
       return terms.every(word=>s.includes(word))
     })
@@ -170,8 +175,8 @@
       if(seen.has(key))continue
       seen.add(key)
       const name=e.kind==='uses'?t('引用','Uses'):label(e.kind)
-      paths.push({...e,name:e.kind==='via_answer'?t('待核对','Verify'):name.replaceAll('_',' '),description:short(lookup(e.from))+' → '+short(lookup(e.to))+'\n'+name+(e.note?' · '+e.note:''),
-        style:e.kind.endsWith('_hint')?'clue':e.kind==='uses'?'use':e.kind==='via_answer'?'via':e.kind==='follows'?'direct':'lineLink'})
+      paths.push({...e,name:e.kind==='via_answer'?t('待核对','Verify'):name.replaceAll('_',' '),description:short(lookup(e.from))+(e.kind.endsWith('_hint')?' ⋯ ':' → ')+short(lookup(e.to))+'\n'+name+(e.note?' · '+e.note:''),
+        style:e.kind==='agent_hint'?'editorial':e.kind.endsWith('_hint')?'clue':e.kind==='uses'?'use':e.kind==='via_answer'?'via':e.kind==='follows'?'direct':'lineLink'})
     }
     map.show(items,paths,focus?.id)
     $('empty').hidden=!!visible.length
@@ -184,6 +189,16 @@
     el(box,'small',caption(n))
     el(box,'h1',n.text)
     if(n.object)el(box,'small',n.object)
+    const notes=relations.filter(e=>e.kind==='agent_hint'&&(e.from===n.id||e.to===n.id))
+    if(edit(n)||notes.length){
+      const note=el(box,'div',null,'editorNote')
+      el(note,'b',[label('agent_hint'),edit(n)?.topic,edit(n)?.title].filter(Boolean).join(' · '))
+      for(const e of notes){
+        const other=lookup(e.from===n.id?e.to:e.from)
+        const link=jump(note,other,short(other))
+        link.lastChild.textContent=e.note
+      }
+    }
     const toggle=el(box,'button',local?t('↗ 展开全图','↗ Overview'):t('◎ 只看相邻节点','◎ Neighborhood'),'nearby')
     toggle.onclick=()=>{origin=null;local=!local;render()}
     const path=el(box,'button',origin?t('结束寻路','End route'):t('从这里找路径','Trace from here'),'nearby')
@@ -238,7 +253,7 @@
       field(p,t('未决','Open'),l.open,'warn')
       el(p,'small',t('回答编号 ','Reply ID ')+l.answer)
     }
-    const relatedLinks=relations.filter(r=>[r.from,r.to].includes(n.id))
+    const relatedLinks=relations.filter(r=>r.kind!=='agent_hint'&&[r.from,r.to].includes(n.id))
     if(relatedLinks.length)el(box,'h2',t('关系与出处','Relations and sources'))
     for(const r of relatedLinks){
       jump(box,lookup(n.id===r.from?r.to:r.from),(r.kind.endsWith('_hint')?'⋯ ':n.id===r.from?'→ ':'← ')+label(r.kind))
@@ -258,9 +273,10 @@
   }
   function render(rebuild=true){
     document.documentElement.lang=en?'en':'zh'
-    relations=showHints?recorded.concat(hints):recorded
+    const visibleHints=curated?hints.filter(e=>!interpreted.has(pair(e))):hints
+    relations=recorded.concat(curated?editorial.links:[],showHints?visibleHints:[])
     regroup()
-    atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,hints,showHints,
+    atlasSidebar({$,t,el,set,modes,pressed,data,questions,recorded,grounds,hints:visibleHints,showHints,curated,
       groups,hidden,usage,uses,group,auto,layer,shared,local,focus,toggleGroup})
     $('drawer').hidden=!focus
     if(rebuild)project()
@@ -281,8 +297,9 @@
     set('hint',matchMedia('(max-width:720px)').matches?t('点节点查看 · 双指缩放 · 拖动平移','Tap a node · Pinch to zoom · Drag to pan'):
       t('拖动节点固定 · 双击释放 · 滚轮缩放 · 拖动空白平移 · Esc 退出','Drag to pin · Double-click to release · Scroll to zoom · Drag canvas to pan · Esc to close'))
   }
+  $('editorial').onclick=()=>{curated=!curated;hidden.clear();render()}
   $('hints').onclick=()=>{showHints=!showHints;render()}
-  $('basis').onchange=()=>{auto=!auto;hidden.clear();render()}
+  $('basis').onchange=()=>{auto=$('basis').value==='1';hidden.clear();render()}
   $('lang').onclick=()=>{
     const keep=questions.filter(q=>hidden.has(group(q)))
     en=!en;hidden.clear()

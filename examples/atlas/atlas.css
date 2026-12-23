@@ -148,3 +148,9 @@ article button small,#list button small{font-size:11px;margin-bottom:3px}
   .dense h2{margin-bottom:5px}
   .dense .chip{padding:3px 9px}
 }
+
+#editorial{width:100%;margin-bottom:8px;font-size:13px}
+#editorial[aria-pressed=true],.editorNote{background:color-mix(in srgb,#14ae99 10%,var(--paper));border:1px solid #249d90}
+.editorNote{margin:10px 0;border-radius:9px;padding:10px;font-size:13px}
+.editorNote button{border-left-color:#249d90;margin-bottom:0}
+.edge.editorial{stroke:#159789;stroke-width:2.4;stroke-dasharray:8 4 2 4}

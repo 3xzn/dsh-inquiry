@@ -1,4 +1,5 @@
 import { organize } from '../examples/atlas/organize.mjs'
+import { brief, curate } from '../examples/atlas/curate.mjs'
 import { save } from '../examples/atlas/export.mjs'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -145,6 +146,21 @@ try{
     await p.click('#lang')
     await p.selectOption('#basis','1')
     assert.match(await p.locator('#chips').innerText(),/Formal language/)
+    const raw={version:1,questions,relations,hints,grounds:[]}
+    const curated=curate(raw,{snapshot:brief(raw).snapshot,topics:{Q001:'Merged'},
+      titles:{Q001:'Reworded'},links:[{from:'Q001',to:'Q003',note:'Confirm scope.'}]})
+    await p.goto(pathToFileURL(save(curated,join(tmp,'edited'),'en')).href)
+    assert.equal(await p.locator('.edge.editorial').count(),1)
+    assert.equal(await p.locator('.edge.clue').count(),1)
+    assert.match(await p.locator('#chips').innerText(),/Merged/)
+    await p.locator('[data-id=q0] .dot').click()
+    assert.match(await p.locator('.editorNote').innerText(),/Confirm scope/)
+    await p.locator('.editorNote button').click()
+    assert.match(p.url(),/#q2$/)
+    await p.click('#editorial')
+    assert.equal(await p.locator('.editorNote,.edge.editorial').count(),0)
+    assert.equal(await p.locator('.edge.clue').count(),2)
+    assert.doesNotMatch(await p.locator('#chips').innerText(),/Merged/)
     for(const n of [1,300]){
       const d={version:1,more:true,questions:[],grounds:[],relations:[]}
       for(let i=0;i<n;i++){

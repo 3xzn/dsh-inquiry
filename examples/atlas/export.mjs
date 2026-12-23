@@ -49,7 +49,11 @@ export function collect(graph, scope, max=60) {
     if (!g) throw Error('Missing ground. Retry with a stable snapshot.')
     grounds.push({id,text:g.data.content,source:g.data.source,status:g.status})
   }
+  // Local aliases distinguish sessions without exporting their identifiers.
+  const sessions=new Map()
+  for(const q of items)if(q.sessionId&&!sessions.has(q.sessionId))sessions.set(q.sessionId,'S'+(sessions.size+1))
   const questions=items.map(q=>({
+    session:sessions.get(q.sessionId),
     id:q.id,text:q.data.question||q.label,tags:q.domains,source:q.data.source_kind,
     quote:q.data.quote,intent:q.data.intent,open:q.data.open,
     lines:[...lines.values()].filter(l=>l.data.question_id===q.id).map(l=>({
@@ -96,8 +100,12 @@ export function save(data,out,lang='zh') {
   const link=id=>'[['+names.get(id)+']]'
   const index=['# '+t('疑问索引','Questions'),data.more?t('仅部分结果','Partial selection'):'']
   for(const q of data.questions){
-    index.push('- '+link(q.id)+' '+literal(q.text))
+    const edit=data.editorial?.nodes[q.id]
+    const annotation=[edit?.topic,edit?.title].filter(Boolean).map(literal).join(' · ')
+    const credit=t('Agent 编注','Agent interpretation')
+    index.push('- '+link(q.id)+' '+literal(q.text)+(annotation?' · '+credit+' · '+annotation:''))
     const body=['# '+literal(q.text),literal(q.id)+' · '+literal(q.source),q.tags.map(literal).join(' · ')]
+    if(annotation)body.push(credit+' · '+annotation)
     for(const value of [q.quote,q.intent,q.open]) if(value) body.push(literal(value))
     if(!q.lines.length) body.push(t('暂无解释记录','No recorded explanation'))
     const related=new Set()
@@ -113,6 +121,8 @@ export function save(data,out,lang='zh') {
     }
     for(const e of data.relations) if([e.from,e.to].includes(q.id))
       related.add([link(e.from),'→',link(e.to),literal(e.kind),literal(e.note)].join(' '))
+    for(const e of data.editorial?.links||[])if([e.from,e.to].includes(q.id))
+      related.add(credit+' · '+link(q.id===e.from?e.to:e.from)+' · '+literal(e.note))
     write('notes/'+names.get(q.id)+'.md',[...body,...related].join('\n\n')+'\n')
   }
   write('notes/Index.md',index.join('\n')+'\n')

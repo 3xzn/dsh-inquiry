@@ -1,4 +1,13 @@
-# What we still need to learn
+# Development after v1.6.0 · 下一阶段
+
+v1.6.0 是现阶段计划中的最后一次核心功能更新。保留维护、修复与兼容性工作。以下是方向，具体项目的兼容性以实测为准。
+
+- **项目兼容。** 优先验证不同 DSH 宿主、dsh-Go 和课程、考试类插件的协作，检查会话切换、学习进度与记录边界。
+- **外挂项目与插件。** 以 Atlas 为实例，让独立工具按需读取疑问、解释和根据，探索不同的复习方式、关系图和笔记工作流。外部编注与学习者的原记录分开保存。
+
+The core enters maintenance after the last planned feature release of this phase. The next priorities are interoperability across DSH hosts, dsh-Go and course or exam plugins, and independent companions for review, graph exploration and linked notes. Compatibility claims require testing each combination. Keep interpretations separate from learner records.
+
+## What we still need to learn
 
 Inquiry gives learners room to change direction. The next question is whether the AI can follow those changes without turning a past success into a rule. The [statement of intent](INTENT.md) describes the commitments behind this work. The [changelog](../CHANGELOG.md) records what has shipped.
 
