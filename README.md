@@ -148,15 +148,13 @@ The earlier [math exploration](docs/EXAMPLE-graph.en.md) grouped 19 questions in
 
 Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4 and host Node.js ≥ 22.13 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
 
-Install directly in DSH.
+**Markets** · Search dsh-market, DSH Market Pro or [dshfind](https://dshfind.com/en/plugins/3xzn/dsh-inquiry) for `dsh-inquiry` by **3xzn**.
 
-- **Plugins** → **Add plugin** → enter `github:3xzn/dsh-inquiry` → **Install**.
-- Or ask a Standard agent. *Use `plugin_manager` `install_bundle` with `target` `github:3xzn/dsh-inquiry`, then check Inquiry is enabled.*
-- For a local clone, enter its absolute path.
+**dsh-Go 2.3.0** · On your chat host, open **Plugin Market → Community → DSH Market Pro** or **dshfind**. Search `dsh-inquiry` and tap **Install**. With a native bridge, use **Inquiry → Recent** or **Inquiry · Review** on a reply.
 
-Click **Enable now** or restart DSH if prompted. Start a session in **求索模式 · Inquiry**.
+**Manual** · **Plugins → Add plugin** → `github:3xzn/dsh-inquiry` or an absolute local path → **Install**.
 
-On dsh-Go, choose **Inquiry · Review** on a reply or open **Inquiry → Recent**. Mark each explanation, undo a choice or rate the whole reply.
+Enable, restart if prompted and start a new **求索模式 · Inquiry** session.
 
 [dsh-Go](docs/GO.en.md) · [Installation help and settings](docs/GUIDE.en.md) · [Implementation](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 

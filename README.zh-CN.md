@@ -150,15 +150,13 @@ $$
 
 需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，Node.js ≥ 22.13（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-在 DSH 里安装
+**插件市场** · 问学已在 dsh-market、DSH Market Pro 和 [dshfind](https://dshfind.com/en/plugins/3xzn/dsh-inquiry) 上线。搜索 `dsh-inquiry`，核对作者 **3xzn**。
 
-- **插件** → **添加插件** → 输入 `github:3xzn/dsh-inquiry` → **安装**。
-- 也可以在标准模式下发送*用 `plugin_manager` 的 `install_bundle` 安装，`target` 用 `github:3xzn/dsh-inquiry`，确认已启用。*
-- 本地副本可用绝对路径。
+**dsh-Go** · 已适配 2.3.0 原生面板、状态条和回答菜单。在对话主机上打开 **插件市场 → 社区**，选 **DSH Market Pro** 或 **dshfind**，搜索 `dsh-inquiry`，点 **安装**。支持原生桥接时，可从 **问学 → 最近** 或回答菜单 **问学 · 确认** 逐条标记理解。
 
-按提示点 **立即启用** 或重启 DSH，新建会话选择 **求索模式 · Inquiry**。
+**手动安装** · **插件 → 添加插件** → 输入 `github:3xzn/dsh-inquiry` 或本地绝对路径 → **安装**。
 
-手机上可从回答菜单选 **问学 · 确认**，或在 **问学 → 最近** 点开解释，直接标记理解、撤回或评价回答。
+启用后按提示重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 
 [dsh-Go](docs/GO.md) · [安装排障与配置](docs/GUIDE.md) · [数据与行为](docs/DETAIL.md) · [版本记录](CHANGELOG.md)
 
