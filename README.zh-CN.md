@@ -12,8 +12,8 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.6.1](https://img.shields.io/badge/version-1.6.1-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-916-126555)](.github/workflows/ci.yml)
+[![Version 1.6.2](https://img.shields.io/badge/version-1.6.2-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-931-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
@@ -194,6 +194,6 @@ $$
 
 能把一问带到下一次会话，和下一次真的教得更好，中间还有距离。一次有效的提示会不会变成以后处处套用的习惯？换一个领域，AI 能否说清原来的办法为何恰好在这里失效？一个人既想赶上考试，也想追究某个概念的来历，怎样兼顾？这些都是问学还要在实际使用中检验的事。
 
-运行 `npm test` 可执行十组常规测试，全量 916 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
+运行 `npm test` 可执行十组常规测试，全量 931 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
 [设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)

@@ -10,8 +10,8 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.6.1](https://img.shields.io/badge/version-1.6.1-126555)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-916-126555)](.github/workflows/ci.yml)
+[![Version 1.6.2](https://img.shields.io/badge/version-1.6.2-126555)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-931-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
@@ -192,6 +192,6 @@ Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [compani
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for ten suites with 916 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for ten suites with 931 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

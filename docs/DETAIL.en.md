@@ -10,7 +10,7 @@ A portrait collects a learner’s own words, contextual observations, boundaries
 
 A teaching case pairs the content with the approach tried, conditions, response and outcome. “A hint worked” has little value on its own. “Once I had decided to factor, asking which term was missing let me finish unaided” tells a future tutor when that hint might be useful. Cases without conditions or outcomes remain available for manual inspection.
 
-At the start of an Inquiry session, the preset supplies a portrait and up to five relevant cases. A recognized topic change can bring in other cases. An explicit request to resume can surface up to three questions you asked. Candidates may contain attempts, hints, reactions and gaps. Verify which question you meant. A fresh start can suppress these suggestions while leaving communication preferences active.
+At the start of an Inquiry session, the preset supplies a portrait and up to five relevant cases. An unknown topic gets only global portrait entries and language preferences. A recognized topic change can add topic-specific entries and cases, even when resuming a question. Portrait categories share a 2,400-character default budget. Only whole entries are included. Omitted entries remain in the library. An explicit request to resume can surface up to three questions you asked. Candidates may contain attempts, hints, reactions and gaps. Verify which question you meant. A fresh start can suppress these suggestions while leaving communication preferences active.
 
 The protocol gives you control over a course, exam plan or detour. Another plugin can manage chapters and grades. Inquiry can preserve the circumstances in which an explanation helped. Integrations with individual plugins need testing.
 

@@ -2,6 +2,12 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.6.2] — 2026-12-25
+
+- When the first question has no recognized topic, recall only global portrait entries and language preferences. Manual browsing still includes all topics.
+- On topic changes, bring in relevant portrait entries even without a teaching case or when resuming an earlier question.
+- Share the portrait budget across categories, keep entries whole and return only the IDs of displayed entries. No database migration is required.
+
 ## [1.6.1] — 2026-12-23
 
 - Review individual explanations and rate a saved reply in dsh-Go's native message menu or the Recent panel. Undo either choice independently. Stale taps cannot overwrite a newer selection.

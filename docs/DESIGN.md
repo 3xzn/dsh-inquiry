@@ -43,7 +43,7 @@ A `methods` entry binds the content, approach, conditions, response and outcome 
 
 ## 5 What the next session receives
 
-The first turn receives the current portrait and up to five relevant teaching cases. A topic change can bring in additional cases. An explicit request to resume can add up to three prior questions from the learner. Matching uses text, unresolved status and recency. The agent can query utterances and observations separately. Absence of a record says little about ability.
+The first turn receives the current portrait and up to five relevant teaching cases. When no topic is recognized, automatic portrait selection keeps global entries and language preferences. Manual browsing can still span topics. A recognized topic change can add scoped portrait entries and cases together. Each portrait category gets an equal initial share of the available space, then unused space is redistributed. Only complete displayed entries contribute portrait IDs. An explicit request to resume can add up to three prior questions from the learner. Matching uses text, unresolved status and recency. The agent can query utterances and observations separately. Absence of a record says little about ability.
 
 ### The learning view and other readers
 

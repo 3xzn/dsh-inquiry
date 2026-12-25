@@ -7,6 +7,29 @@ v1.6.0 是问学近期最后一次功能更新。因为还有其他事情要忙�
 
 v1.6.0 is the last feature update for a while. Other commitments mean I’ll be shipping maintenance updates only for now. When feature work resumes, I plan to focus on interoperability across DSH hosts, dsh-Go and course or exam plugins, and on independent companions for review, graph exploration and linked notes. Compatibility claims require testing each combination. Keep interpretations separate from learner records.
 
+## 待讨论的方向 · P1–P3
+
+这里的编号只用于安排讨论，不承诺版本或交付顺序。问学负责把疑问、原话、尝试、解释、根据和本人反馈组织成可追溯的记录。先从 [Atlas](../examples/atlas/README.md) 这样的外部工具需要回答的问题出发，再决定底层还缺哪些数据和接口。
+
+### P1 · 学习者如何控制记录与调用
+
+- **暂不记录。** 仍要接着原来的问题学，但这段谈话不想入库，怎样让当轮写入、批量记录和后续反思都遵守同一选择？完全不使用问学时直接切换预设，无需再设一套学习模式。
+- **画像与更正。** 本人说过什么，AI 从哪些片段作了哪些推断？讨论哪些观察只宜暂存，哪些要等本人认可，如何修正适用条件、标注反例和停止沿用旧判断。
+- **本轮参考。** 能否从实际提供给模型的条目回看出处、筛选原因和遗漏情况？区分提供给模型的材料与模型实际采用的依据。
+- **共享范围。** 保留跨项目接续的价值。讨论哪些记录适合按学科、工作区或学习库限定，以及外部工具怎样沿用用户选择的范围。
+
+### P2 · 用外部调用和真实环境检验记录
+
+- **Atlas 能还原什么？** 用一组跨会话、引用同一根据的疑问，比较原始导出和编注后的图。能否追到具体尝试、解释和未决处，区分本人原话与外部推断？更正一条根据后再次导出，检查哪些联系需要重审。记录缺失的字段和关系，再决定是否扩展接口。
+- **首次使用。** 分开验证安装是否成功和长期积累能支持什么。可用现有 Atlas 样例展示记录结构，暂不把短时跨会话复述当作价值验收。
+- **宿主与维护。** 在干净环境验证安装、反复启停、移除、升级与备份恢复。实测 dsh-Go 的逐条确认、撤回和桥接缺失时的行为。讨论是否需要只显示运行状态和异常原因的诊断入口。
+- **工程验证。** 检查重载后监听、连接和订阅能否回到基线，测量大库召回耗时与重复上下文。用回归测试约束后续模块拆分。
+
+### P3 · 记录能支持哪些研究
+
+- **教学方法的适用条件。** 同一种提示在哪次尝试有效，换了条件后又在哪里失效？能否保留反例，避免一段局部观察长期左右后续教学？
+- **独立思考能否从这些材料中判断？** 一次尝试、接受的提示和本人反馈可以查证，长期能力变化还涉及任务难度、先前经验和观察条件。是否应由外部研究工具另行解释，留待讨论。现阶段不新增能力评分、长期能力画像或自动推断任务。
+
 ## What we still need to learn
 
 Inquiry gives learners room to change direction. The next question is whether the AI can follow those changes without turning a past success into a rule. The [statement of intent](INTENT.md) describes the commitments behind this work. The [changelog](../CHANGELOG.md) records what has shipped.

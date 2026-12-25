@@ -51,6 +51,23 @@ try {
   check('unrelated turn does not resume',!m.buildInjection({text:'今天听点音乐',sid:'third'}).ids.includes(line.id))
   check('negative instruction suppresses recall',!m.buildInjection({text:'不要引用上次，重新开始',sid:'other'}).ids.includes(line.id))
   check('explicit return later in the session',m.buildInjection({text:'接着上次的音乐问题',sid:'third'}).kind==='resume')
+  const os=m.recordPortrait({kind:'boundary',topic:'操作系统',content:'先画页表'})
+  const lang=m.recordPortrait({kind:'language',topic:'术语',content:'保留英文术语'})
+  const global=m.recordPortrait({kind:'goal',content:'从实例入手'})
+  const start=m.buildInjection({sid:'shift',text:'我想学数学分析的一致连续'})
+  check('unknown topic excludes scoped boundaries',!start.text.includes(os.content) && !start.ids.includes(os.id))
+  check('unknown topic retains shared goals and language',start.ids.includes(global.id) && start.ids.includes(lang.id))
+  check('manual browse still includes scoped rows',m.portraitView().ids.includes(os.id))
+  const math=m.recordPortrait({kind:'goal',topic:'数学分析',content:'理解极限'})
+  const known=m.buildInjection({sid:'known',text:'我想学数学分析的一致连续'})
+  check('filtered IDs agree with displayed rows',known.ids.includes(math.id) && !known.ids.includes(os.id))
+  const shift=m.buildInjection({sid:'known',text:'换一个：操作系统里的虚拟内存'})
+  check('topic shift without cases supplies its boundary',shift?.kind==='topic-shift' && shift.text.includes(os.content))
+  check('shift excludes shared and previous rows',shift?.ids.length===1 && shift.ids[0]===os.id)
+  check('same topic stays quiet',m.buildInjection({sid:'known',text:'操作系统里的页表呢'})===null)
+  const music=m.recordPortrait({kind:'boundary',topic:'音乐',content:'先听再分析'})
+  const back=m.buildInjection({sid:'known',text:'接着上次的音乐问题'})
+  check('resume and topic shift coexist',back?.kind==='resume' && back.ids.includes(line.id) && back.ids.includes(music.id))
   const alternative=m.recordLine({questionId:q.id,answerEventId:a.id,status:'open',connection:'第二个解释'})
   feedback('confirmed',alternative.id)
   check('adopted alternative suppresses repeated rejection',!m.openQuestions().ids.includes(line.id))
@@ -97,6 +114,21 @@ try {
   m.forgetAll('DELETE-ALL')
   check('wipe includes history',m.stats().rows.every(r=>r.count===0))
   m.close()
+  const crowded=openMemory({homeDir:join(homeDir,'crowded')})
+  try {
+    const lang=crowded.recordPortrait({kind:'language',content:'保留术语原文'})
+    const boundaries=Array.from({length:6},(_,i)=>crowded.recordPortrait({
+      kind:'boundary',content:'长约束'+i+'甲'.repeat(790)+'结束'+i,
+    }))
+    for(const maxChars of [500,2400]) {
+      const p=crowded.portraitView({maxChars})
+      check('hard portrait budget '+maxChars,p.text.length<=maxChars)
+      check('language survives crowded boundaries '+maxChars,p.ids.includes(lang.id) && p.text.includes(lang.content))
+      check('only complete visible rows contribute IDs '+maxChars,boundaries.every((b,i)=>
+        p.ids.includes(b.id)===p.text.includes(b.content) && p.text.includes('长约束'+i)===p.text.includes(b.content)))
+    }
+    check('spare budget fits two long rows',crowded.portraitView().ids.length===3)
+  } finally { crowded.close() }
   const future=new DatabaseSync(dbPath)
   future.exec('PRAGMA user_version = 999')
   future.close()

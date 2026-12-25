@@ -229,7 +229,7 @@ function injectionMessage(block) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: block.kind === 'resume' ? tr('接续候选 · 按当下意向核对', "Possible starting points · Check the current intent") : boundContextSummary(fmt("话题切到「{}」：补一次形式案例（不是规则）", "Topic changed to “{}”. Consider these past approaches in context.", block.topic)),
+      summary: block.kind === 'resume' ? tr('接续候选 · 按当下意向核对', "Possible starting points · Check the current intent") : boundContextSummary(fmt("话题切到「{}」：补充相关画像或教学案例", "Topic changed to “{}”. Consider relevant portrait entries or teaching cases.", block.topic)),
     },
   })
 }

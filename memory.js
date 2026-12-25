@@ -1188,7 +1188,7 @@ export function openMemory(options = {}) {
     return `- ${head}（id=${e.id}）：${truncate(body, 220)}`
   }
 
-  function portraitView({ topic = '', maxChars = 2400 } = {}) {
+  function portraitView({ topic = '', maxChars = 2400, scope = 'browse' } = {}) {
     const allRows = activeRows('portrait')
     if (allRows.length === 0) {
       return {
@@ -1196,41 +1196,63 @@ export function openMemory(options = {}) {
         ids: [],
       }
     }
-    // 带 topic 的画像只在该主题下适用；topic 为空的是全局条目。视图里也要把 topic 标出来，
-    // 否则符号学的边界会在数学会话里被当成通用规则。language 是例外：语言偏好跨主题，
-    // 不能因为当前话题是哲学/符号学就把「正文全中文」这类画像滤掉。
-    const matchTopic = (r) => topic === '' || r.topic === '' || r.topic.includes(topic) || topic.includes(r.topic)
-    const rowsFor = (kind) => allRows.filter((r) => {
-      if (r.kind !== kind) return false
-      if (kind === 'language') return true
-      return matchTopic(r) || (kind === 'observation' && topic !== '' && r.content.includes(topic))
+    // 手动浏览可看所有主题。自动注入时，未识别主题只取全局项，切题只补局部项。
+    const visible = allRows.filter(r => {
+      if (!r.topic || r.kind === 'language') return scope !== 'shift'
+      if (!topic) return scope === 'browse'
+      return r.topic.includes(topic) || topic.includes(r.topic)
+        || (r.kind === 'observation' && r.content.includes(topic))
     })
-    const tag = (r) => (r.topic ? `（${r.topic}）` : '')
-    const sections = []
-    const add = (title, lines) => {
-      if (lines.length > 0) sections.push(`${title}\n${lines.join('\n')}`)
+    const weekAgo = now() - 7 * 86400000
+    const groups = [
+      ['boundary', tr('边界（不要做什么）', "Boundaries")],
+      ['goal', tr('目标', "Goals")],
+      ['state', tr('最近状态', "Recent circumstances"), 3],
+      ['language', tr('语言（他用或他拒的词）', "Language and terminology")],
+      ['self', tr('自我描述', "Self-description"), 6],
+      ['observation', tr('最近观察', "Recent observations"), 8],
+    ].map(([kind, title, limit]) => {
+      const rows = visible.filter(r => r.kind === kind && (kind !== 'state' || r.at >= weekAgo))
+        .slice(0, limit).map(r => {
+          const date = ['state', 'self', 'observation'].includes(kind) ? `[${iso(r.at)}] ` : ''
+          const tag = r.topic ? `（${r.topic}）` : ''
+          return { id: r.id, line: `- ${date}${tag}${r.content}` }
+        })
+      return { title, rows }
+    }).filter(g => g.rows.length)
+    if (!groups.length) {
+      return { text: tr('【学习者画像】\n没有匹配的画像。', '[Learner portrait]\nNo matching entries.'), ids: [] }
     }
-    add(tr('边界（不要做什么）', "Boundaries"), rowsFor('boundary').map((r) => `- ${tag(r)}${r.content}`))
-    add(tr('目标', "Goals"), rowsFor('goal').map((r) => `- ${tag(r)}${r.content}`))
-    add(tr('最近状态', "Recent circumstances"), rowsFor('state')
-      .filter((r) => now() - r.at <= 7 * 86400000)
-      .slice(0, 3)
-      .map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
-    add(tr('语言（他用或他拒的词）', "Language and terminology"), rowsFor('language').map((r) => `- ${tag(r)}${r.content}`))
-    add(tr('自我描述', "Self-description"), rowsFor('self').slice(0, 6).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
-    add(tr('最近观察', "Recent observations"), rowsFor('observation').slice(0, 8).map((r) => `- [${iso(r.at)}]${tag(r)} ${r.content}`))
-    if (sections.length === 0) {
-      return {
-        text: fmt("【学习者画像】\n没有与「{}」匹配的画像；按当前内容与人现定。", "[Learner portrait]\nNo match for “{}”. Adapt to the current learner and content.", topic),
-        ids: [],
+    const wrap = body => fmt("【学习者画像】\n这些是学习关系里的判断，不是他的属性；说不对就改。\n\n{}\n\n（来源分 self 与 observation；纠正＝新增一条并指向旧条，旧条不改。）", "[Learner portrait]\nThese judgments depend on context. Correct them when challenged.\n\n{}\n\nKeep self and observation distinct. Add corrections pointing to the old record and keep the original intact.", body)
+    // 先给各类均分可用空间，再共享余量。按完整条目计费，标题、日期和换行都计入。
+    const capacity = maxChars - wrap('').length
+    let remaining = capacity
+    const share = Math.floor(remaining / groups.length)
+    for (const pass of ['share', 'spare']) {
+      for (const group of groups) {
+        let available = pass === 'share' ? share : remaining
+        for (const row of group.rows) {
+          if (row.selected) continue
+          const cost = row.line.length + (group.started ? 1 : group.title.length + 1 + (remaining === capacity ? 0 : 2))
+          if (cost > available) continue
+          row.selected = true
+          group.started = true
+          remaining -= cost
+          available -= cost
+        }
       }
     }
-    const body = sections.join('\n\n')
-    const text = fmt("【学习者画像】\n这些是学习关系里的判断，不是他的属性；说不对就改。\n\n{}\n\n（来源分 self 与 observation；纠正＝新增一条并指向旧条，旧条不改。）", "[Learner portrait]\nThese judgments depend on context. Correct them when challenged.\n\n{}\n\nKeep self and observation distinct. Add corrections pointing to the old record and keep the original intact.", body)
-    return {
-      text: text.length > maxChars ? `${text.slice(0, maxChars)}…` : text,
-      ids: allRows.map((r) => r.id),
+    const ids = []
+    const sections = []
+    for (const group of groups) {
+      const picked = group.rows.filter(r => r.selected)
+      if (!picked.length) continue
+      ids.push(...picked.map(r => r.id))
+      sections.push([group.title, ...picked.map(r => r.line)].join('\n'))
     }
+    const text = ids.length ? wrap(sections.join('\n\n'))
+      : tr('画像条目超过本次预算。', 'No complete portrait entry fits the budget.')
+    return { text, ids }
   }
 
   function methodLine(m, brief = true) {
@@ -2036,7 +2058,7 @@ export function openMemory(options = {}) {
   }
 
   /**
-   * 首轮注入画像与形式案例，切换话题补案例，明确接续时另给候选。
+   * 首轮注入画像与形式案例，切换话题补该主题的画像与案例，明确接续时另给候选。
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
    * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift'|'resume', topic: string} | null}
    */
@@ -2048,7 +2070,7 @@ export function openMemory(options = {}) {
     const first = !state || state.firstInjectedAt === null
     const recalled = resume(text, topic)
     if (first) {
-      const p = portraitView({ topic })
+      const p = portraitView({ topic, scope: 'first' })
       const m = methodCases({ text })
       saveSession(sid, { workspace: cwd, topic, firstInjectedAt: now(), lastMessageKey: key })
       return {
@@ -2063,26 +2085,29 @@ export function openMemory(options = {}) {
         topic,
       }
     }
-    if (recalled) {
-      saveSession(sid, { topic: topic || state.topic, lastMessageKey: key })
-      return { ...recalled, sections: [{ name: tr('接续候选', "Possible starting points"), text: recalled.text }], kind: 'resume', topic }
-    }
-    if (topic !== '' && topic !== state.topic) {
-      const m = methodCases({ text, domains: [topic] })
-      saveSession(sid, { topic, lastMessageKey: key })
-      if (m.ids.length > 0) {
-        return {
-          text: m.text,
-          sections: [{ name: fmt("形式案例 · {}", "Teaching cases · {}", topic), text: m.text }],
-          ids: m.ids,
-          kind: 'topic-shift',
-          topic,
-        }
-      }
+    const shift = topic !== '' && topic !== state.topic
+    if (!shift && !recalled) {
+      saveSession(sid, { lastMessageKey: key })
       return null
     }
-    saveSession(sid, { lastMessageKey: key })
-    return null
+    const sections = []
+    const ids = []
+    function add(name, block) {
+      if (!block.ids.length) return
+      sections.push({ name, text: block.text })
+      ids.push(...block.ids)
+    }
+    if (shift) {
+      add(tr('学习者画像', 'Learner portrait'), portraitView({ topic, scope: 'shift' }))
+      add(fmt("形式案例 · {}", "Teaching cases · {}", topic), methodCases({ text, domains: [topic] }))
+    }
+    if (recalled) add(tr('接续候选', 'Possible starting points'), recalled)
+    saveSession(sid, { topic: topic || state.topic, lastMessageKey: key })
+    if (!sections.length) return null
+    return {
+      text: sections.map(s => s.text).join('\n\n'), sections, ids,
+      kind: recalled ? 'resume' : 'topic-shift', topic,
+    }
   }
 
   function stats() {
