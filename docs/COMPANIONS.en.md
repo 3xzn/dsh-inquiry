@@ -1,10 +1,14 @@
-# Companion projects for Inquiry · A guide for DSH agents
+# Inquiry Ecosystem Projects · A guide for DSH agents
 
 [中文](COMPANIONS.md) · [Agent guide](AGENT.en.md) · [API and code](LIBRARY.en.md) · [Worked example](EXAMPLE-graph.en.md)
 
 Start with the action someone wants to take. Each section is available via the `topic` argument of `inquiry_help`. Q, A, G and L stand for actual question, answer, ground and line IDs.
 
-## extensions · What a companion could feel like
+## extensions · What ecosystem projects can do
+
+Ecosystem projects can run independently or use Inquiry as their learning engine to access questions, explanations and grounds. Each project sets its own development and release schedule.
+
+Explain which features work on their own and which need data from Inquiry. For example, Atlas reads the Inquiry library to generate a personal graph. Once exported, the graph opens offline even on a device without Inquiry installed.
 
 **Available now.** Use Learning view and the tools to explore a topic across sessions, compare explanations, find unanswered questions or export selected notes. A separate reader can offer a canvas, synchronize with other materials or bring a custom practice routine to those records.
 
@@ -14,7 +18,7 @@ Start with the action someone wants to take. Each section is available via the `
 
 **Possible projects requiring development.** Start by asking which action would help the learner.
 
-| Experience | Data Inquiry provides | What the companion builds |
+| Experience | Data Inquiry provides | What the project builds |
 | --- | --- | --- |
 | Select a premise to see which conclusions might change | Ground status, `uses`, `explains` and revision edges | Reverse lookup, a review queue and a comparison with earlier reasoning |
 | Retry the step where you got stuck before revealing a hint | Pending items, attempts, reactions and sources | Staged reveal, review dates and reminders. Leave missing hints blank. |
@@ -72,4 +76,4 @@ For a usage question, explain the experience only. When asked to generate an Atl
 
 Graph v1 returns `nodes`, `edges`, `nextOffset` and `nextEdgeOffset`. `domain` matches any tag, `primaryDomain` only the grouping tag. Times are milliseconds, inclusive `from` and exclusive `to`. `query` accepts up to 16 terms. Node pages default to 25 and allow up to 100. For each node page, exhaust incident edges using `edgeOffset`, up to 500 per request. Then advance `offset` and reset the edge offset. Null ends each sequence. Deduplicate nodes by ID and edges by `[from,to,kind,ref]`. Fetch missing endpoints by ID or hide the edges.
 
-The graph excludes portraits, teaching cases, material paths, arbitrary SQL and generic writes. `detail:"full"` adds selected fields. Other modes can consult the dedicated portrait and method tools when appropriate. Store layout, bookmarks, progress and suggested edges in the companion. Use the Inquiry preset’s tools for authorized writes. Never confirm understanding on the learner’s behalf. A standalone HTML file cannot assume access to DSH’s same-origin routes. See [parameters and paging code](LIBRARY.en.md).
+The graph excludes portraits, teaching cases, material paths, arbitrary SQL and generic writes. `detail:"full"` adds selected fields. Other modes can consult the dedicated portrait and method tools when appropriate. Store layout, bookmarks, progress and suggested edges in the project’s own storage. Use the Inquiry preset’s tools for authorized writes. Never confirm understanding on the learner’s behalf. A standalone HTML file cannot assume access to DSH’s same-origin routes. See [parameters and paging code](LIBRARY.en.md).

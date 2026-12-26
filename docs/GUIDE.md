@@ -2,7 +2,7 @@
 
 [中文首页](../README.zh-CN.md) · [English guide](GUIDE.en.md) · [Data and privacy](../SECURITY.md)
 
-在任一模式里都可以问“请查问学手册，教我怎样找回一条解释的原回答，再说说能不能把相关问题画成可点击的图。”Agent 可用 `inquiry_help` 查[使用手册](AGENT.md)和[外挂设计手册](COMPANIONS.md)，无需打开个人库。
+在任一模式里都可以问“请查问学手册，教我怎样找回一条解释的原回答，再说说能不能把相关问题画成可点击的图。”Agent 可用 `inquiry_help` 查[使用手册](AGENT.md)和[生态项目设计手册](COMPANIONS.md)，无需打开个人库。
 
 ## 在 DSH 中开始
 

@@ -1,4 +1,4 @@
-**v1.6.0 是问学近期最后一次功能更新。** 接下来我还有其他事情要忙，所以近期只做维护更新，主要是修复问题、保持现有功能可用。等有时间继续开发，我想重点做问学与其他项目的兼容，以及基于问学学习库的外挂项目和插件。
+**v1.6.0 是问学近期最后一次功能更新。** 接下来我还有其他事情要忙，所以近期只做维护更新，主要是修复问题、保持现有功能可用。后续我想重点改善问学与其他项目的兼容性，发展生态项目。生态项目可以独立使用，也可以选择问学作为自己的学习内核。
 
 从 v1.3.0 到 v1.6.0，问学逐渐能帮你追踪一件事：**当初那个说不清的疑问，后来在别的会话里变成了什么？** 你可以先保留感到不对劲的那句原话，回头比较几次解释各自依赖的根据，再把散落的追问连成一张可以走的地图。
 
@@ -43,7 +43,7 @@
 
 ### v1.3.1 · 给 DSH Agent 的双语手册
 
-新增 `inquiry_help`，在各模式中按章查询教学、续学、核对来源、修正记录、导出笔记和开发外挂的方法。查手册无需打开个人学习库。
+新增 `inquiry_help`，在各模式中按章查询教学、续学、核对来源、修正记录、导出笔记和开发生态项目的方法。查手册无需打开个人学习库。
 
 ### v1.3.0 · 中英文适配
 
@@ -55,17 +55,17 @@
 
 ## English · Highlights from v1.3.0 through v1.6.0
 
-**v1.6.0 is the last feature update for a while.** I have other commitments, so I’ll be shipping maintenance updates only for the time being. When I return to feature work, I plan to focus on compatibility with other projects and on companion apps and plugins built around the learning library.
+**v1.6.0 is the last feature update for a while.** I have other commitments, so I’ll be shipping maintenance updates only for the time being. When feature work resumes, I plan to focus on compatibility and ecosystem projects. These projects can run independently or use Inquiry as their learning engine.
 
 Try asking DSH to map your analysis questions and explain whether the difficulty you had reading quantifiers resurfaced when you studied uniform continuity.
 
 - **v1.6.0 · Agent-curated Atlas.** The current DSH agent can group questions by intent, shorten titles and explain connections across sessions. Select either end of a teal link to inspect the reasoning. Toggle **Agent interpretation** to compare with the original records. Edits live in a new graph, JSON file and linked notes. Curation requires file access and Node.js. Reading the brief shares selected material with the session’s model provider. The export script also works locally without curation.
 - **v1.5.2 · Topics and evidence.** Atlas uses object titles, refines topic groups and compares layouts for small graphs. Toggle tentative session links separately or show only grounds shared by multiple questions.
 - **v1.5.1 · Explore the whole graph.** Search explanations, filter groups, inspect a neighborhood, trace a shortest path or follow a premise back to each use. Drag and pin nodes, pan, zoom, switch themes, copy local links and inspect details on mobile. Exported HTML stands alone offline.
-- **v1.5.0 · Asking, reflection and companions.** Turn a felt mismatch into an editable question while keeping the original words. Only the learner adopts the draft. Use `inquiry_review` across modes to compare open issues and trace shared or outdated grounds. The bundled Atlas exports a scoped graph, JSON and linked Markdown notes. dsh-Go gained a read-only review panel, editable continuation drafts and touch controls. Bridge tests used a simulator. Physical device verification remains open.
+- **v1.5.0 · Asking, reflection and ecosystem projects.** Turn a felt mismatch into an editable question while keeping the original words. Only the learner adopts the draft. Use `inquiry_review` across modes to compare open issues and trace shared or outdated grounds. The bundled Atlas exports a scoped graph, JSON and linked Markdown notes. dsh-Go gained a read-only review panel, editable continuation drafts and touch controls. Bridge tests used a simulator. Physical device verification remains open.
 - **v1.4.0 · Lower overhead.** `inquiry_batch` saves related records atomically. Reflection uses shorter prompts, narrower lookups and fewer repeated reply indexes while retaining the schedule, model and source checks. Agent introductions and installation troubleshooting also improved.
 - **v1.3.2 · Original replies.** Learning view renders Markdown, tables, code and TeX in AI replies, preserves the learner’s literal wording and falls back to plain text on older hosts.
-- **v1.3.1 · Bilingual agent manual.** `inquiry_help` provides guidance on teaching, resuming, checking sources, correcting records, exporting notes and building companions without opening a personal library.
+- **v1.3.1 · Bilingual agent manual.** `inquiry_help` provides guidance on teaching, resuming, checking sources, correcting records, exporting notes and building ecosystem projects without opening a personal library.
 - **v1.3.0 · English support.** English coverage expanded across the interface, teaching protocol, reflection, tools, commands and exports. Inquiry recognizes English resume and fresh-start requests, infers interdisciplinary tags and matches English tags case-insensitively while preserving original quotes and tags.
 
 [Installation and usage](https://github.com/3xzn/dsh-inquiry/blob/main/README.md#install) · [Atlas guide](https://github.com/3xzn/dsh-inquiry/blob/v1.6.0/examples/atlas/README.md) · [Roadmap](https://github.com/3xzn/dsh-inquiry/blob/main/docs/ROADMAP.md)

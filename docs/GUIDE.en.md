@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Data and behavior](DETAIL.en.md) · [中文](GUIDE.md)
 
-In any mode, try asking “Check the Inquiry manual. How can I find the original reply behind an explanation? Could I explore related questions on a clickable map?” With `inquiry_help` the agent can consult the [manual](AGENT.en.md) and [companion guide](COMPANIONS.en.md) without opening your library.
+In any mode, try asking “Check the Inquiry manual. How can I find the original reply behind an explanation? Could I explore related questions on a clickable map?” With `inquiry_help` the agent can consult the [manual](AGENT.en.md) and [guide to ecosystem projects](COMPANIONS.en.md) without opening your library.
 
 ## Your first conversation
 

@@ -18,7 +18,7 @@ All notable changes to this plugin. One section per release, newest first; publi
 
 - The current DSH agent can curate a scoped Atlas, including titles, topics and explained connections across sessions. Use `inquiry_help` topic `atlas` for the installed script paths and workflow.
 - Toggle the interpretation layer in the offline graph. Linked notes label agent interpretations separately. The original snapshot and library stay unchanged.
-- The core now moves into maintenance. Further development focuses on compatibility and standalone companions.
+- The core now moves into maintenance. Further development focuses on compatibility and ecosystem projects.
 
 ## [1.5.2] — 2026-12-23
 
@@ -34,7 +34,7 @@ All notable changes to this plugin. One section per release, newest first; publi
 
 ## [1.5.0] — 2026-12-23
 
-- Bundled Atlas, a working offline companion with a synthetic tuning example, scoped graph exporter and linked Markdown notes.
+- Bundled Atlas, a working offline graph viewer with a synthetic tuning example, scoped graph exporter and linked Markdown notes.
 - Added dsh-Go native contributions for compatible bridges, a read-only review panel, editable continuation drafts and touch-friendly web controls. Tested with a simulated bridge, pending physical device verification.
 - Added bilingual question coaching and an editable Learning view draft for inferred questions. Only the learner can adopt a suggestion.
 - Added `inquiry_review` across modes to organize question clusters, compare unresolved steps and trace shared or outdated grounds. No background task or schema change.
@@ -54,7 +54,7 @@ All notable changes to this plugin. One section per release, newest first; publi
 ## [1.3.1] — 2026-12-22
 
 - Added a bilingual manual for DSH agents. The new `inquiry_help` tool looks up individual sections in any mode without opening a learning library.
-- Documented how to teach, resume, check sources, correct records and export notes. The companion guide separates built-in experiences, a working export example and ideas for new viewers.
+- Documented how to teach, resume, check sources, correct records and export notes. The guide to ecosystem projects separates built-in experiences, a working export example and ideas for new viewers.
 - Added tests that run examples from the manual against a temporary library, including tracing a shared ground back to multiple questions. The database schema and graph protocol are unchanged.
 
 ## [1.3.0] — 2026-12-22

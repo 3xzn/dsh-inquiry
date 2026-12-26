@@ -3,13 +3,13 @@
 v1.6.0 是问学近期最后一次功能更新。因为还有其他事情要忙，近期我只做维护更新。以下是恢复功能开发后想优先做的事，具体项目的兼容性以实测为准。
 
 - **项目兼容。** 优先验证不同 DSH 宿主、dsh-Go 和课程、考试类插件的协作，检查会话切换、学习进度与记录边界。
-- **外挂项目与插件。** 以 Atlas 为实例，让独立工具按需读取疑问、解释和根据，探索不同的复习方式、关系图和笔记工作流。外部编注与学习者的原记录分开保存。
+- **生态项目。** 各项目可以独立使用、开发和发布，也可以选择问学作为自己的学习内核。以 Atlas 为例，项目可以按需读取问学保存的疑问、解释和根据，探索不同的复习方式、关系图和笔记工作流。外部编注与学习者的原记录分开保存。
 
-v1.6.0 is the last feature update for a while. Other commitments mean I’ll be shipping maintenance updates only for now. When feature work resumes, I plan to focus on interoperability across DSH hosts, dsh-Go and course or exam plugins, and on independent companions for review, graph exploration and linked notes. Compatibility claims require testing each combination. Keep interpretations separate from learner records.
+v1.6.0 is the last feature update for a while. Other commitments mean I’ll be shipping maintenance updates only for now. When feature work resumes, I plan to focus on interoperability across DSH hosts, dsh-Go and course or exam plugins, and on ecosystem projects for review, graph exploration and linked notes. Each project can run independently or use Inquiry as its learning engine. Compatibility claims require testing each combination. Keep interpretations separate from learner records.
 
 ## 待讨论的方向 · P1–P3
 
-这里的编号只用于安排讨论，不承诺版本或交付顺序。问学负责把疑问、原话、尝试、解释、根据和本人反馈组织成可追溯的记录。先从 [Atlas](../examples/atlas/README.md) 这样的外部工具需要回答的问题出发，再决定底层还缺哪些数据和接口。
+这里的编号只用于安排讨论，不承诺版本或交付顺序。问学负责把疑问、原话、尝试、解释、根据和本人反馈组织成可追溯的记录。先从 [Atlas](../examples/atlas/README.md) 这样的生态项目需要回答的问题出发，再决定底层还缺哪些数据和接口。
 
 ### P1 · 学习者如何控制记录与调用
 

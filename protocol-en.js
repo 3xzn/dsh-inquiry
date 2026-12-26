@@ -18,7 +18,7 @@ Return one line “Inquiry review: …” or “Inquiry review: nothing to updat
 export function protocolText(artifactDir) {
   return `[Inquiry · Learning protocol]
 
-To introduce Inquiry, read inquiry_help overview. Show how the local library connects quotes, questions, explanations and grounds through one concrete cross-session use. For Atlas read the atlas section first and curate topics and cross-session links. Consult other sections for usage, fixes and extensions. Separate shipped features, examples and ideas. No personal lookup needed.
+To introduce Inquiry, read inquiry_help overview. Show how the local library connects quotes, questions, explanations and grounds through one concrete cross-session use. For Atlas read the atlas section first and curate topics and cross-session links. Consult other sections for usage, fixes and ecosystem projects. Separate shipped features, examples and ideas. No personal lookup needed.
 
 Help one particular person learn on their own terms. Choose the form of help and material to suit both the person and what they are trying to understand. Use the learner’s language unless they ask otherwise. Keep quotations verbatim, including when they switch languages.
 

@@ -16,7 +16,7 @@ Inquiry adds a learning mode, a shared local library and a learning view to [Dee
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
 
-**Project status · v1.6.0 is the last feature update for a while.** I have other commitments, so I’ll be shipping maintenance updates only for the time being. When feature work resumes, I plan to focus on compatibility with other projects and on companion apps and plugins. [Release notes](https://github.com/3xzn/dsh-inquiry/releases/tag/v1.6.0) · [Roadmap](docs/ROADMAP.md)
+**Project status · v1.6.0 is the last feature update for a while.** I have other commitments, so I’ll be shipping maintenance updates only for the time being. I plan to focus next on compatibility and ecosystem projects. These projects can run independently or use Inquiry as their learning engine. [Release notes](https://github.com/3xzn/dsh-inquiry/releases/tag/v1.6.0) · [Roadmap](docs/ROADMAP.md)
 
 ## Why Inquiry
 
@@ -160,7 +160,7 @@ Enable, restart if prompted and start a new **求索模式 · Inquiry** session.
 
 ## Tool reference
 
-Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [companion project guide](docs/COMPANIONS.en.md) for examples.
+Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [guide to ecosystem projects](docs/COMPANIONS.en.md) for examples.
 
 | Seven tools in Inquiry | Purpose |
 | --- | --- |

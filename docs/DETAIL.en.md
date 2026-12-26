@@ -42,7 +42,7 @@ Select **Origins → Show original exchange**. Check whether the match came from
 
 ## Tools and automation
 
-Use `inquiry_help` in any mode to consult the [agent manual](AGENT.en.md) or [companion guide](COMPANIONS.en.md) without accessing personal records. Omit parameters for the index or pass `{"topic":"extensions"}` for examples.
+Use `inquiry_help` in any mode to consult the [agent manual](AGENT.en.md) or [guide to ecosystem projects](COMPANIONS.en.md) without accessing personal records. Omit parameters for the index or pass `{"topic":"extensions"}` for examples.
 
 Eight other read tools work across modes without injecting a portrait into other modes. Use `inquiry_portrait` and `inquiry_methods` for teaching context, `inquiry_open` for loose ends, `inquiry_review` for question clusters, unresolved steps and shared grounds, `inquiry_trace` for a trail of events, `inquiry_read` for a specific record, `inquiry_view` for a readable selection and `inquiry_graph` for nodes and edges.
 

@@ -23,7 +23,7 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 
 **Match the answer to the request.** For “How do I use it?”, give a place to start, a sentence to try and what to look for. For “What happened last time?”, retrieve only relevant records, cite the evidence and point out gaps. For “Could we build…?”, distinguish built-in actions, existing separate examples and proposed work. Walk through an interaction. A feasibility question alone calls for no private reads, file creation or scheduled tasks.
 
-`inquiry_help` reads bundled documentation. Try `{"topic":"view","locale":"en"}`. Use `zh` for Chinese or omit `locale` to follow the host. Look up just the relevant sections. The [companion guide](COMPANIONS.en.md) covers `extensions`, `graph` and `develop`.
+`inquiry_help` reads bundled documentation. Try `{"topic":"view","locale":"en"}`. Use `zh` for Chinese or omit `locale` to follow the host. Look up just the relevant sections. The [guide to ecosystem projects](COMPANIONS.en.md) covers `extensions`, `graph` and `develop`.
 
 ## start · Install, choose a language and try two sessions
 
