@@ -2179,6 +2179,7 @@ export function openMemory(options = {}) {
     setLineStatusForMessage,
     feedbackDigest,
     actionView,
+    boundFeedback,
     listQuestionSets,
     readQuestionSet,
     createQuestionSet,

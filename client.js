@@ -538,6 +538,7 @@
             setView({
               lines: Array.isArray(result.data.lines) ? result.data.lines : [],
               feedback: result.data.feedback || null,
+              tokens: result.data.tokens, delivery: result.data.delivery,
             })
             setLoadedKey(key)
             setKnown('inquiry')
@@ -628,6 +629,7 @@
     function post(path, payload) {
       if (busy !== '') return
       var keyAtStart = rawKey
+      if (view && view.tokens) payload.gesture = view.tokens[payload.lineId || '']
       setBusy(path)
       setFailure('')
       fetch('/api/dsh-inquiry/' + path, {
@@ -647,10 +649,16 @@
             setFailure('')
             setReadFailure('')
             setKnown('inquiry')
+            if (result.data.reload) {
+              setView(null)
+              setBusy('')
+              setTick(function (value) { return value + 1 })
+              return
+            }
             var baseLines = view && Array.isArray(view.lines) ? view.lines : []
             var nextLines = Array.isArray(result.data.lines) ? result.data.lines : baseLines
             var nextFeedback = result.data.feedback !== undefined ? result.data.feedback : (view ? view.feedback : null)
-            setView({ lines: nextLines, feedback: nextFeedback || null })
+            setView({ lines: nextLines, feedback: nextFeedback || null, tokens: result.data.tokens, delivery: result.data.delivery })
             setLoadedKey(keyAtStart)
             setBusy('')
             // 成功写状态后：动作栏自己重读（下一轮 tick），也通知学习视图一起刷新。
@@ -667,14 +675,16 @@
             if (typeof console !== 'undefined' && console.warn) {
               console.warn(tr('[dsh-inquiry] 写入没有保存：', "[dsh-inquiry] Changes were not saved."), result.status, result.data && result.data.error)
             }
-            setFailure(tr('没有保存', "Not saved"))
+            if (view && view.tokens) setTick(function (value) { return value + 1 })
+            setFailure(view && view.tokens ? tr('请核对最新状态', 'Check the latest state') : tr('没有保存', "Not saved"))
             setBusy('')
           }
         })
         .catch(function (error) {
           if (typeof console !== 'undefined' && console.warn) console.warn(tr('[dsh-inquiry] 写入失败：', "[dsh-inquiry] Write failed."), error)
           if (keyRef.current === keyAtStart) {
-            setFailure(tr('没有保存', "Not saved"))
+            if (view && view.tokens) setTick(function (value) { return value + 1 })
+            setFailure(view && view.tokens ? tr('请核对最新状态', 'Check the latest state') : tr('没有保存', "Not saved"))
             setBusy('')
           }
         })
@@ -847,6 +857,10 @@
       onClick: function () { setVerdict('rejected') },
     }, tr('不认可', "Disagree")))
 
+    if (view && view.delivery) {
+      ratings.push(React.createElement('span', { key: 'delivery', className: 'dsh-inquiry-note' },
+        view.delivery === 'pending' ? tr('已保存，待下次发言', 'Saved for your next turn') : tr('送达待核对', 'Delivery unverified')))
+    }
     if (failure !== '') {
       ratings.push(React.createElement('span', {
         key: 'failure',

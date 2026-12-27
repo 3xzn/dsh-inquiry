@@ -60,8 +60,8 @@ function registerHost(ctx, config, locale) {
       try {
         // 读走 resource（宿主只放行 GET/HEAD），写走 handler（node 风格，支持 POST）。
         // 0.6.2/0.6.3 把写也放在 resource 上，桌面宿主对 POST 直接 405，三个按钮全报「没有保存」。
-        const disposers = [scope.webServer.register(createActionRoute(() => open(), loadSession))]
-        for (const route of createActionWrites(() => open())) disposers.push(scope.webServer.register(route))
+        const disposers = [scope.webServer.register(createActionRoute(() => open(), loadSession, config.coreFeedback))]
+        for (const route of createActionWrites(() => open(), config.coreFeedback)) disposers.push(scope.webServer.register(route))
         scope.logger?.info?.(tr('dsh-inquiry: 动作栏路由已注册 /api/dsh-inquiry（读 GET + 写 POST）', "dsh-inquiry: registered /api/dsh-inquiry (GET and POST)"))
         return () => {
           for (const dispose of disposers) {

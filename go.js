@@ -149,8 +149,11 @@ export function apply(ctx, config = {}) {
       if(!state.selected&&(!scope?.messageId||!hasSessionScope(scope)||!current)){
         view.children.push({type:'actions',items:[{label:t(locale,'请 Agent 讲解问学','Ask for a walkthrough'),action:'guide'}]})
       }
-      return withFeedback(view,current,scope || {},state,locale)
-    } catch {
+      return withFeedback(view,current,scope || {},state,locale,config.coreFeedback)
+    } catch (err) {
+      if(config.coreFeedback && scope?.sessionId && ['REFRESH','STALE'].includes(err.message)){
+        config.coreFeedback.refresh(scope.sessionId,{scope}).then(()=>publish(scope),()=>{})
+      }
       return errorView(locale)
     }
   }
@@ -176,7 +179,11 @@ export function apply(ctx, config = {}) {
     }),
     feedback: handler((scope,event)=>{
       try{
-        vote(library(),resolvedHome,scope,stateFor(scope),event)
+        const pending=vote(library(),resolvedHome,scope,stateFor(scope),event,config.coreFeedback)
+        if(pending)return pending.then(()=>{
+          publish(scope)
+          return {refresh:true,toast:t(event.locale,'已更新','Updated')}
+        },()=>({refresh:true,toast:t(event.locale,'未保存，请核对最新状态后重试','Not saved. Check the latest state and retry.')}))
       }catch{
         publish(scope)
         return {refresh:true,toast:t(event.locale,'未保存，请核对最新状态后重试','Not saved. Check the latest state and retry.')}

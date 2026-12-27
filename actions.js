@@ -67,7 +67,7 @@ function idOf(value) {
  * @param {ReturnType<import('./memory.js').openMemory> | (() => ReturnType<import('./memory.js').openMemory>)} source
  * @returns {{kind: 'prefix', path: string, resource: (request: Request, peer?: unknown) => Promise<Response>}}
  */
-export function createActionRoute(source, loadSession) {
+export function createActionRoute(source, loadSession, feedbackLink) {
   // 宿主行是全局装配的，传入 open() 可以让路由在第一次请求时才碰库。
   const mem = () => (typeof source === 'function' ? source() : source)
   const handler = async (request, peer) => {
@@ -81,6 +81,10 @@ export function createActionRoute(source, loadSession) {
         const sessionId = idOf(url.searchParams.get('sessionId'))
         const messageId = idOf(url.searchParams.get('messageId'))
         if (mem().sessionState(sessionId) === null) return fail(404, tr('不是问学会话', "Not an Inquiry session"))
+        if (feedbackLink) {
+          const data=await feedbackLink.view(sessionId,messageId,mem().boundFeedback(sessionId,messageId),{request,peer})
+          return json({ok:true,...data})
+        }
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
       }
 
@@ -205,7 +209,7 @@ async function readNodeJson(req) {
  * 与 resource 路由的路径不冲突：exact 先于 prefix 匹配。
  * @param {ReturnType<import('./memory.js').openMemory> | (() => ReturnType<import('./memory.js').openMemory>)} source
  */
-export function createActionWrites(source) {
+export function createActionWrites(source, feedbackLink) {
   const mem = () => (typeof source === 'function' ? source() : source)
 
   const write = async (kind, req, res) => {
@@ -216,6 +220,18 @@ export function createActionWrites(source) {
       const sessionId = idOf(body.sessionId)
       const messageId = idOf(body.messageId)
       if (mem().sessionState(sessionId) === null) return send(res, 404, { ok: false, error: tr('不是问学会话', "Not an Inquiry session") })
+
+      if (feedbackLink) {
+        const line=kind==='line'?idOf(body.lineId):''
+        if(kind==='line' && !line)throw Error('INVALID')
+        const reply=mem().boundFeedback(sessionId,messageId)
+        const proof={request:req}
+        await feedbackLink.click(sessionId,messageId,line,line?body.status:body.verdict,body.gesture,reply,proof)
+        let view
+        try {view=await feedbackLink.view(sessionId,messageId,reply,proof)}
+        catch {return send(res,200,{ok:true,reload:true})}
+        return send(res,200,{ok:true,...view})
+      }
 
       if (kind === 'line') {
         const lineId = idOf(body.lineId)

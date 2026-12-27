@@ -1,0 +1,196 @@
+// Trusted, optional composition inside the Inquiry plugin. No host objects or direct SQL.
+import {randomUUID} from 'node:crypto'
+import {usable} from './core-study.js'
+
+const axes=['understand','endorse']
+const requireTrue=(condition,code='DENIED')=>{if(!condition)throw Error(code)}
+const queueKey=id=>'notice.'+id
+const same=(a,b)=>a.target===b.target && a.aspect===b.aspect && a.axis===b.axis
+
+// Installed with a new isolated SQLite store. No host/session fields in learning events.
+export const feedbackProjection=Object.freeze({
+  id:'inquiry.feedback.1',
+  apply(kv,{append:e,remove,ticket}){
+    if(remove)kv.delete('route.'+remove)
+    if(!remove && !['judge','amend'].includes(e?.op))return
+    for(const [key,n] of kv.entries('notice.')){
+      if(n.state==='attached' || n.state==='cancelled')continue
+      if((remove && n.ticket===remove) ||
+        (e?.op==='judge' && same(n,e.args)) ||
+        (e?.op==='amend' && [n.target,n.aspect].includes(e.args.original))){
+        kv.set(key,{...n,state:'cancelled'})
+      }
+    }
+    if(e?.op!=='judge' || !kv.get('route.'+ticket))return
+    const {target,aspect,axis}=e.args
+    kv.set(queueKey(e.id),{ticket,seq:e.seq,id:e.id,target,aspect,axis,state:'pending'})
+  }
+})
+
+function active(view) {
+  const items=new Map(view.items.map(e=>[e.id,e]))
+  const rows=new Map(view.statements.map(r=>[r.id,r]))
+  const heads=new Set(view.heads)
+  function safe(id){
+    const seen=new Set()
+    const stack=[id]
+    while(stack.length){
+      const next=stack.pop()
+      if(next===null || seen.has(next))continue
+      seen.add(next)
+      const e=items.get(next)
+      if(!e)return false
+      if(e.op==='say' && !usable(rows.get(next)))return false
+      if(e.op==='judge'){
+        if(!heads.has(next) || e.args.value==='clear')return false
+        stack.push(e.args.target,e.args.aspect)
+      }
+    }
+    return true
+  }
+  return {items,rows,heads,safe}
+}
+
+export async function bindFeedback({core,api,store,ticket,targets,authorized,recipient,purpose,
+  guidance=[],scope=null}){
+  requireTrue(core.version==='0.6' && recipient && purpose && typeof authorized==='function')
+  const bindings=new Map(Object.entries(structuredClone(targets)))
+  const approved=new Set(guidance)
+  requireTrue(authorized()===true,'REVOKED')
+  const port=await api.connect(ticket)
+  let closed=false,cache
+  function check(){
+    requireTrue(!closed && authorized()===true,'REVOKED')
+  }
+  function local(through,fn){
+    check()
+    return store.local(ticket,through,fn)
+  }
+  function binding(name){
+    const ref=bindings.get(name)
+    requireTrue(ref && typeof ref.target==='string' && typeof ref.label==='string')
+    return {...ref,aspect:ref.aspect??null}
+  }
+  const pairs=new Map()
+  for(const name of bindings.keys()){
+    const {target,aspect}=binding(name)
+    const key=JSON.stringify([target,aspect])
+    requireTrue(!pairs.has(key),'DUPLICATE')
+    pairs.set(key,name)
+  }
+  const flags=JSON.stringify([recipient,purpose,[...bindings],scope,[...approved]])
+  local(null,kv=>{
+    const key='route.'+ticket
+    requireTrue(!kv.get(key) || kv.get(key)===flags)
+    kv.set(key,flags)
+  })
+  async function read(){
+    check()
+    const view=await core.snapshot(port)
+    check()
+    const {items,heads,safe}=active(view)
+    const out=Object.create(null)
+    for(const name of bindings.keys()){
+      const ref=binding(name)
+      if(!safe(ref.target)||!safe(ref.aspect))continue
+      out[name]={}
+      for(const axis of axes){
+        const slot={...ref,axis}
+        const head=[...heads].map(id=>items.get(id)).find(e=>same(e.args,slot))
+        const fallback=ref.baseline?.[axis]??null
+        out[name][axis]={prev:head?.id??null,value:head?.args.value??fallback}
+      }
+    }
+    local(view.through,()=>true)
+    cache={through:view.through,out}
+    return structuredClone(out)
+  }
+  function cached(){
+    requireTrue(cache,'REFRESH')
+    local(cache.through,()=>true)
+    return structuredClone(cache.out)
+  }
+  async function vote({name,axis,value,prev,key}){
+    const ref=binding(name)
+    requireTrue(axes.includes(axis) && ['yes','no','clear'].includes(value))
+    requireTrue(prev===null || typeof prev==='string')
+    check()
+    const reply=await port({v:core.version,op:'judge',key,
+      args:{target:ref.target,aspect:ref.aspect,axis,value,prev}})
+    if(!reply.ok)throw Error(reply.error)
+    check()
+    return {id:reply.result.id}
+  }
+  // The host supplies a verified turn. Only pending items for this ticket are eligible.
+  async function prepare(request){
+    const {turn}=request
+    requireTrue(request.recipient===recipient && request.purpose===purpose && typeof turn==='string' && turn)
+    check()
+    const view=await core.snapshot(port)
+    const {items,heads,safe}=active(view)
+    const hints=[]
+    for(const id of approved){
+      const e=items.get(id)
+      if(!scope || !safe(scope) || !safe(id) || e?.role!=='owner' || e.args.kind!=='guidance')continue
+      const contexts=e.args.links.filter(l=>l.as==='scope')
+      if(contexts.length===1 && contexts[0].id===scope && e.args.links.every(l=>safe(l.id)) &&
+        e.args.links.some(l=>l.as==='action'))hints.push(e.args.text)
+    }
+    const token=randomUUID()
+    const records=local(view.through,kv=>{
+      const notices=kv.entries('notice.').map(([,n])=>n).filter(n=>n.ticket===ticket)
+      if(notices.some(n=>n.turn===turn))return []
+      const batch=[]
+      for(const n of notices.sort((a,b)=>a.seq-b.seq)){
+        if(n.state!=='pending' || !heads.has(n.id) || !safe(n.target) || !safe(n.aspect))continue
+        const name=pairs.get(JSON.stringify([n.target,n.aspect]))
+        if(name===undefined)continue
+        const {label}=binding(name)
+        batch.push({id:n.id,label,axis:n.axis,value:items.get(n.id).args.value})
+        kv.set(queueKey(n.id),{...n,turn,token,state:'reserved'})
+      }
+      return batch
+    })
+    if(!records.length)return null
+    // Never silently reassign a reservation after a crash or a lost acknowledgement.
+    return {token,release(){
+      local(view.through,kv=>{
+        for(const {id} of records){
+          const n=kv.get(queueKey(id))
+          requireTrue(n?.token===token && n.state==='reserved','STALE')
+          kv.set(queueKey(id),{...n,state:'uncertain'})
+        }
+      })
+      return {token,hints:[...hints],marks:records.map(({label,axis,value})=>({label,axis,value}))}
+    }}
+  }
+  // Positive evidence comes from the host's persisted record. A pre-step return is insufficient.
+  function reconcile(turn,token,evidence){
+    requireTrue(evidence==='attached' || evidence==='not-attached')
+    return local(null,kv=>{
+      let count=0
+      for(const [key,n] of kv.entries('notice.')){
+        if(n.ticket!==ticket || n.turn!==turn || n.token!==token || !['reserved','uncertain'].includes(n.state))continue
+        if(evidence==='attached' && n.state!=='uncertain')continue
+        kv.set(key,evidence==='attached'?{...n,state:'attached'}:{...n,state:'pending',turn:null,token:null})
+        count++
+      }
+      return count
+    })
+  }
+  const pending=()=>local(null,kv=>kv.entries('notice.').map(([,n])=>n)
+    .filter(n=>n.ticket===ticket).map(({token,turn,state})=>({token,turn,state})))
+  function delivery(ids){
+    return local(cache.through,kv=>{
+      const states=ids.filter(Boolean).map(id=>kv.get(queueKey(id))).filter(n=>n?.ticket===ticket).map(n=>n.state)
+      return states.some(s=>s==='reserved'||s==='uncertain')?'uncertain':
+        states.includes('pending')?'pending':null
+    })
+  }
+  async function close(){
+    closed=true
+    cache=null
+    await api.revoke(ticket)
+  }
+  return Object.freeze({read,cached,vote,prepare,reconcile,pending,delivery,close})
+}

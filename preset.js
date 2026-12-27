@@ -1053,7 +1053,7 @@ function install(ctx, config, locale) {
         failures = mem.latestContractFailures(sid, lastAssistantId)
         if (failures.length > 0) state.lastCheckShownFor = lastAssistantId
       }
-      const feedback = lastAssistantId ? mem.feedbackDigest(sid, lastAssistantId) : ''
+      const feedback = !config.coreFeedback && lastAssistantId ? mem.feedbackDigest(sid, lastAssistantId) : ''
       const cue = questionCue(text,state)
       const digestText = contractDigest(mem, failures) + (cue ? '\n'+cue : '') +
         (feedback && state.feedbackKey !== feedback ? '\n' + feedback : '') +
@@ -1063,6 +1063,15 @@ function install(ctx, config, locale) {
       const injected = []
       if (block) injected.push(injectionMessage(block))
       injected.push(contractNotice(digestText))
+      if (config.coreFeedback && agent.session?.header?.agentPreset==='inquiry' &&
+          agent.session.header.origin==='user' && userMessageId && last===messages.at(-1) && !payload.signal?.aborted) {
+        try {
+          const text=await config.coreFeedback.notice(sid,userMessageId,{agent,signal:payload.signal})
+          if (text && !payload.signal?.aborted) injected.push(createUserMessage({
+            content:[{type:'text',text}],source:{kind:SOURCE_KIND,form:'notice',summary:'问学 · 已核对的本轮反馈'}
+          }))
+        } catch { ctx.logger?.warn?.('Inquiry feedback unavailable') }
+      }
       const index = messages.indexOf(last)
       const rewritten = [...messages]
       rewritten.splice(index < 0 ? messages.length : index, 0, ...injected)

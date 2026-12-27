@@ -18,28 +18,31 @@ function target(reader,scope,state){
   return {...reply,selected:state.selected.id}
 }
 
-function votes(locale,mid,previous,lineId=''){
+function votes(locale,mid,previous,lineId='',tokens){
   const label=(choice,zh,en)=>{
     const active=previous===choice
-    return action((active?'✓ ':'')+t(locale,zh,en),'feedback',{mid,lineId,previous,choice})
+    return action((active?'✓ ':'')+t(locale,zh,en),'feedback',{mid,lineId,previous,choice,...(tokens?{gesture:tokens[lineId]}:{})})
   }
   return lineId
     ? buttons(label('confirmed','理解','Understood'),label('rejected','不理解','Unclear'))
     : buttons(label('accepted','认可','Endorse'),label('rejected','不认可','Disagree'))
 }
 
-export function withFeedback(view,reader,scope,state,locale){
+export function withFeedback(view,reader,scope,state,locale,link){
   const ref=target(reader,scope,state)
   if(!ref)return view
-  const reply=reader.boundFeedback(ref.sid,ref.mid)
+  const saved=reader.boundFeedback(ref.sid,ref.mid)
+  const reply=link && saved?link.cached(ref.sid,ref.mid,saved,{scope}):saved
   if(!reply)return ref.selected?view:{type:'stack',children:[text(missing(locale))]}
   const {lines,verdict}=reply
   const rows=[]
   const note=text(t(locale,'再次点击已选项可撤回。评价整条回答不会改变理解状态。','Tap a checked choice again to undo. Rating a reply leaves understanding unchanged.'),true)
-  const rating=[text(t(locale,'整条回答','Whole reply')),votes(locale,ref.mid,verdict),note]
+  const rating=[text(t(locale,'整条回答','Whole reply')),votes(locale,ref.mid,verdict,'',reply.tokens),note]
+  if(reply.delivery)rating.push(text(reply.delivery==='pending'?t(locale,'已保存，待下次发言','Saved for your next turn'):
+    t(locale,'送达待核对','Delivery unverified'),true))
   if(ref.selected){
     const current=lines.find(l=>l.id===ref.selected)
-    if(current)rows.push(text(t(locale,'这条解释','This explanation')),votes(locale,ref.mid,current.status,current.id))
+    if(current)rows.push(text(t(locale,'这条解释','This explanation')),votes(locale,ref.mid,current.status,current.id,reply.tokens))
     rows.push(...rating)
     view.children.splice(view.children.findIndex(n=>n.type==='actions'),0,{type:'stack',children:rows})
     return view
@@ -53,7 +56,7 @@ export function withFeedback(view,reader,scope,state,locale){
   for(const [i,line] of lines.slice(start,start+PAGE).entries()){
     rows.push(text((start+i+1)+'. '+clip(line.question,180)))
     rows.push(text(clip(line.result||line.connection||line.open||t(locale,'未记录结果','No recorded result'),300),true))
-    rows.push(votes(locale,ref.mid,line.status,line.id))
+    rows.push(votes(locale,ref.mid,line.status,line.id,reply.tokens))
   }
   const pages=[]
   if(start>0)pages.push(action(t(locale,'上一页','Previous'),'page',{start:start-PAGE}))
@@ -62,12 +65,17 @@ export function withFeedback(view,reader,scope,state,locale){
   return {type:'stack',title,children:rows}
 }
 
-export function vote(reader,homeDir,scope,state,event){
+export function vote(reader,homeDir,scope,state,event,link){
   const value=event.value
   const ref=target(reader,scope,state)
   if(!ref||value?.mid!==ref.mid||typeof value.lineId!=='string'||
     (value.lineId&&ref.selected&&value.lineId!==ref.selected))throw Error('Stale target')
   // Never accept session IDs or arbitrary reply IDs from action arguments.
+  if(link){
+    const choice=value.choice===value.previous?(value.lineId?'proposed':''):value.choice
+    return link.click(ref.sid,ref.mid,value.lineId,choice,value.gesture,
+      reader.boundFeedback(ref.sid,ref.mid),{scope,event}).then(()=>link.refresh(ref.sid,{scope}))
+  }
   const writer=openMemory({homeDir,feedbackOnly:true})
   try{writer.applyFeedback(ref.sid,ref.mid,value)}
   finally{writer.close()}

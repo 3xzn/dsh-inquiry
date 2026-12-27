@@ -59,7 +59,11 @@ if (!process.versions.electron) {
     ctx.set('dshGo',{panel:(id,def)=>panels.set(id,def),strip(){}})
     mount(await import('../go.js'),{homeDir})
     await waitFor(()=>panels.has('inquiry'),'native Inquiry panel')
-    mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false})
+    let controller
+    const options=process.env.INQUIRY_CORE_DIR ? {coreFeedback:{
+      notice:(...args)=>controller?.link.notice(...args)
+    }} : {}
+    mount(await import('../preset.js'),{locale,homeDir, reflect:false, dream:false,...options})
     await waitFor(()=>ctx.tools.getAll().filter(t=>t.name.startsWith('inquiry_')).length===16,'inquiry')
     const {createUserMessage,createAssistantMessage}=await import(entry('dsh-llm'))
     const makeSession=id=>({id,header:{id,origin:'user',agentPreset:'inquiry'}})
@@ -108,6 +112,42 @@ if (!process.versions.electron) {
       assert.equal(reader.read('event',source).message_id,first.messages.at(-1).id)
       reader.setLineStatusForMessage(lesson.id,reply.id,line.id,'rejected')
     } finally {reader.close()}
+    if (process.env.INQUIRY_CORE_DIR) {
+      const {demo}=await import('./core-fixture.mjs')
+      const verify=(sid,{agent})=>sid===lesson.id && agent?.session===lesson
+      controller=await demo(homeDir,join(homeDir,'learn.db'),lesson.id,reply.id,line.id,verify,async()=>sessionEvents)
+      const {channel,api}=controller
+      try {
+        await channel.vote({name:'line',axis:'understand',value:'clear',key:'undo',prev:null})
+        const inject=(message,session=lesson)=>ctx.serial('agent/pre-step',{agent:{session},messages:[message]},
+          async()=>({kind:'enter',messages:[message]}))
+        const reflection=createUserMessage({source:{kind:'plugin:dsh-inquiry'},content:[{type:'text',text:'反思'}]})
+        assert.equal((await inject(reflection)).messages.length,1)
+        lesson.header.agentPreset='standard'
+        await enter(lesson,'其他预设')
+        lesson.header.agentPreset='inquiry'
+        lesson.header.origin='subagent'
+        await enter(lesson,'子任务')
+        lesson.header.origin='user'
+        await enter(makeSession(lesson.id),'会话号相同，身份不同')
+        assert.equal(channel.pending()[0].state,'pending')
+        const actual=createUserMessage({source:{kind:'user'},content:[{type:'text',text:'继续解释'}]})
+        const batch=await inject(actual)
+        const feedback=batch.messages.at(-2)
+        assert.match(feedback.content[0].text,/推导步骤.*撤回理解反馈/)
+        assert.match(feedback.source.kind,/^plugin:/)
+        assert.equal(batch.messages.at(-1).id,actual.id)
+        assert.equal((await inject(actual)).messages.length,1)
+        assert.equal(channel.pending()[0].state,'uncertain')
+        const refresh=()=>controller.link.view(lesson.id,reply.id,{lines:[{id:line.id}]},{agent:{session:lesson}})
+        sessionEvents.push({type:'user/message',data:{...feedback,source:{kind:'user'}}},{type:'user/message',data:actual})
+        assert.equal((await refresh()).delivery,'uncertain')
+        sessionEvents.at(-2).data=feedback
+        assert.equal((await refresh()).delivery,null)
+        assert.equal(channel.pending()[0].state,'attached')
+        console.log('PASS isolated Core feedback, reflection guard, identity and replay')
+      } finally {await api.close();controller=null}
+    }
     const next=await enter(makeSession('returning'),'继续上次的节奏问题')
     assert.match(next.messages[0].content[0].text,locale==='en' ? /Marked unclear/ : /本人标记不理解/)
     assert.match(next.messages[0].content[0].text,/为什么这里需要停顿/)

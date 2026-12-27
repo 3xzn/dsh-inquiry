@@ -31,11 +31,19 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json",
-    "./go": "./go.js"
+    "./go": "./go.js",
+    "./core-feedback": "./core-feedback.js",
+    "./reader-feedback": "./reader-feedback.js",
+    "./core-study": "./core-study.js",
+    "./dsh-feedback": "./dsh-feedback.js"
   },
   "files": [
     "preset.js",
     "batch.js",
+    "reader-feedback.js",
+    "core-study.js",
+    "core-feedback.js",
+    "dsh-feedback.js",
     "asking.js",
     "review.js",
     "protocol.js",
