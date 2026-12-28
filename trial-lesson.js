@@ -1,4 +1,5 @@
 // Trusted, explicit rehearsal only. The original v6 file is never opened here.
+import {openMemory} from './memory.js'
 import {dirname} from 'node:path'
 import {bindFeedback,feedbackProjection} from './core-feedback.js'
 import {dshFeedback} from './dsh-feedback.js'
@@ -84,6 +85,31 @@ export async function trialLesson({core,trial,owner,space,authorized,verify,read
       }}
     }
     const config={homeDir:dirname(trial.path),coreTrial:{...coreTrial,tool,validate(db){guard();return coreTrial.validate(db)}},coreFeedback}
-    return {attach,detach,config,close}
+    // The trusted host chooses the object and every complete portrait/case text.
+    // No model-facing function accepts an arbitrary session or database location.
+    function offer(selection,consent){
+      const scope=structuredClone(selection)
+      const ref=sessions.get(scope.sid)
+      if(!ref || typeof consent!=='function')throw Error('DENIED')
+      const checkScope=()=>{
+        guard()
+        if(sessions.get(scope.sid)!==ref || consent()!==true)throw Error('DENIED')
+        ref.channel.pending() // recheck ticket, including rotation in another process
+      }
+      checkScope()
+      let used=false
+      return ()=>{
+        if(used)throw Error('DENIED')
+        used=true
+        checkScope()
+        const reader=openMemory({...config,readOnly:true})
+        try{
+          const slice=reader.lessonSlice(scope)
+          checkScope()
+          return slice
+        }finally{reader.close()}
+      }
+    }
+    return {attach,detach,config,offer,close}
   }catch(error){store.close();throw error}
 }

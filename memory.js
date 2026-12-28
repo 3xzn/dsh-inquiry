@@ -528,6 +528,7 @@ export function openMemory(options = {}) {
     }
   ])):api
   try{validate()}catch(error){close();throw error}
+  const allStmt = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY at DESC`)
   const byIdStmt = (table) => db.prepare('SELECT * FROM '+table+' WHERE id = ?')
   if (readOnly || feedbackOnly) {
     try {
@@ -535,7 +536,7 @@ export function openMemory(options = {}) {
       db.exec('PRAGMA busy_timeout=500')
       if (feedbackOnly && !readOnly) return {applyFeedback,close}
       db.exec('PRAGMA query_only=ON')
-      return checked({viewRows,boundFeedback,replyForLine,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version})
+      return checked({viewRows,boundFeedback,replyForLine,close,...(trial?{lessonSlice}:{}),revision:()=>db.prepare('PRAGMA data_version').get().data_version})
     } catch(error) { close(); throw error }
   }
   const version = db.prepare('PRAGMA user_version').get().user_version
@@ -559,7 +560,6 @@ export function openMemory(options = {}) {
   // follows 索引不能写进 SCHEMA：老库的 events 表先建、后补列，索引会在补列之前执行。
   if(!trial)db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
 
-  const allStmt = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY at DESC`)
 
   const insertEvent = db.prepare(`
     INSERT INTO events (id, at, workspace, session_id, kind, object, object_type, domains, form, situation,
@@ -1787,6 +1787,31 @@ export function openMemory(options = {}) {
     return db.prepare(`SELECT a.session_id AS sid, a.message_id AS mid FROM understandings u
       JOIN events a ON a.id=u.answer_event_id WHERE u.id=? AND a.kind='answer'
       AND a.message_id<>'' AND u.status<>'superseded'`).get(id)
+  }
+
+  // Read one explicitly shared example in a single SQLite snapshot. Leave all
+  // private keys, history, evidence, other answers and unselected rows behind.
+  function lessonSlice({sid,mid,lineId,portrait=[],methods=[],includeVerdict=false}){
+    db.exec('BEGIN')
+    try{
+      validate()
+      const reply=boundFeedback(sid,mid)
+      const line=reply?.lines.find(item=>item.id===lineId)
+      if(!line)throw Error('REVIEW')
+      const profile=activeRows('portrait').filter(p=>portrait.includes(p.id) &&
+        (p.kind!=='state'||p.at>=now()-7*86400000))
+      const cases=activeRows('methods').filter(m=>methods.includes(m.id) && m.conditions && m.effect)
+      const lesson={
+        version:1,partial:true,question:line.question,
+        explanation:{connection:line.connection,result:line.result},
+        understand:line.status==='confirmed'?'yes':line.status==='rejected'?'no':null,
+        endorse:includeVerdict && reply.verdict ? reply.verdict==='accepted'?'yes':'no' : null,
+        portrait:profile.map(({kind,source,topic,content})=>({kind,source,topic,content})),
+        methods:cases.map(({content,form,conditions,effect})=>({content,form,conditions,effect}))
+      }
+      db.exec('COMMIT')
+      return lesson
+    }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error}
   }
 
   function boundFeedback(sid,mid) {

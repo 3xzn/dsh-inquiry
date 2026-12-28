@@ -146,6 +146,10 @@ if (!process.versions.electron) {
     assert.equal((await enter(agent,task)).length,2)
     assert.equal(channel.pending()[0].state,'pending')
     await assert.rejects(run('inquiry_record',{kind:'portrait',portraitKind:'goal',content:'不能写入'},{session:agent.session}),/DENIED/)
+    await assert.rejects(run('inquiry_record',{kind:'portrait',portraitKind:'self',source:'self',
+      content:'我一直都喜欢先听答案'}),/UNVERIFIED_QUOTE/)
+    await assert.rejects(run('inquiry_record',{kind:'event',eventKind:'answer',messageId:'not-this-reply',
+      result:'多出来的一条回答'}),/UNVERIFIED_REPLY/)
     const corrected=await run('inquiry_record',{kind:'portrait',portraitKind:'boundary',topic:'节奏',
       content:'先让我独自尝试',supersedes:old.id,source:'agent',evidence:[recorded.ids[0]]})
     const revised=await run('inquiry_record',{kind:'method',content:'节奏',form:'只标休止处',conditions:'先尝试过',

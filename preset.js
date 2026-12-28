@@ -818,7 +818,19 @@ function install(ctx, config, locale) {
     if (state.turnOrigin !== 'plugin') return ''
     return state.replies.length === 1 ? state.replies[0].id : ''
   })
-  const writers = {record, ground:buildGround(mem), line:buildLine(mem)}
+  // Tool arguments describe a proposed attribution. Only the host can attest
+  // which reply was actually issued and which text came from a user message.
+  const verifiedRecord=config.coreTrial?{...record,execute(args,exec){
+    const state=stateOf(sessionOf(exec?.agent))
+    if(args?.messageId && !state.replies.some(r=>r.id===args.messageId))throw Error('UNVERIFIED_REPLY')
+    if(String(args?.kind).trim()==='portrait' && (args.source==='self' || String(args.portraitKind).trim()==='self')){
+      const quote=String(args.content??'').trim()
+      const texts=[...state.prompts.map(p=>p.text),state.lastUserText,...state.replies.map(r=>r.prompt)]
+      if(!quote || !texts.some(text=>text.includes(quote)))throw Error('UNVERIFIED_QUOTE')
+    }
+    return record.execute(args,exec)
+  }}:record
+  const writers = {record:verifiedRecord, ground:buildGround(mem), line:buildLine(mem)}
   for (const writer of Object.values(writers)) {
     ctx.effect(() => register({...writer, execute:async (...args) => writer.execute(...args)}))
   }
