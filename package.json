@@ -33,6 +33,7 @@
     "./package.json": "./package.json",
     "./go": "./go.js",
     "./core-feedback": "./core-feedback.js",
+    "./trial-lesson": "./trial-lesson.js",
     "./reader-feedback": "./reader-feedback.js",
     "./core-study": "./core-study.js",
     "./dsh-feedback": "./dsh-feedback.js"
@@ -40,6 +41,7 @@
   "files": [
     "preset.js",
     "batch.js",
+    "trial-lesson.js",
     "reader-feedback.js",
     "core-study.js",
     "core-feedback.js",

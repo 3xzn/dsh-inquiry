@@ -1,0 +1,89 @@
+// Trusted, explicit rehearsal only. The original v6 file is never opened here.
+import {dirname} from 'node:path'
+import {bindFeedback,feedbackProjection} from './core-feedback.js'
+import {dshFeedback} from './dsh-feedback.js'
+
+export async function trialLesson({core,trial,owner,space,authorized,verify,readPersisted,writer}){
+  if(!writer || authorized()!==true)throw Error('DENIED')
+  const store=trial.openStore({projection:feedbackProjection})
+  const coreTrial=trial.teaching()
+  const sessions=new Map(),attaching=new Set()
+  let closed=false,api
+  const live=()=>!closed && authorized()===true
+  const guard=()=>{if(!live())throw Error('DENIED')}
+  const check=(sid,proof)=>{
+    const a=proof.agent
+    if(a && (a.session?.header?.id!==sid || a.session.header.agentPreset!=='inquiry' ||
+      ![undefined,'user'].includes(a.session.header.origin)))return false
+    return live() && sessions.has(sid) && verify(sid,proof)===true
+  }
+  const coreFeedback=dshFeedback({verify:check,resolve:sid=>sessions.get(sid),readPersisted})
+  try{
+    api=core.openCore({owner,space,store})
+    const providerTicket=await api.issue({actor:'legacy.v6',role:'provider',via:'trial',writer,allowed:['pin']})
+    const provider=await api.connect(providerTicket)
+    async function attach(sid){
+      if(attaching.has(sid))throw Error('BUSY')
+      attaching.add(sid)
+      try{return await createSession(sid)}finally{attaching.delete(sid)}
+    }
+    async function createSession(sid){
+      guard()
+      if(typeof sid!=='string'||!sid.trim()||sessions.has(sid))throw Error('INVALID')
+      const ticket=await api.issue({actor:owner,role:'owner',via:'trial',writer,binding:sid,allowed:['judge','read']})
+      const route={recipient:sid,purpose:'inquiry'}
+      const neutral=new Map()
+      const catalog={key:sid,async list(){
+        guard()
+        const rows=coreTrial.catalog(sid).mapped
+        const targets=Object.create(null)
+        for(const row of rows){
+          let target=row.target
+          if(!target){
+            const result=await provider({v:core.version,op:'pin',key:row.reference.revision,args:row.reference})
+            if(!result.ok)throw Error(result.error)
+            target=result.result.id
+          }
+          const line=row.kind==='line'
+          const alias=JSON.stringify([line?row.message:row.id,line?row.id:''])
+          if(line)neutral.set(row.id,row.initial)
+          const excerpt=row.parts.flatMap(p=>[p.connection,p.result]).filter(Boolean).join(' → ').slice(0,300)
+          targets[alias]={target,label:(line?'解释':'回答')+' '+row.id+(excerpt?' · '+excerpt:''),baseline:{
+            [line?'understand':'endorse']:['confirmed','accepted'].includes(row.status)?'yes':row.status==='rejected'?'no':null}}
+        }
+        guard()
+        return targets
+      }}
+      try{
+        const channel=await bindFeedback({core,api,store,ticket,targets:{},authorized:live,catalog,...route})
+        guard()
+        sessions.set(sid,{...route,channel,name:(mid,line)=>JSON.stringify([mid,line]),neutral:line=>neutral.get(line)})
+        return channel
+      }catch(error){await api.revoke(ticket);throw error}
+    }
+    async function detach(sid){
+      const ref=sessions.get(sid)
+      if(!ref)return
+      sessions.delete(sid)
+      await ref.channel.close()
+    }
+    async function close(){
+      if(closed)return
+      closed=true
+      coreFeedback.dispose()
+      try{
+        for(const sid of sessions.keys())await detach(sid)
+        await api.revoke(providerTicket)
+      }finally{await api.close()}
+    }
+    function tool(definition){
+      return {...definition,async execute(args,exec){
+        const agent=exec?.agent
+        if(!agent || !coreFeedback.permits(agent.session?.header?.id,{agent,signal:exec.signal}))throw Error('DENIED')
+        return definition.execute(args,exec)
+      }}
+    }
+    const config={homeDir:dirname(trial.path),coreTrial:{...coreTrial,tool,validate(db){guard();return coreTrial.validate(db)}},coreFeedback}
+    return {attach,detach,config,close}
+  }catch(error){store.close();throw error}
+}

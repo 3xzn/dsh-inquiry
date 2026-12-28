@@ -52,7 +52,7 @@ function active(view) {
 }
 
 export async function bindFeedback({core,api,store,ticket,targets,authorized,recipient,purpose,
-  guidance=[],scope=null}){
+  guidance=[],scope=null,catalog=null}){
   requireTrue(core.version==='0.6' && recipient && purpose && typeof authorized==='function')
   const bindings=new Map(Object.entries(structuredClone(targets)))
   const approved=new Set(guidance)
@@ -78,7 +78,33 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     requireTrue(!pairs.has(key),'DUPLICATE')
     pairs.set(key,name)
   }
-  const flags=JSON.stringify([recipient,purpose,[...bindings],scope,[...approved]])
+  const flags=JSON.stringify([recipient,purpose,[...bindings],scope,[...approved],...(catalog?[catalog.key]:[])])
+  // A trusted catalog may add new local references as the lesson proceeds.
+  // Refresh by identity, never by a question's wording or by the focused row.
+  async function refresh(){
+    if(!catalog)return
+    const rows=await catalog.list()
+    check()
+    const next=new Map(Object.entries(rows))
+    const lookup=new Map()
+    for(const [name,ref] of next){
+      const key=JSON.stringify([ref.target,ref.aspect??null])
+      requireTrue(!lookup.has(key) && typeof ref.target==='string' && typeof ref.label==='string')
+      lookup.set(key,name)
+    }
+    // A lesson line may be revised in the legacy tables without a Core amendment.
+    // A refresh must not deliver a vote on the obsolete line as a vote on its successor.
+    local(null,kv=>{
+      for(const [key,n] of kv.entries('notice.')){
+        if(n.ticket===ticket && ['pending','reserved'].includes(n.state) &&
+           !lookup.has(JSON.stringify([n.target,n.aspect])))kv.set(key,{...n,state:'cancelled'})
+      }
+    })
+    bindings.clear()
+    pairs.clear()
+    for(const [name,ref] of next)bindings.set(name,ref)
+    for(const [key,name] of lookup)pairs.set(key,name)
+  }
   local(null,kv=>{
     const key='route.'+ticket
     requireTrue(!kv.get(key) || kv.get(key)===flags)
@@ -86,6 +112,7 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
   })
   async function read(){
     check()
+    await refresh()
     const view=await core.snapshot(port)
     check()
     const {items,heads,safe}=active(view)
@@ -102,7 +129,7 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
       }
     }
     local(view.through,()=>true)
-    cache={through:view.through,out}
+    cache={through:view.through,out,slots:new Map([...bindings].map(([name,r])=>[name,r.target]))}
     return structuredClone(out)
   }
   function cached(){
@@ -112,6 +139,12 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
   }
   async function vote({name,axis,value,prev,key}){
     const ref=binding(name)
+    if(catalog){
+      check()
+      await refresh()
+      const next=binding(name)
+      requireTrue(cache?.slots.get(name)===ref.target && next.target===ref.target && next.aspect===ref.aspect,'STALE')
+    }
     requireTrue(axes.includes(axis) && ['yes','no','clear'].includes(value))
     requireTrue(prev===null || typeof prev==='string')
     check()
@@ -126,6 +159,8 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     const {turn}=request
     requireTrue(request.recipient===recipient && request.purpose===purpose && typeof turn==='string' && turn)
     check()
+    if(catalog && !pending().some(n=>n.state==='pending'))return null
+    await refresh()
     const view=await core.snapshot(port)
     const {items,heads,safe}=active(view)
     const hints=[]

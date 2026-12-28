@@ -11,7 +11,7 @@ function status(axis,value){
 export function dshFeedback({resolve,verify,readPersisted}){
   const gestures=new Map()
   function access(sid,proof){
-    check(sid && !proof?.signal?.aborted && verify(sid,proof)===true)
+    check(sid && !proof?.signal?.aborted && !proof?.peer?.signal?.aborted && verify(sid,proof)===true)
     const target=resolve(sid)
     check(target?.channel)
     return target
@@ -98,6 +98,9 @@ export function dshFeedback({resolve,verify,readPersisted}){
       '交付标记 '+token].join('\n')
   }
   return Object.freeze({view,cached,click,notice,
+    permits(sid,proof){
+      try{return !!access(sid,proof)}catch{return false}
+    },
     refresh:(sid,proof)=>access(sid,proof).channel.read(),
     dispose:()=>gestures.clear()})
 }

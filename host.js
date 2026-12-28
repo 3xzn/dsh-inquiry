@@ -40,11 +40,11 @@ export async function apply(ctx, config = {}) {
 function registerHost(ctx, config, locale) {
   let mem = null
   const open = () => {
-    if (mem === null) mem = openMemory({ homeDir: config.homeDir })
+    if (mem === null) mem = openMemory({ homeDir: config.homeDir, coreTrial:config.coreTrial })
     return mem
   }
   /** 工具注册挂在插件自己的上下文上：插件卸载时工具一起注销。 */
-  const register = (definition) => ctx.effect(() => ctx.tools.register(localizedTool(locale, definition)))
+  const register = (definition) => ctx.effect(() => ctx.tools.register(localizedTool(locale, config.coreTrial?config.coreTrial.tool(definition):definition)))
 
   // 动作栏的同源 HTTP 路由：宿主行是全局装配的，路由只注册一次；客户端只读工具不受影响。
   // webServer 可能晚于本插件就绪（桌面版把它挂在 webStartup 之后），所以用 ctx.inject 等它出现；

@@ -212,7 +212,8 @@ async function readNodeJson(req) {
 export function createActionWrites(source, feedbackLink) {
   const mem = () => (typeof source === 'function' ? source() : source)
 
-  const write = async (kind, req, res) => {
+  const write = async (kind, req, res, peer) => {
+    if(!ownerOnly(peer) || peer?.signal?.aborted)return send(res,403,{ok:false,error:'DENIED'})
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: tr('只支持 POST', "POST required") })
       if (!sameOrigin(req)) return send(res, 403, { ok: false, error: tr('只接受同源请求', "Same-origin requests only") })
@@ -225,7 +226,7 @@ export function createActionWrites(source, feedbackLink) {
         const line=kind==='line'?idOf(body.lineId):''
         if(kind==='line' && !line)throw Error('INVALID')
         const reply=mem().boundFeedback(sessionId,messageId)
-        const proof={request:req}
+        const proof={request:req,peer,signal:peer?.signal}
         await feedbackLink.click(sessionId,messageId,line,line?body.status:body.verdict,body.gesture,reply,proof)
         let view
         try {view=await feedbackLink.view(sessionId,messageId,reply,proof)}
@@ -247,7 +248,7 @@ export function createActionWrites(source, feedbackLink) {
   }
 
   return [
-    { kind: 'exact', path: `${ACTION_PATH}/line`, handler: (req, res) => withLanguage(req.headers?.['accept-language'], write, 'line', req, res) },
-    { kind: 'exact', path: `${ACTION_PATH}/message`, handler: (req, res) => withLanguage(req.headers?.['accept-language'], write, 'message', req, res) },
+    { kind: 'exact', path: `${ACTION_PATH}/line`, handler: (req, res, peer) => withLanguage(req.headers?.['accept-language'], write, 'line', req, res, peer) },
+    { kind: 'exact', path: `${ACTION_PATH}/message`, handler: (req, res, peer) => withLanguage(req.headers?.['accept-language'], write, 'message', req, res, peer) },
   ]
 }

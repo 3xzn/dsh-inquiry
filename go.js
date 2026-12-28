@@ -36,7 +36,7 @@ export function apply(ctx, config = {}) {
   /** 只打开已经存在的学习库；从不在这里建库。 */
   function library() {
     if (!existsSync(dbFile)) { closeLibrary(); return null }
-    if (mem === null) mem = openMemory({ homeDir: resolvedHome, readOnly:true })
+    if (mem === null) mem = openMemory({ homeDir: resolvedHome, readOnly:true, coreTrial:config.coreTrial })
     return mem
   }
 

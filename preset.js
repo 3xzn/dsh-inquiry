@@ -229,7 +229,7 @@ function injectionMessage(block) {
     source: {
       kind: SOURCE_KIND,
       form: 'notice',
-      summary: block.kind === 'resume' ? tr('接续候选 · 按当下意向核对', "Possible starting points · Check the current intent") : boundContextSummary(fmt("话题切到「{}」：补充相关画像或教学案例", "Topic changed to “{}”. Consider relevant portrait entries or teaching cases.", block.topic)),
+      summary: block.kind==='updated'?boundContextSummary(tr('画像与教学案例更新','Updated teaching context')+(block.topic?' · '+block.topic:'')):block.kind === 'resume' ? tr('接续候选 · 按当下意向核对', "Possible starting points · Check the current intent") : boundContextSummary(fmt("话题切到「{}」：补充相关画像或教学案例", "Topic changed to “{}”. Consider relevant portrait entries or teaching cases.", block.topic)),
     },
   })
 }
@@ -780,12 +780,12 @@ export async function apply(ctx, config = {}) {
 }
 
 function install(ctx, config, locale) {
-  const register = tool => ctx.tools.register(localizedTool(locale, tool))
+  const register = tool => ctx.tools.register(localizedTool(locale, config.coreTrial?config.coreTrial.tool(tool):tool))
   const on = (event, handler) => ctx.on(event, bindLanguage(locale, handler))
   const homeDir = typeof config.homeDir === 'string' && config.homeDir.trim() !== ''
     ? resolve(config.homeDir.trim())
     : undefined
-  const mem = openMemory({ homeDir })
+  const mem = openMemory({ homeDir, coreTrial:config.coreTrial })
   const artifactDir = defaultArtifactDir(homeDir)
   try {
     mkdirSync(artifactDir, { recursive: true })
@@ -889,6 +889,10 @@ function install(ctx, config, locale) {
           state.reflecting = false
           return
         }
+        if(config.coreTrial && !config.coreFeedback.permits(sessionOf(agent),{agent})){
+          state.reflecting=false
+          return
+        }
         let index = ''
         if (marker === REFLECT_MARKER) {
           const replies = state.replies.filter(r=>manual || !r.checked)
@@ -908,7 +912,15 @@ function install(ctx, config, locale) {
             }
           }
         }
-        agent.followup(taskMessage(marker, text + index, manual))
+        const task=taskMessage(marker, text + index, manual)
+        const flight=agent.followup(task)
+        if(flight?.then)Promise.resolve(flight).catch(()=>{
+          if(state.taskId!==task.id)return
+          state.reflecting=false
+          if(marker===DREAM_MARKER)state.dreamDirty=true
+          ctx.logger?.warn?.('Inquiry task did not start')
+        })
+        state.taskId=task.id
         if (marker === REFLECT_MARKER) state.turnsSinceReflect = 0
         else {
           state.dreamDirty = false
@@ -965,8 +977,13 @@ function install(ctx, config, locale) {
       if (!decision || decision.kind !== 'enter') return decision
       const agent = payload?.agent
       if (!agent || isSubagent(agent) || payload?.signal?.aborted) return decision
+      const header=agent.session?.header
+      if(header?.agentPreset && header.agentPreset!=='inquiry')return decision
+      if(config.coreTrial && !config.coreFeedback?.permits?.(sessionOf(agent),{agent,signal:payload.signal}))return decision
       const messages = Array.isArray(decision.messages) ? decision.messages : []
-      const userMessages = messages.filter((message) => message?.source?.kind === 'user')
+      const claimed=Array.isArray(payload.messages)?payload.messages:messages
+      const humanMessages = messages.filter(message=>message?.source?.kind==='user' &&
+        claimed.some(m=>m?.source?.kind==='user' && (m===message || (message.id && m.id===message.id))))
 
       const sid = sessionOf(agent)
       if (sid === '') return decision
@@ -976,15 +993,7 @@ function install(ctx, config, locale) {
       // 这一轮是谁起的：只有真实用户轮才写语言检查。插件任务轮（本插件的反思/整理、
       // meow-memory 的反思等）的助手回复是他看得见的会话消息，但不是他对问学的回复。
       // turnOrigin 在 idle 时清空；真实用户轮出现时覆盖插件轮的判断。
-      const pluginMessages = messages.filter((message) => typeof message?.source?.kind === 'string' && message.source.kind.startsWith('plugin:'))
-      // 真实用户轮＝至少有一条不是插件/系统注入的 user 消息。meow-memory 的反思任务也是一条
-      // user 消息（source=plugin:meow-memory），但它不是他的回复——按来源判，不按文本猜。
-      // 0.6.3 之前的写法把这种任务轮当成真实用户轮：它的助手回复被检查、覆盖了
-      // lastAssistantMessageId，真正那一轮的失败检查就再也没被注入过。
-      const humanMessages = userMessages.filter((message) => {
-        const kind = message?.source?.kind
-        return typeof kind !== 'string' || kind === '' || kind === 'user'
-      })
+      const pluginMessages = claimed.filter((message) => typeof message?.source?.kind === 'string' && message.source.kind.startsWith('plugin:'))
       if (humanMessages.length > 0) {
         if (state.sendTimer) {
           clearTimeout(state.sendTimer)
@@ -1018,13 +1027,6 @@ function install(ctx, config, locale) {
       const text = textOf(last)
       if (text.trim() === '') return decision
 
-      // 插件自己排的任务轮：不注入，也不当作他的新输入。
-      if (isTaskText(text)) {
-        state.reflecting = true
-        state.reflectSince = Date.now()
-        return decision
-      }
-
       // 同一轮后续步骤会再次进入 pre-step；按用户消息 id 去重，避免契约/检查行重复。
       const userMessageId = typeof last.id === 'string' ? last.id : ''
       if (userMessageId !== '' && state.lastUserMessageId === userMessageId) return decision
@@ -1043,7 +1045,7 @@ function install(ctx, config, locale) {
         state.dreamDirty = true
       }
 
-      const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent) })
+      const block = mem.buildInjection({ text, sid, cwd: workspaceOf(agent), messageId:userMessageId })
 
       // 契约摘要每轮都带：语言契约＋外部事实先检索＋上一轮未过的条目。
       // 失败条目按消息去重（同一条回复只念一次），摘要本身不重复省略。
@@ -1064,7 +1066,9 @@ function install(ctx, config, locale) {
       if (block) injected.push(injectionMessage(block))
       injected.push(contractNotice(digestText))
       if (config.coreFeedback && agent.session?.header?.agentPreset==='inquiry' &&
-          agent.session.header.origin==='user' && userMessageId && last===messages.at(-1) && !payload.signal?.aborted) {
+          (header.origin===undefined || header.origin==='user') && userMessageId &&
+          messages.slice(messages.indexOf(last)+1).every(m=>m.source?.kind==='runtime-context') &&
+          !pluginMessages.length && !payload.signal?.aborted) {
         try {
           const text=await config.coreFeedback.notice(sid,userMessageId,{agent,signal:payload.signal})
           if (text && !payload.signal?.aborted) injected.push(createUserMessage({
@@ -1110,6 +1114,8 @@ function install(ctx, config, locale) {
       // 这样即使监听器落在全局作用域，也不会把别的模式的回复写进学习库。
       if (!states.has(sid) && presetId !== 'inquiry') return
       const state = stateOf(sid)
+      if(config.coreTrial && (!state.agent || state.agent.session!==session ||
+          !config.coreFeedback.permits(sid,{agent:state.agent})))return
       const message = event?.data?.message
       // A timer, an idle event or another plugin's reply is not an acknowledgement.
       if (state.activeReflection && state.turnOrigin==='plugin' && !hasToolCall(message)
@@ -1173,6 +1179,7 @@ function install(ctx, config, locale) {
     try {
       if (status !== 'idle') return
       if (isSubagent(agent)) return
+      if(config.coreTrial && !config.coreFeedback.permits(sessionOf(agent),{agent}))return
       const sid = sessionOf(agent)
       if (sid === '') return
       const state = stateOf(sid)
@@ -1224,6 +1231,7 @@ function install(ctx, config, locale) {
         }
         const sid = sessionOf(agent)
         if (sid === '') return { kind: 'error', text: tr('问学：无法确定当前会话 id。', "Inquiry could not determine the session ID.") }
+        if(config.coreTrial && !config.coreFeedback.permits(sid,{agent}))return {kind:'error',text:'DENIED'}
         const state = stateOf(sid)
         state.agent = agent
         if (state.reflecting) {

@@ -507,6 +507,9 @@ function migrate(db, dbPath, userVersion) {
  * @param {{homeDir?: string}} [options]
  */
 export function openMemory(options = {}) {
+  const trial=options.coreTrial
+  if(trial && (!options.homeDir || options.feedbackOnly ||
+      resolve(options.homeDir,'learn.db')!==trial.path || !existsSync(trial.path)))throw Error('DENIED')
   const homeDir = resolve(options.homeDir || defaultHomeDir())
   const dbPath = join(homeDir, 'learn.db')
   const readOnly = options.readOnly === true
@@ -514,18 +517,29 @@ export function openMemory(options = {}) {
   if (feedbackOnly && !existsSync(dbPath)) throw Error('No Inquiry library')
   if (!readOnly && !feedbackOnly) mkdirSync(dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath, {readOnly})
+  const validate=()=>{
+    if(trial && (trial.validate(db)!==true || db.prepare('PRAGMA user_version').get().user_version!==7))throw Error('DENIED')
+  }
+  const checked=api=>trial?Object.fromEntries(Object.entries(api).map(([name,value])=>[
+    name,typeof value!=='function'||name==='close'?value:(...args)=>{
+      validate()
+      if(['forget','forgetAll','setMessageFeedback','setLineStatusForMessage'].includes(name))throw Error('REVIEW')
+      return value(...args)
+    }
+  ])):api
+  try{validate()}catch(error){close();throw error}
   const byIdStmt = (table) => db.prepare('SELECT * FROM '+table+' WHERE id = ?')
   if (readOnly || feedbackOnly) {
     try {
-      if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) throw Error('Unsupported Inquiry schema')
+      if (!trial && db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) throw Error('Unsupported Inquiry schema')
       db.exec('PRAGMA busy_timeout=500')
       if (feedbackOnly && !readOnly) return {applyFeedback,close}
       db.exec('PRAGMA query_only=ON')
-      return {viewRows,boundFeedback,replyForLine,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version}
+      return checked({viewRows,boundFeedback,replyForLine,close,revision:()=>db.prepare('PRAGMA data_version').get().data_version})
     } catch(error) { close(); throw error }
   }
   const version = db.prepare('PRAGMA user_version').get().user_version
-  if (version > SCHEMA_VERSION) {
+  if (!trial && version > SCHEMA_VERSION) {
     db.close()
     throw new Error(fmt("学习库版本 v{} 高于当前支持的 v{}，请先升级问学。", "Library schema v{} is newer than supported v{}. Upgrade Inquiry first.", version, SCHEMA_VERSION))
   }
@@ -534,14 +548,16 @@ export function openMemory(options = {}) {
 
   let migration
   try {
-    migration = migrate(db, dbPath, version)
-    if (!migration) db.exec(SCHEMA)
+    if (!trial) {
+      migration = migrate(db, dbPath, version)
+      if (!migration) db.exec(SCHEMA)
+    }
   } catch (error) {
     db.close()
     throw error
   }
   // follows 索引不能写进 SCHEMA：老库的 events 表先建、后补列，索引会在补列之前执行。
-  db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
+  if(!trial)db.exec('CREATE INDEX IF NOT EXISTS idx_events_follows ON events(follows)')
 
   const allStmt = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY at DESC`)
 
@@ -1216,7 +1232,8 @@ export function openMemory(options = {}) {
         .slice(0, limit).map(r => {
           const date = ['state', 'self', 'observation'].includes(kind) ? `[${iso(r.at)}] ` : ''
           const tag = r.topic ? `（${r.topic}）` : ''
-          return { id: r.id, line: `- ${date}${tag}${r.content}` }
+          const origin=r.source==='self'?tr('本人自述','self-report'):r.source==='material'?tr('材料','material'):tr('助手记录','agent record')
+          return { id: r.id, line: `- ${date}${tag}[${origin}] ${r.content}` }
         })
       return { title, rows }
     }).filter(g => g.rows.length)
@@ -2062,10 +2079,19 @@ export function openMemory(options = {}) {
    * 同一条消息重复进入（同一轮的后续步骤）只算一次。
    * @returns {{text: string, sections: {name: string, text: string}[], ids: string[], kind: 'first'|'topic-shift'|'resume', topic: string} | null}
    */
-  function buildInjection({ text = '', sid = '', cwd = '' } = {}) {
-    const key = messageKey(text)
+  function buildInjection({ text = '', sid = '', cwd = '', messageId = '' } = {}) {
     const state = sessionState(sid)
-    if (state && state.lastMessageKey === key) return null
+    // Reconcile the teaching material independently of the wording of a question.
+    // Only opaque digests are retained, never a second copy of the portrait.
+    const revision=messageKey(JSON.stringify([
+      db.prepare('SELECT id,status FROM portrait ORDER BY id').all(),
+      db.prepare('SELECT id FROM methods ORDER BY id').all()
+    ]))
+    const turn=messageKey(messageId?'id:'+messageId:text)
+    const key=turn+'|'+revision
+    const [last,prior]=state?.lastMessageKey?.split('|')??[]
+    if(state && (messageId?last===turn:state.lastMessageKey===key))return null
+    const changed=state && prior!==revision
     const topic = detectTopic(text)
     const first = !state || state.firstInjectedAt === null
     const recalled = resume(text, topic)
@@ -2086,7 +2112,7 @@ export function openMemory(options = {}) {
       }
     }
     const shift = topic !== '' && topic !== state.topic
-    if (!shift && !recalled) {
+    if (!shift && !recalled && !changed) {
       saveSession(sid, { lastMessageKey: key })
       return null
     }
@@ -2097,7 +2123,14 @@ export function openMemory(options = {}) {
       sections.push({ name, text: block.text })
       ids.push(...block.ids)
     }
-    if (shift) {
+    if(changed){
+      const current=topic || state.topic
+      const notice=tr('画像或教学案例有更新。历史提示仅供追溯，先以本人当下意向为准。缺项不要沿用旧判断。',
+        'Portrait or teaching cases changed. Check current intent. Do not carry forward superseded or missing items.')
+      sections.push({name:tr('接续更新','Updated context'),text:notice})
+      add(tr('学习者画像','Learner portrait'),portraitView({topic:current,scope:'first'}))
+      add(tr('形式案例','Teaching cases'),methodCases({text,domains:current?[current]:[]}))
+    }else if (shift) {
       add(tr('学习者画像', 'Learner portrait'), portraitView({ topic, scope: 'shift' }))
       add(fmt("形式案例 · {}", "Teaching cases · {}", topic), methodCases({ text, domains: [topic] }))
     }
@@ -2106,7 +2139,7 @@ export function openMemory(options = {}) {
     if (!sections.length) return null
     return {
       text: sections.map(s => s.text).join('\n\n'), sections, ids,
-      kind: recalled ? 'resume' : 'topic-shift', topic,
+      kind: recalled ? 'resume' : changed?'updated':'topic-shift', topic:topic||state.topic,
     }
   }
 
@@ -2131,7 +2164,7 @@ export function openMemory(options = {}) {
     }
   }
 
-  return {
+  return checked({
     dbPath,
     graph:opts=>readGraph(db,opts),
     migration,
@@ -2191,7 +2224,7 @@ export function openMemory(options = {}) {
     buildInjection,
     stats,
     close,
-  }
+  })
 }
 
 function messageKey(text) {
