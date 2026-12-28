@@ -28,11 +28,18 @@ function votes(locale,mid,previous,lineId='',tokens){
     : buttons(label('accepted','认可','Endorse'),label('rejected','不认可','Disagree'))
 }
 
-export function withFeedback(view,reader,scope,state,locale,link){
+export function withFeedback(view,reader,scope,state,locale,link,fresh=false){
   const ref=target(reader,scope,state)
   if(!ref)return view
   const saved=reader.boundFeedback(ref.sid,ref.mid)
+  if(fresh && link && saved){
+    return link.view(ref.sid,ref.mid,saved,{scope}).then(reply=>renderFeedback(view,ref,state,locale,reply))
+  }
   const reply=link && saved?link.cached(ref.sid,ref.mid,saved,{scope}):saved
+  return renderFeedback(view,ref,state,locale,reply)
+}
+
+function renderFeedback(view,ref,state,locale,reply){
   if(!reply)return ref.selected?view:{type:'stack',children:[text(missing(locale))]}
   const {lines,verdict}=reply
   const rows=[]
@@ -66,6 +73,7 @@ export function withFeedback(view,reader,scope,state,locale,link){
 }
 
 export function vote(reader,homeDir,scope,state,event,link){
+  if(event.signal?.aborted)throw Error('DENIED')
   const value=event.value
   const ref=target(reader,scope,state)
   if(!ref||value?.mid!==ref.mid||typeof value.lineId!=='string'||
@@ -74,7 +82,7 @@ export function vote(reader,homeDir,scope,state,event,link){
   if(link){
     const choice=value.choice===value.previous?(value.lineId?'proposed':''):value.choice
     return link.click(ref.sid,ref.mid,value.lineId,choice,value.gesture,
-      reader.boundFeedback(ref.sid,ref.mid),{scope,event}).then(()=>link.refresh(ref.sid,{scope}))
+      reader.boundFeedback(ref.sid,ref.mid),{scope,event,signal:event.signal}).then(()=>link.refresh(ref.sid,{scope}))
   }
   const writer=openMemory({homeDir,feedbackOnly:true})
   try{writer.applyFeedback(ref.sid,ref.mid,value)}

@@ -48,9 +48,10 @@ const writes=createActionWrites(m)
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://'+req.headers.host)
   const write=writes.find(w=>w.path===url.pathname)
-  if(write) return write.handler(req,res)
+  const peer={principal:{kind:'owner'}}
+  if(write) return write.handler(req,res,peer)
   if(url.pathname.startsWith('/api/')){
-    const result=await read.resource(new Request(url,{headers:req.headers}))
+    const result=await read.resource(new Request(url,{headers:req.headers}),peer)
     res.writeHead(result.status, Object.fromEntries(result.headers))
     return res.end(await result.text())
   }

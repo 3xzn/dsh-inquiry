@@ -7,7 +7,7 @@ import {dshFeedback} from './dsh-feedback.js'
 export async function trialLesson({core,trial,owner,space,authorized,verify,readPersisted,writer}){
   if(!writer || authorized()!==true)throw Error('DENIED')
   const store=trial.openStore({projection:feedbackProjection})
-  const coreTrial=trial.teaching()
+  const coreTrial=trial.teaching({reuseConnection:true})
   const sessions=new Map(),attaching=new Set()
   let closed=false,api
   const live=()=>!closed && authorized()===true
@@ -31,15 +31,17 @@ export async function trialLesson({core,trial,owner,space,authorized,verify,read
     async function createSession(sid){
       guard()
       if(typeof sid!=='string'||!sid.trim()||sessions.has(sid))throw Error('INVALID')
-      const ticket=await api.issue({actor:owner,role:'owner',via:'trial',writer,binding:sid,allowed:['judge','read']})
+      const ticket=await api.issue({actor:owner,role:'owner',via:'trial',writer,binding:sid,allowed:['judge','read','head']})
       const route={recipient:sid,purpose:'inquiry'}
       const neutral=new Map()
-      const catalog={key:sid,async list(){
+      const catalog={key:sid,pinsOnly:true,async list(mid,existingOnly=false){
         guard()
-        const rows=coreTrial.catalog(sid).mapped
+        const rows=coreTrial.catalog(sid,mid,{pinnedOnly:existingOnly}).mapped
         const targets=Object.create(null)
         for(const row of rows){
+          if(mid!==undefined && (row.kind==='line'?row.message:row.id)!==mid)continue
           let target=row.target
+          if(!target && existingOnly)continue
           if(!target){
             const result=await provider({v:core.version,op:'pin',key:row.reference.revision,args:row.reference})
             if(!result.ok)throw Error(result.error)
@@ -75,7 +77,9 @@ export async function trialLesson({core,trial,owner,space,authorized,verify,read
       try{
         for(const sid of sessions.keys())await detach(sid)
         await api.revoke(providerTicket)
-      }finally{await api.close()}
+      }finally{
+        try{coreTrial.close?.()}finally{await api.close()}
+      }
     }
     function tool(definition){
       return {...definition,async execute(args,exec){
@@ -111,5 +115,5 @@ export async function trialLesson({core,trial,owner,space,authorized,verify,read
       }
     }
     return {attach,detach,config,offer,close}
-  }catch(error){store.close();throw error}
+  }catch(error){try{coreTrial.close?.()}finally{store.close()}throw error}
 }

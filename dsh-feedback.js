@@ -28,7 +28,7 @@ export function dshFeedback({resolve,verify,readPersisted}){
       if(gestures.size>=2048)gestures.delete(gestures.keys().next().value)
       const previous=line && (!mark.value || mark.value==='clear') && binding.neutral?.(line)==='open'
         ? 'open' : status(axis,mark.value)
-      gestures.set(key,{sid,mid,line,name,axis,previous,prev:mark.prev,channel:binding.channel})
+      gestures.set(key,{sid,mid,line,name,axis,previous,prev:mark.prev,pin:mark.pin,channel:binding.channel})
       tokens[line]=key
       return previous
     }
@@ -40,7 +40,7 @@ export function dshFeedback({resolve,verify,readPersisted}){
   async function view(sid,mid,reply,proof){
     const b=access(sid,proof)
     if(readPersisted){
-      const pending=b.channel.pending().filter(n=>n.state==='uncertain')
+      const pending=b.channel.pending(false).filter(n=>n.state==='uncertain')
       if(pending.length){
         const events=await readPersisted(sid)
         check(access(sid,proof).channel===b.channel)
@@ -54,7 +54,7 @@ export function dshFeedback({resolve,verify,readPersisted}){
         }
       }
     }
-    const marks=await b.channel.read()
+    const marks=await b.channel.read(mid)
     check(access(sid,proof).channel===b.channel)
     return show(b,sid,mid,reply,marks)
   }
@@ -72,7 +72,8 @@ export function dshFeedback({resolve,verify,readPersisted}){
     }
     const value=['yes','no','clear'][values[g.axis].indexOf(choice)]
     check(value)
-    const result=await b.channel.vote({name:g.name,axis:g.axis,key,prev:g.prev,value})
+    const result=await b.channel.vote({name:g.name,axis:g.axis,key,prev:g.prev,value,message:mid,pin:g.pin,
+      recheck:()=>check(access(sid,proof).channel===b.channel)})
     gestures.delete(key)
     return result
   }
@@ -101,6 +102,6 @@ export function dshFeedback({resolve,verify,readPersisted}){
     permits(sid,proof){
       try{return !!access(sid,proof)}catch{return false}
     },
-    refresh:(sid,proof)=>access(sid,proof).channel.read(),
+    refresh:(sid,proof)=>access(sid,proof).channel.read(proof.scope?.messageId),
     dispose:()=>gestures.clear()})
 }

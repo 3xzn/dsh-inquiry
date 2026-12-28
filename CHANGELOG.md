@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [1.7.0-rc.1] — Unreleased
+
+- Require a live owner principal on web reads and writes. Check authorization again after receiving a write request.
+- Load the first native review from the authorized message on the isolated Core path. Reject aborted actions and stale controls.
+- Read current judgments by message, keep cancelled notices out of the active queue and reuse the catalog connection. Preserve the original history and separate line understanding from reply endorsement.
+- The standard bundle continues to use schema 6. Schema 7 requires explicit composition on a rehearsal copy. See [verification notes](docs/候选版验收.md).
+
 ## [1.6.2] — 2026-12-25
 
 - When the first question has no recognized topic, recall only global portrait entries and language preferences. Manual browsing still includes all topics.

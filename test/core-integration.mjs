@@ -44,7 +44,7 @@ test('本机路由和 Go 面板共用隔离副本，拒绝伪造、重复及过�
     Object.assign(req,{method:'POST',headers:{}})
     if(auth)trusted.add(req)
     let data
-    await createActionWrites(m,link)[1].handler(req,{writeHead(){},end(body){data=JSON.parse(body)}})
+    await createActionWrites(m,link)[1].handler(req,{writeHead(){},end(body){data=JSON.parse(body)}},{principal:{kind:'owner'}})
     return data
   }
   const page=await get()

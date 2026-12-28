@@ -149,7 +149,8 @@ export function apply(ctx, config = {}) {
       if(!state.selected&&(!scope?.messageId||!hasSessionScope(scope)||!current)){
         view.children.push({type:'actions',items:[{label:t(locale,'请 Agent 讲解问学','Ask for a walkthrough'),action:'guide'}]})
       }
-      return withFeedback(view,current,scope || {},state,locale,config.coreFeedback)
+      const result=withFeedback(view,current,scope || {},state,locale,config.coreFeedback,!!config.coreTrial)
+      return result?.then?result.catch(()=>errorView(locale)):result
     } catch (err) {
       if(config.coreFeedback && scope?.sessionId && ['REFRESH','STALE'].includes(err.message)){
         config.coreFeedback.refresh(scope.sessionId,{scope}).then(()=>publish(scope),()=>{})

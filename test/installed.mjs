@@ -101,7 +101,7 @@ if (!process.versions.electron) {
     sessionEvents.push({type:'user/message',data:first.messages.at(-1)},{type:'assistant/message',data:{message:reply}})
     await waitFor(()=>routes.some(r=>r.resource),'read route')
     const resource=routes.find(r=>r.resource).resource
-    const original=await (await resource(new Request('http://localhost/api/dsh-inquiry/v1/source?id='+line.id))).json()
+    const original=await (await resource(new Request('http://localhost/api/dsh-inquiry/v1/source?id='+line.id),{principal:{kind:'owner'}})).json()
     assert.equal(original.user?.match,'id')
     assert.equal(original.assistant?.id,reply.id)
     const reader=openMemory({homeDir})

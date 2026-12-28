@@ -42,9 +42,7 @@ function fail(status, error) {
 }
 
 function ownerOnly(peer) {
-  // 直接调用（测试/readResource）没有 peer；HTTP 请求一定有。resource 路由在桌面上不带 peer，
-  // 所以 owner 检查只对 readResource 之类的带 peer 调用有效；handler 路由另做同源检查。
-  return peer === undefined || peer?.principal?.kind === 'owner'
+  return peer?.principal?.kind === 'owner' && !peer.signal?.aborted
 }
 
 async function readJson(request) {
@@ -213,11 +211,12 @@ export function createActionWrites(source, feedbackLink) {
   const mem = () => (typeof source === 'function' ? source() : source)
 
   const write = async (kind, req, res, peer) => {
-    if(!ownerOnly(peer) || peer?.signal?.aborted)return send(res,403,{ok:false,error:'DENIED'})
+    if(!ownerOnly(peer))return send(res,403,{ok:false,error:'DENIED'})
     try {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: tr('只支持 POST', "POST required") })
       if (!sameOrigin(req)) return send(res, 403, { ok: false, error: tr('只接受同源请求', "Same-origin requests only") })
       const body = await readNodeJson(req)
+      if(!ownerOnly(peer))return send(res,403,{ok:false,error:'DENIED'})
       const sessionId = idOf(body.sessionId)
       const messageId = idOf(body.messageId)
       if (mem().sessionState(sessionId) === null) return send(res, 404, { ok: false, error: tr('不是问学会话', "Not an Inquiry session") })

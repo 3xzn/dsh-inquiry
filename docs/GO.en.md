@@ -26,4 +26,4 @@ Targets [dsh-Go 2.3.0 native slots](https://github.com/ccch1mneyyy/dsh-Go/tree/6
 ## Physical device check
 
 - 2026-12-23: the panel and status strip work on Android 13 with dsh-Go 2.3.0.
-- Other mobile operating systems are unverified. Native feedback and onboarding in 1.6.1 have been tested on a simulated bridge only.
+- 2026-12-29: 1.7.0-rc.1 passed the upstream 2.3.0 native bridge checks on Windows, including first open, reply and line feedback, undo, stale controls and session mismatch. No phone was attached for this run. Native onboarding and feedback still need a device check.

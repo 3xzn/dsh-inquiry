@@ -33,7 +33,7 @@ async function body(response) {
  * 调 handler 路由：node 风格 (IncomingMessage, ServerResponse)。
  * 宿主的 resource 路由只放行 GET/HEAD，写入必须走 handler——这里就按 handler 收。
  */
-function callWrite(name, { method = 'POST', headers = {}, body = '' } = {}) {
+function callWrite(name, { method = 'POST', headers = {}, body = '' } = {}, peer=owner) {
   const target = writeOf(name)
   const stream = Readable.from(body === '' ? [] : [Buffer.from(body, 'utf8')])
   const req = Object.assign(stream, { method, url: `${ACTION_PATH}/${name}`, headers })
@@ -43,7 +43,7 @@ function callWrite(name, { method = 'POST', headers = {}, body = '' } = {}) {
     writeHead(code) { status = code },
     end(chunk) { text = chunk === undefined || chunk === null ? '' : String(chunk) },
   }
-  return Promise.resolve(target.handler(req, res)).then(() => ({
+  return Promise.resolve(target.handler(req, res, peer)).then(() => ({
     status,
     data: text === '' ? null : JSON.parse(text),
   }))
@@ -51,6 +51,13 @@ function callWrite(name, { method = 'POST', headers = {}, body = '' } = {}) {
 
 try {
   check('route is a prefix route', route.kind === 'prefix' && route.path === ACTION_PATH)
+  check('missing peer cannot read', (await route.resource(req(ACTION_PATH+'/view'))).status===403)
+  check('missing peer cannot write', (await callWrite('message',{},null)).status===403)
+  check('remote cannot write', (await callWrite('line',{},guest)).status===403)
+  const abort=new AbortController()
+  const pending=callWrite('message',{body:'{}'},{...owner,signal:abort.signal})
+  abort.abort()
+  check('authorization ends during upload', (await pending).status===403)
 
   mem.saveSession('s1', { workspace: 'demo', topic: '数学分析' })
   mem.saveSession('s2', { workspace: 'demo', topic: '操作系统' })

@@ -82,7 +82,7 @@ export async function checkEnglish({root, check, makeAgent, userMessage}) {
       check('English library error',warning.includes('Unsupported'))
     } finally {library.close()}
     const route=createActionRoute(()=>{throw Error('must not open')})
-    const response=await route.resource(new Request('http://localhost/api/dsh-inquiry/view',{method:'POST',headers:{'Accept-Language':'en-US,en;q=0.9'}}))
+    const response=await route.resource(new Request('http://localhost/api/dsh-inquiry/view',{method:'POST',headers:{'Accept-Language':'en-US,en;q=0.9'}}),{principal:{kind:'owner'}})
     check('HTTP error language',response.status===405&&(await response.json()).error.includes('GET required'))
     const words=await run('record',{kind:'event',eventKind:'utterance',quote:'我想听听原声。'})
     check('preserve originals',(await run('read',{kind:'event',id:words.id})).text.includes('我想听听原声。'))

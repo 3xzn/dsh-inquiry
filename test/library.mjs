@@ -40,7 +40,7 @@ try {
   const assistant=id=>({type:'assistant/message',data:{message:{id,content:[{type:'reasoning',text:'private'},{type:'text',text:'原答'}]}}})
   const events=[user('prompt',quote+'。'),{type:'user/message',data:{source:{kind:'runtime-context'}}},assistant('response')]
   const route=createActionRoute(m,async sid=>sid==='s'?events:[])
-  const get=(path,peer,method='GET')=>route.resource(new Request('http://localhost/api/dsh-inquiry/'+path,{method}),peer)
+  const get=(path,peer={principal:{kind:'owner'}},method='GET')=>route.resource(new Request('http://localhost/api/dsh-inquiry/'+path,{method}),peer)
   const src=await (await get('v1/source?id='+l.id)).json()
   check('resolve both by id',src.user.match==='id' && src.assistant.match==='id' && src.user.text===quote+'。')
   check('visible text only',src.assistant.text==='原答' && !JSON.stringify(src).includes('private'))

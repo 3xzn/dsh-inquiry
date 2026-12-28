@@ -61,6 +61,45 @@ test('画像与案例在另一连接更正。同一句新发言在重开后刷�
     }finally{again.close()}
   }finally{second.close()}
 })
+test('多页固定原件只取末笔，连续改判和撤回保留历史，外部撤权阻止旧控件',async t=>{
+  const {m,manager}=await setup(t)
+  const channel=await manager.attach('s')
+  const proof={local:true},link=manager.config.coreFeedback
+  m.saveSession('s',{topic:'多问'})
+  for(let i=0;i<35;i++){
+    const floor=m.maxEventRowId('s')
+    const q=m.recordEvent({kind:'question',sessionId:'s',question:'为什么？',quote:'为什么？',sourceKind:'he_asked'})
+    m.recordEvent({kind:'answer',sessionId:'s',answerTo:q.id,result:'答'+i})
+    m.bindAnswerEventsToMessage('s','r'+i,floor,[{id:'u'+i,text:'为什么？'}])
+  }
+  const reply=()=>m.boundFeedback('s','r34')
+  const page=()=>link.view('s','r34',reply(),proof)
+  assert.equal(Object.keys(await channel.read()).length,35)
+  const stale=await page()
+  const stop=new AbortController()
+  const writing=link.click('s','r34','','accepted',stale.tokens[''],reply(),{...proof,signal:stop.signal})
+  stop.abort()
+  await assert.rejects(writing,/DENIED/)
+  assert.equal((await page()).verdict,'')
+  for(const value of ['accepted','rejected','']){
+    const v=await page()
+    await link.view('s','r0',m.boundFeedback('s','r0'),proof)
+    await link.click('s','r34','',value,v.tokens[''],reply(),proof)
+    assert.equal((await page()).verdict,value)
+  }
+  assert.deepEqual(channel.pending().map(n=>n.state),['cancelled','cancelled','pending'])
+  assert.deepEqual(channel.pending(false).map(n=>n.state),['pending'])
+  const other=m.boundFeedback('s','r0')
+  const otherPage=await link.view('s','r0',other,proof)
+  await link.click('s','r0','','accepted',otherPage.tokens[''],other,proof)
+  await page()
+  assert.equal(channel.pending(false).length,2)
+  assert.match(await link.notice('s','next',proof),/r0/)
+  const old=await page()
+  await manager.detach('s')
+  await assert.rejects(link.click('s','r34','','accepted',old.tokens[''],reply(),proof))
+})
+
 test('新解释不继承旧勾选，修订后过时的待发项退出本轮',async t=>{
   const {m,manager}=await setup(t)
   const channel=await manager.attach('s')

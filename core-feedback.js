@@ -5,6 +5,15 @@ import {usable} from './core-study.js'
 const axes=['understand','endorse']
 const requireTrue=(condition,code='DENIED')=>{if(!condition)throw Error(code)}
 const queueKey=id=>'notice.'+id
+// Keep cancelled records available for inspection. Never archive a turn
+// reservation here: prepare() must still reject a second offer on that turn.
+function cancel(kv,key,n){
+  if(n.turn)kv.set(key,{...n,state:'cancelled'})
+  else{
+    kv.set('cancelled.'+n.id,{...n,state:'cancelled'})
+    kv.delete(key)
+  }
+}
 const same=(a,b)=>a.target===b.target && a.aspect===b.aspect && a.axis===b.axis
 
 // Installed with a new isolated SQLite store. No host/session fields in learning events.
@@ -18,7 +27,7 @@ export const feedbackProjection=Object.freeze({
       if((remove && n.ticket===remove) ||
         (e?.op==='judge' && same(n,e.args)) ||
         (e?.op==='amend' && [n.target,n.aspect].includes(e.args.original))){
-        kv.set(key,{...n,state:'cancelled'})
+        cancel(kv,key,n)
       }
     }
     if(e?.op!=='judge' || !kv.get('route.'+ticket))return
@@ -81,9 +90,9 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
   const flags=JSON.stringify([recipient,purpose,[...bindings],scope,[...approved],...(catalog?[catalog.key]:[])])
   // A trusted catalog may add new local references as the lesson proceeds.
   // Refresh by identity, never by a question's wording or by the focused row.
-  async function refresh(){
+  async function refresh(mid,existingOnly=false){
     if(!catalog)return
-    const rows=await catalog.list()
+    const rows=await catalog.list(mid,existingOnly)
     check()
     const next=new Map(Object.entries(rows))
     const lookup=new Map()
@@ -92,12 +101,14 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
       requireTrue(!lookup.has(key) && typeof ref.target==='string' && typeof ref.label==='string')
       lookup.set(key,name)
     }
+    // A partial catalog cannot invalidate reservations on other messages.
+    if(mid!==undefined)return next
     // A lesson line may be revised in the legacy tables without a Core amendment.
     // A refresh must not deliver a vote on the obsolete line as a vote on its successor.
     local(null,kv=>{
       for(const [key,n] of kv.entries('notice.')){
         if(n.ticket===ticket && ['pending','reserved'].includes(n.state) &&
-           !lookup.has(JSON.stringify([n.target,n.aspect])))kv.set(key,{...n,state:'cancelled'})
+           !lookup.has(JSON.stringify([n.target,n.aspect])))cancel(kv,key,n)
       }
     })
     bindings.clear()
@@ -110,9 +121,34 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     requireTrue(!kv.get(key) || kv.get(key)===flags)
     kv.set(key,flags)
   })
-  async function read(){
+  async function read(message){
     check()
-    await refresh()
+    const indexed=catalog?.pinsOnly && api.pinHeads
+    const scoped=await refresh(indexed?message:undefined)
+    if(indexed){
+      const refs=[...(scoped??bindings)]
+      const out=Object.create(null)
+      let through
+      for(let offset=0;offset===0||offset<refs.length;offset+=32){
+        const page=refs.slice(offset,offset+32)
+        const ids=page.map(([,ref])=>{requireTrue(ref.aspect==null);return ref.target})
+        const result=await api.pinHeads(ticket,ids)
+        check()
+        requireTrue(through===undefined||result.through===through,'STALE')
+        through=result.through
+        page.forEach(([name,ref],i)=>{
+          out[name]={}
+          for(const axis of axes){
+            const head=result.rows[i][axis]
+            out[name][axis]={prev:head?.id??null,value:head?.value??ref.baseline?.[axis]??null,
+              ...(scoped?{pin:ref.target}:{})}
+          }
+        })
+      }
+      local(through,()=>true)
+      cache={through,out,slots:new Map(refs.map(([name,r])=>[name,r.target]))}
+      return structuredClone(out)
+    }
     const view=await core.snapshot(port)
     check()
     const {items,heads,safe}=active(view)
@@ -137,16 +173,26 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     local(cache.through,()=>true)
     return structuredClone(cache.out)
   }
-  async function vote({name,axis,value,prev,key}){
-    const ref=binding(name)
-    if(catalog){
+  async function vote({name,axis,value,prev,key,message,pin,recheck}){
+    let ref
+    if(catalog?.pinsOnly && api.pinHeads && message!==undefined && pin!==undefined){
       check()
-      await refresh()
-      const next=binding(name)
-      requireTrue(cache?.slots.get(name)===ref.target && next.target===ref.target && next.aspect===ref.aspect,'STALE')
+      const current=(await refresh(message)).get(name)
+      requireTrue(current && current.target===pin && current.aspect==null,'STALE')
+      ref={target:pin,aspect:null}
+    }else{
+      requireTrue(pin===undefined)
+      ref=binding(name)
+      if(catalog){
+        check()
+        await refresh()
+        const next=binding(name)
+        requireTrue(cache?.slots.get(name)===ref.target && next.target===ref.target && next.aspect===ref.aspect,'STALE')
+      }
     }
     requireTrue(axes.includes(axis) && ['yes','no','clear'].includes(value))
     requireTrue(prev===null || typeof prev==='string')
+    recheck?.()
     check()
     const reply=await port({v:core.version,op:'judge',key,
       args:{target:ref.target,aspect:ref.aspect,axis,value,prev}})
@@ -159,8 +205,8 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     const {turn}=request
     requireTrue(request.recipient===recipient && request.purpose===purpose && typeof turn==='string' && turn)
     check()
-    if(catalog && !pending().some(n=>n.state==='pending'))return null
-    await refresh()
+    if(catalog && !pending(false).some(n=>n.state==='pending'))return null
+    await refresh(undefined,true)
     const view=await core.snapshot(port)
     const {items,heads,safe}=active(view)
     const hints=[]
@@ -213,8 +259,8 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
       return count
     })
   }
-  const pending=()=>local(null,kv=>kv.entries('notice.').map(([,n])=>n)
-    .filter(n=>n.ticket===ticket).map(({token,turn,state})=>({token,turn,state})))
+  const pending=(includeCancelled=true)=>local(null,kv=>[...kv.entries('notice.'),...(includeCancelled?kv.entries('cancelled.'):[])]
+    .map(([,n])=>n).filter(n=>n.ticket===ticket).sort((a,b)=>a.seq-b.seq).map(({token,turn,state})=>({token,turn,state})))
   function delivery(ids){
     return local(cache.through,kv=>{
       const states=ids.filter(Boolean).map(id=>kv.get(queueKey(id))).filter(n=>n?.ticket===ticket).map(n=>n.state)
