@@ -2,7 +2,7 @@
 
 [English](LIBRARY.en.md)
 
-问学 1.1.0 提供三种读取方式，共用同一份 SQLite 学习库和 JSON 数据模型。第三方可以只取一个主题、一个时间段或某个节点周围的关系，再自行选择 HTML、网络图或模型输入。协议版本与数据库内部版本分开。当前支持 schema 6。
+问学 1.1.0 提供三种读取方式，共用同一份 SQLite 学习库和 JSON 数据模型。第三方可以只取一个主题、一个时间段或某个节点周围的关系，再自行选择 HTML、网络图或模型输入。协议版本与数据库内部版本分开。本地只读模块支持 schema v6 和正式 v7。DSH 正式写入入口使用 v7，旧库需先离线迁移副本。
 
 ## 三种入口
 
@@ -29,11 +29,13 @@ if (first.nodes.length) {
 }
 ```
 
-可信本机程序可以使用 Node 22.13+，从已安装包中导入只读模块。调用方提供已有的 `learn.db` 路径。示例收齐分页结果，合并重复的边，绘制时只保留两端都在范围内的关系。
+可信本机程序可以使用 Node 24+，从已安装包中导入只读模块。调用方提供已有的 `learn.db` 路径。示例收齐分页结果，合并重复的边，绘制时只保留两端都在范围内的关系。
+
+跨页导出可指定 `snapshot: true`，让所有查询读取打开时的同一份数据。收齐后立即关闭，再渲染或等待用户输入，避免长时间占用读事务影响 WAL 回收。刷新时重新打开。默认每次查询读取最新已提交内容。
 
 ```js
 import { openLibrary } from 'dsh-inquiry/library'
-const library = openLibrary(process.argv[2], { locale: 'zh' })
+const library = openLibrary(process.argv[2], { locale: 'zh', snapshot: true })
 const nodes = new Map(), edges = new Map()
 try {
   let offset = 0
@@ -70,7 +72,7 @@ console.log(nodes.size, links.length)
 | `limit` / `offset` | 默认 25 个节点，范围 1 至 100。偏移从 0 开始 |
 | `edgeOffset` | 当前节点页的相邻边偏移，默认 0，每次至多 500 条边 |
 
-参数共同收窄结果，字符串最多 500 字符。HTTP 仅接收 GET，错误时检查 HTTP 状态及 `error`。节点按 `at` 降序、`id` 升序。返回 `{version:1,nodes,edges,nextOffset,nextEdgeOffset}`。下一偏移为 `null` 表示读完。切换节点页时重置边偏移。一次请求使用同一读事务，持续写入时不同请求可能看到不同快照，建议按编号去重并定期刷新。
+参数共同收窄结果，字符串最多 500 字符。HTTP 仅接收 GET，错误时检查 HTTP 状态及 `error`。节点按 `at` 降序、`id` 升序。返回 `{version:1,nodes,edges,nextOffset,nextEdgeOffset}`。下一偏移为 `null` 表示读完。切换节点页时重置边偏移。默认一次请求使用同一读事务，持续写入时不同请求可能看到不同快照，建议按编号去重并定期刷新。
 
 节点提供 `id, kind, at, sessionId, object, status, label, domains, primaryDomain, recordedDomains, inferredDomains`。`label` 最长 180 字符。`recordedDomains` 保留原标签，`inferredDomains` 是按分支、别名和语境动态补出的标签。`domains` 合并两者，第一项用于归组。优先采用明确记录的主学科，其次按已知分支推导。例如代数复杂度可以从数学、计算机科学和计算复杂度查到。符号学可以独立出现，也可以在哲学语境中同时标记哲学。标签规则会随版本修订，稳定引用请使用节点编号。
 

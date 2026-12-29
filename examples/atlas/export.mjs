@@ -136,9 +136,11 @@ export function main(args) {
      Object.values(scope).some(v=>!v.trim()) || (sample && Object.keys(scope).length))
     throw Error('node export.mjs --out NEW_FOLDER (--demo | --db FILE [--domain TAG] [--query WORDS] [--setId ID] [--sessionId ID] [--max 1..300]) [--lang zh|en]')
   if(sample) return save(demo(),out,lang)
-  const reader=openLibrary(db,{locale:lang})
-  try { return save(collect(p=>reader.graph(p),scope,+max),out,lang) }
+  const reader=openLibrary(db,{locale:lang,snapshot:true})
+  let data
+  try { data=collect(reader.graph,scope,+max) }
   finally { reader.close() }
+  return save(data,out,lang)
 }
 if(process.argv[1] && process.argv[1]!=='-' && import.meta.url===pathToFileURL(realpathSync(process.argv[1])).href) {
   try { console.log(main(process.argv.slice(2))) }

@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Example viewer](EXAMPLE-graph.en.md) · [中文](LIBRARY.md)
 
-Build a reader around a question, a premise or a set of sessions. The agent tool, same-origin HTTP endpoint and Node module share a read model. Version 1 describes the public graph format. The current SQLite schema is 6.
+Build a reader around a question, a premise or a set of sessions. The agent tool, same-origin HTTP endpoint and Node module share a read model. Version 1 describes the public graph format. The local reader supports schema v6 and live v7. Production DSH writes require v7. Migrate a copy of older libraries offline.
 
 ## Three ways to read the graph
 
@@ -30,11 +30,13 @@ if (first.nodes.length) {
 }
 ```
 
-**Local Node.js program.** Use Node 22.13 or newer. Supply an existing `learn.db` as the first argument. The module opens it read-only without running migrations. The optional locale selects error messages. Record values keep their original language.
+**Local Node.js program.** Use Node 24 or newer. Supply an existing `learn.db` as the first argument. The module opens it read-only without running migrations. The optional locale selects error messages. Record values keep their original language.
+
+Use `snapshot: true` for one consistent export across pages. Close the reader before rendering or waiting for input, since long reads can delay WAL cleanup. Open a new reader to refresh. By default each graph request sees the latest committed state.
 
 ```js
 import { openLibrary } from 'dsh-inquiry/library'
-const library = openLibrary(process.argv[2], { locale: 'en' })
+const library = openLibrary(process.argv[2], { locale: 'en', snapshot: true })
 const nodes = new Map(), edges = new Map()
 try {
   let offset = 0
@@ -71,7 +73,7 @@ Filters intersect. String parameters accept up to 500 characters. HTTP clients u
 | `limit`, `offset` | From 1 to 100 nodes, default 25. Offsets start at zero. |
 | `edgeOffset` | Page through incident edges, up to 500 per request. Reset for each new node page. |
 
-The response contains `version`, `nodes`, `edges`, `nextOffset` and `nextEdgeOffset`. A null next offset ends that sequence. Nodes sort by descending `at` and ascending `id`. Each request uses a read transaction. Concurrent writes can change later pages. Deduplicate by identity and refresh periodically.
+The response contains `version`, `nodes`, `edges`, `nextOffset` and `nextEdgeOffset`. A null next offset ends that sequence. Nodes sort by descending `at` and ascending `id`. By default each request uses a read transaction. Concurrent writes can change later pages. Deduplicate by identity and refresh periodically.
 
 Nodes have `id`, `kind`, `at`, `sessionId`, `object`, `status`, `label` (up to 180 characters), `domains`, `primaryDomain`, `recordedDomains` and `inferredDomains`. The merged list puts the grouping tag first. Recorded tags keep their wording. Known branches can supply a broader discipline. Algebraic complexity can lead to Mathematics and Computer science. Semiotics can stand alone or appear under Philosophy when the text supports that context. Use IDs for durable references because inference rules can change.
 

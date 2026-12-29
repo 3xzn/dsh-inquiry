@@ -124,17 +124,19 @@ export function readGraph(db, input={}) {
 }
 
 // Node clients must explicitly choose an existing database. No implicit migration, WAL change or creation.
-export function openLibrary(path, { locale = 'zh' } = {}) {
-  return withLanguage(locale, openReader, path, locale)
+export function openLibrary(path, { locale = 'zh', snapshot = false } = {}) {
+  return withLanguage(locale, openReader, path, locale, snapshot)
 }
-function openReader(path, locale) {
+function openReader(path, locale, snapshot) {
   const db=new DatabaseSync(path,{readOnly:true})
   try {
+    db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=3000')
+    // Start before schema validation so every page uses the same read view.
+    if (snapshot === true) db.exec('BEGIN')
     const version=db.prepare('PRAGMA user_version').get().user_version
     const live=version===7&&db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ic_live'").get()
       &&db.prepare("SELECT 1 FROM ic_space WHERE layout=7 AND protocol='0.6' AND owner='local'").get()
     if (version!==6&&!live) throw new Error(tr('只读接口需要 schema v6 或正式 v7，实际 v', "Read-only access requires schema v6 or live v7. Found v")+version)
-    db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=3000')
     return {graph:options=>withLanguage(locale,readGraph,db,options),close:()=>db.close()}
   } catch (error) { db.close(); throw error }
 }

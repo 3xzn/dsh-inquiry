@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { openLibrary } from '../library.js'
 import { openMemory } from '../memory.js'
 import { brief, curate, main as edit } from '../examples/atlas/curate.mjs'
 import { main, collect } from '../examples/atlas/export.mjs'
@@ -60,6 +61,22 @@ export function testAtlas(check,root){
     assert.throws(()=>edit([folder]))
     const paged=params=>db.graph({...params,limit:1})
     check('pages and cap',collect(paged,{},5).questions.length===4 && collect(paged,{},2).more)
+    // Commit a new explanation after the question page but before the line query.
+    const pinned=openLibrary(db.dbPath,{snapshot:true})
+    const latest=openLibrary(db.dbPath)
+    try{
+      let inserted
+      const batch=collect(params=>{
+        const page=pinned.graph({...params,limit:1})
+        inserted??=db.recordLine({questionId:q1.id,answerEventId:answer.id,
+          result:'Later explanation',grounds:[ground]}).id
+        return page
+      },{domain:'Acoustics'})
+      check('one read snapshot across Atlas questions and explanations',
+        batch.questions.length===3 && !batch.questions.flatMap(q=>q.lines).some(l=>l.id===inserted))
+      check('default reader sees the next committed explanation',
+        latest.graph({kind:'line',id:inserted}).nodes[0]?.id===inserted)
+    }finally{pinned.close();latest.close()}
     const demo=main(['--demo','--out',join(root,'demo'),'--lang','en'])
     check('demo without personal data',readFileSync(demo,'utf8').includes('"sample":true'))
   } finally{db.close()}
