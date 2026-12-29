@@ -27,3 +27,9 @@ Targets [dsh-Go 2.3.0 native slots](https://github.com/ccch1mneyyy/dsh-Go/tree/6
 
 - 2026-12-23: the panel and status strip work on Android 13 with dsh-Go 2.3.0.
 - 2026-12-29: 1.7.0-rc.1 passed the upstream 2.3.0 native bridge checks on Windows, including first open, reply and line feedback, undo, stale controls and session mismatch. No phone was attached for this run. Native onboarding and feedback still need a device check.
+
+### 2026-12-29 · Android 13 / dsh-Go 2.3.3
+
+On an OPPO PHJ110, Relay connected to Windows NEXT (DSH 0.3.0-rc.3) and allowed selecting Inquiry. Native panels used a separate USB and SSH connection to an isolated Beta Web host (DSH 0.4.0-alpha.1, private Inquiry 1.8.0-rc.1.dsh04alpha1, upstream bridge 0.5.0 at 8d197d8). Anonymous manifest and view requests returned 401, authenticated requests returned 200. The forwarding-only SSH endpoint did not support the separate Agent engine probe.
+
+Marking a synthetic line as not understood changed its v7 status from confirmed to rejected. The answer stayed accepted. The pending count went from zero to one. Reopening from the strip, copying and drafting a follow-up worked. No message was sent. All four bridge and live tests passed. The temporary services were stopped. Daily library access from the phone, persistent remote panels and cloud replies remain untested.

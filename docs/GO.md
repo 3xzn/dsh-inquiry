@@ -32,3 +32,10 @@
 
 - 2026-12-23：Android 13 / dsh-Go 2.3.0 上面板与状态条已验证可用。
 - 2026-12-29：1.7.0-rc.1 在 Windows 上通过上游 2.3.0 原生桥接的注册、面板、反馈、撤回、旧控件与跨会话拒绝测试。详见[候选版验收](候选版验收.md)。本次未接手机，原生确认与首次说明的手机体验仍待核对。
+
+### 2026-12-29 · Android 13 / dsh-Go 2.3.3
+
+- OPPO PHJ110 实机通过已有 Relay 中继连接 Windows NEXT（DSH 0.3.0-rc.3），新对话可选「求索模式 · Inquiry」。未发送模型请求。中继不提供原生面板。
+- 原生面板另用 USB 反向转发和 SSH「已有 DSH」连接 Windows Beta 2.0.30-beta.1 的隔离 Web 主机（0.4.0-alpha.1、问学私有适配包 1.8.0-rc.1.dsh04alpha1、[上游桥接 0.5.0](https://github.com/ccch1mneyyy/dsh-Go/tree/8d197d8a9f0f77bdcaf953cc5c05e514425a1032/runtime/bridge/dsh-go-bridge)）。清单和面板匿名请求均为 401，登录后均为 200。临时 SSH 只转发该服务，独立 Agent 引擎探测失败，未提供命令执行。
+- 全部功能 → 问学 → 最近 → 合成记录详情，点「不理解」后显示「已更新」。隔离库 user_version=7，line_feedback 第 2 条从 confirmed 变为 rejected，message_feedback 仍为 accepted。返回聊天后待继续从 0 到 1，点状态条重开详情可见整条仍认可。复制要点提示已复制，继续教学仅填入输入框，未发送。
+- 主机执行 `node --test test/go-bridge.mjs test/live.mjs`，4 项通过，0 跳过。测试结束后关闭临时 SSH、Web 和 USB 转发。未验证手机直连日用库、长期远程桥接或云模型回复。未发布。
