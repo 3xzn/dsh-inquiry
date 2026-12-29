@@ -12,7 +12,7 @@ Inquiry adds a learning mode, a shared local library and a learning view to [Dee
 
 [![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
+[![MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
 
 [RC checks and limits](docs/CORE.md)
 
@@ -192,4 +192,4 @@ Recovering an earlier question is one step toward better teaching. Will a useful
 
 Run `npm test` for ten suites with 935 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
-[Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MITNC-1.1](LICENSE) (source available, non-OSI). [MIT](LICENSE-MIT) still applies to v2.0.0, the bundled Core runtime and the original icon design.

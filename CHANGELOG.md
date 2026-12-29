@@ -2,6 +2,10 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## Unreleased
+
+- New plugin revisions use [MITNC-1.1](LICENSE). The published 2.0.0 package, bundled Core runtime and original icon design retain their [MIT notice](LICENSE-MIT).
+
 ## [2.0.0] — 2026-12-29
 
 - 问学 2.0 换用新版内核 Inquiry Core，随包提供 MIT 运行时。新库默认使用 v7，既有 v6 库需先备份并离线迁移。记录协议仍为 0.6。

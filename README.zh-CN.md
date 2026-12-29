@@ -14,7 +14,7 @@
 
 [![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
+[![MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
 
 [验收和限制](docs/CORE.md)
 
@@ -194,4 +194,4 @@ $$
 
 运行 `npm test` 可执行十组常规测试，全量 935 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
-[设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MITNC-1.1](LICENSE)（源码可用，非 OSI 开源许可）。已发布的 2.0.0、随包内核运行时与原始图标设计仍适用 [MIT](LICENSE-MIT)。
