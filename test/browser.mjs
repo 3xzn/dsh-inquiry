@@ -39,12 +39,13 @@ const react = require('esbuild').buildSync({
     }}` }, bundle:true, write:false, platform:'browser',
 }).outputFiles[0].contents
 const homeDir=mkdtempSync(join(tmpdir(),'inquiry-browser-'))
-const m=openMemory({homeDir})
+const live=await (await import('../runtime.js')).acquire({},{homeDir},'host')
+const m=openMemory(live.config)
 const read=createActionRoute(m,async()=>[
   {type:'user/message',data:{id:'prompt',source:{kind:'user'},content:[{type:'text',text:'这里一停顿我反而紧张，为什么？'}]}},
   {type:'assistant/message',data:{message:{id:'reply',content:[{type:'text',text:'## 听觉提示\n\n- **低音**：试着听听这一拍的低音。\n- 留意下一拍\n\n```js\nconst beat = 1\n```\n\n$$x^2$$'}]}}}
-])
-const writes=createActionWrites(m)
+],live.config.coreFeedback)
+const writes=createActionWrites(m,live.config.coreFeedback)
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://'+req.headers.host)
   const write=writes.find(w=>w.path===url.pathname)
@@ -57,6 +58,8 @@ const server=createServer(async (req,res)=>{
   }
   if(url.pathname==='/react.js') return res.end(react)
   if(url.pathname==='/client.js') return res.end(readFileSync(new URL('../client.js',import.meta.url)))
+  if(url.pathname==='/fold-test.js') return res.end(readFileSync(new URL('../client.js',import.meta.url),'utf8')
+    .replace('function STATUS_TEXT()', 'window.__dshInquiry={createFold}; function STATUS_TEXT()'))
   if(url.pathname==='/test/fold-fixture.html') return res.end(readFileSync(new URL('./fold-fixture.html',import.meta.url)))
   if(url.pathname!=='/') return res.writeHead(204).end()
   res.end(`<!doctype html><html lang="${url.searchParams.get('lang')==='en'?'en':'zh'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
@@ -313,5 +316,6 @@ try {
   await browser?.close()
   server.close()
   m.close()
+  await live.release()
   rmSync(homeDir,{recursive:true,force:true})
 }

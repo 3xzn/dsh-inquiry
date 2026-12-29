@@ -10,8 +10,8 @@ import assert from 'node:assert/strict'
 import { openMemory } from '../memory.js'
 
 const exe = process.env.DSH_EXE
-if (!exe || !existsSync(exe)) throw new Error('Set DSH_EXE to the installed desktop executable')
-if (!process.versions.electron) {
+if (!process.env.DSH_MODULES && (!exe || !existsSync(exe))) throw new Error('Set DSH_EXE to the installed desktop executable')
+if (!process.env.DSH_MODULES && !process.versions.electron) {
   const result = spawnSync(exe, [process.argv[1]], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE:'1' }, encoding:'utf8', timeout:45000,
   })
@@ -21,7 +21,7 @@ if (!process.versions.electron) {
   assert.equal(result.status,0)
   assert.match(result.stdout,/PASS installed/)
 } else {
-  const base = join(dirname(exe),'resources','app.asar','node_modules','@deepseek-ai')
+  const base = process.env.DSH_MODULES || join(dirname(exe),'resources','app.asar','node_modules','@deepseek-ai')
   const entry = name => pathToFileURL(join(base,name,'lib','index.js')).href
   const version = JSON.parse(readFileSync(join(base,'dsh-llm','package.json'),'utf8')).version
   const hook = registerHooks({resolve(specifier,context,next) {

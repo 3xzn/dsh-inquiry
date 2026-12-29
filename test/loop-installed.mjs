@@ -10,8 +10,8 @@ import assert from 'node:assert/strict'
 import { openMemory } from '../memory.js'
 
 const exe = process.env.DSH_EXE
-if (!exe || !existsSync(exe)) throw new Error('Set DSH_EXE to the installed desktop executable')
-if (!process.versions.electron) {
+if (!process.env.DSH_MODULES && (!exe || !existsSync(exe))) throw new Error('Set DSH_EXE to the installed desktop executable')
+if (!process.env.DSH_MODULES && !process.versions.electron) {
   const result = spawnSync(exe, [process.argv[1]], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE:'1' }, encoding:'utf8', timeout:45000,
   })
@@ -21,7 +21,7 @@ if (!process.versions.electron) {
   assert.equal(result.status,0)
   assert.match(result.stdout,/PASS installed/)
 } else {
-  const base = join(dirname(exe),'resources','app.asar','node_modules','@deepseek-ai')
+  const base = process.env.DSH_MODULES || join(dirname(exe),'resources','app.asar','node_modules','@deepseek-ai')
   const entry = name => pathToFileURL(join(base,name,'lib','index.js')).href
   const version = JSON.parse(readFileSync(join(base,'dsh-llm','package.json'),'utf8')).version
   const hook = registerHooks({resolve(specifier,context,next) {
@@ -43,17 +43,11 @@ if (!process.versions.electron) {
   try{
     const {randomUUID}=await import('node:crypto')
     const sid='loop-'+randomUUID()
-    const load=rel=>import(pathToFileURL(join(process.env.INQUIRY_CORE_DIR,'core',rel)))
-    const {prepareTrial}=await load('compat/trial.js')
-    const core=await load('index.js')
-    const {trialLesson}=await import('../trial-lesson.js')
-    const seed=openMemory({homeDir})
+    const {acquire}=await import('../runtime.js')
+    lesson=await acquire(ctx,{homeDir},'host')
+    const seed=openMemory(lesson.config)
     const first=seed.recordPortrait({kind:'boundary',content:'先给结论'})
-    const source=seed.dbPath
     seed.close()
-    const identity={owner:'learner',space:'loop'}
-    const trial=await prepareTrial({...identity,source,directory:homeDir})
-    trial.upgrade()
     let agent
     const eventsFor=async id=>{
       const handle=await ctx.sessionPersistence.open(id,'read')
@@ -86,14 +80,14 @@ if (!process.versions.electron) {
       mount(mod.default??mod,name==='session-persistence-jsonl'?{root:join(homeDir,'logs'),compression:'none'}:{})
     }
     await waitFor(()=>ctx.agentLoop && ctx.tools,'loop')
-    lesson=await trialLesson({...identity,trial,core,writer:'loop',authorized:()=>true,
-      readPersisted:eventsFor,verify:(id,proof)=>id===sid && !!agent && proof.agent===agent})
-    const channel=await lesson.attach(sid)
-    const cfg={...lesson.config,locale:'zh',reflect:true,reflectEveryTurns:1,reflectCooldownMs:30000,dream:false}
-    mount(await import('../host.js'),cfg)
-    mount(await import('../preset.js'),cfg)
+    const cfg=lesson.config
+    const options={homeDir,locale:'zh',reflect:true,reflectEveryTurns:1,reflectCooldownMs:30000,dream:false}
+    mount(await import('../entry-host.js'),options)
+    mount(await import('../entry-preset.js'),options)
     await waitFor(()=>ctx.tools.get('inquiry_record'),'writer')
-    agent=await ctx.agentLoop.create(sid,{provider:'fixture',model:'local'},{cwd:homeDir,agentPreset:'inquiry'})
+    const agentOptions={provider:'fixture',model:'local'},meta={cwd:homeDir,agentPreset:'inquiry'}
+    agent=ctx.agentLoop.create?await ctx.agentLoop.create(sid,agentOptions,meta):
+      (await ctx.agents.create({sessionId:sid,agentOptions,meta})).agent
     const {createUserMessage}=await import(entry('dsh-llm'))
     const ask=async()=>{
       agent.followup(createUserMessage({source:{kind:'user'},content:[{type:'text',text:'我想先自己试，怎样找到这一步？'}]}))
@@ -102,6 +96,7 @@ if (!process.versions.electron) {
     }
     await ask()
     assert.equal(requests.length,2)
+    const channel=await lesson.channel(sid)
     const mem=openMemory(cfg)
     try{
       const mid=mem.sessionState(sid).lastAssistantMessageId
@@ -153,7 +148,7 @@ if (!process.versions.electron) {
     }finally{mem.close()}
   }finally{
     for(const scope of plugins.reverse())await scope.dispose()
-    await lesson?.close()
+    await lesson?.release()
     hook.deregister()
     rmSync(homeDir,{recursive:true,force:true,maxRetries:4})
   }

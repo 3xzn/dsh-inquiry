@@ -983,6 +983,13 @@ function install(ctx, config, locale) {
     states.clear()
   })
 
+  if(config.leaveSession)on('agent/disposed',({agent})=>{
+    config.leaveSession(agent)
+    const id=sessionOf(agent),state=states.get(id)
+    if(!state||state.agent!==agent)return
+    for(const timer of [state.dreamTimer,state.sendTimer,state.releaseTimer])clearTimeout(timer)
+    states.delete(id)
+  })
   on('agent/pre-step', async (payload, next) => {
     const decision = await next()
     try {
@@ -991,6 +998,7 @@ function install(ctx, config, locale) {
       if (!agent || isSubagent(agent) || payload?.signal?.aborted) return decision
       const header=agent.session?.header
       if(header?.agentPreset && header.agentPreset!=='inquiry')return decision
+      if(config.enterSession)await config.enterSession(agent,payload.signal)
       if(config.coreTrial && !config.coreFeedback?.permits?.(sessionOf(agent),{agent,signal:payload.signal}))return decision
       const messages = Array.isArray(decision.messages) ? decision.messages : []
       const claimed=Array.isArray(payload.messages)?payload.messages:messages

@@ -131,7 +131,9 @@ function openReader(path, locale) {
   const db=new DatabaseSync(path,{readOnly:true})
   try {
     const version=db.prepare('PRAGMA user_version').get().user_version
-    if (version!==6) throw new Error(tr('只读接口需要 schema v6，实际 v', "Read-only access requires schema v6. Found v")+version)
+    const live=version===7&&db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ic_live'").get()
+      &&db.prepare("SELECT 1 FROM ic_space WHERE layout=7 AND protocol='0.6' AND owner='local'").get()
+    if (version!==6&&!live) throw new Error(tr('只读接口需要 schema v6 或正式 v7，实际 v', "Read-only access requires schema v6 or live v7. Found v")+version)
     db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=3000')
     return {graph:options=>withLanguage(locale,readGraph,db,options),close:()=>db.close()}
   } catch (error) { db.close(); throw error }

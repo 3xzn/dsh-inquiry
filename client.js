@@ -314,7 +314,6 @@
     }
   }
 
-  if (typeof window !== 'undefined') window.__dshInquiry = { createFold: createFold }
 
   function STATUS_TEXT() { return { proposed: tr('待确认', "Unconfirmed"), confirmed: tr('已理解', "Understood"), rejected: tr('不理解', "Not understood"), open: tr('未决', "Open"), unanswered: tr('未答', "Unanswered"), answerOnly: tr('已答，未建线', "Answer only"), superseded: tr('已取代', "Superseded") } }
   function SOURCE_TEXT() { return { he_asked: tr('本人提问', "Asked by you"), reconstructed: tr('从陈述重构', "Reconstructed"), unknown: tr('未标', "Unknown") } }

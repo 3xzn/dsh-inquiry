@@ -9,17 +9,18 @@
  *   - `WHITELIST` 是故意没抄的行（本模式不做插件装卸，回标准模式），缺了不算错。
  *   - standard 里有、问学里没有、又不在白名单 → 失败，并写清缺哪几行。
  *   - 问学里有、standard 里没有 → 只打印，不算错（自己多一行 inquiry-memory 是正常的）。
- *   - 找不到 DSH（CI、别的机器、路径不对）→ 打印 SKIP 并退出 0。
+ *   - 未指定目录且找不到 DSH→ 打印 SKIP 并退出 0。
  *
  * 读 app.asar 不解包：asar 头是 [uint32 4][uint32 headerSize][uint32 jsonLen][json][offset/size 数据]，
  * 这里按头里的 offset/size 只读目标文件。这样不需要 Electron，也能在纯 Node 下跑。
  *
- * 环境变量：DSH_INSTALL_DIR — DSH 安装目录，或直接指向 app.asar。不设则打印 SKIP 并退出 0；
+ * 环境变量：DSH_INSTALL_DIR — DSH 安装目录，或直接指向 app.asar。显式指定的目录无效会失败；
  * 本仓不写死任何本机安装路径。
  * 运行：DSH_INSTALL_DIR=<安装目录> node test/standard-drift.mjs
  */
 
-import { openSync, readSync, closeSync, readFileSync, statSync } from 'node:fs'
+import { openSync, readSync, closeSync, readFileSync, statSync, existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHarness } from './harness.mjs'
@@ -123,6 +124,8 @@ function candidates() {
   if (dir !== '') {
     out.push(dir)
     out.push(join(dir, 'resources', 'app.asar'))
+  }else{
+    out.push(packageRoot,process.cwd())
   }
   return [...new Set(out)]
 }
@@ -130,6 +133,12 @@ function candidates() {
 /** @returns {{source: string, where: string} | null} */
 function readStandard() {
   for (const candidate of candidates()) {
+    for(const modules of [join(candidate,'node_modules'),candidate,join(candidate,'..','..')]){
+      for(const bundle of ['dsh-sdk-preset','dsh-web-app']){
+        const where=join(modules,'@deepseek-ai',bundle,'presets','standard.patch.yml')
+        if(existsSync(where))return {source:readFileSync(where,'utf8'),where,modules}
+      }
+    }
     try {
       if (!statSync(candidate).isFile()) continue
     } catch {
@@ -145,14 +154,15 @@ function readStandard() {
   return null
 }
 
-const localSource = readFileSync(join(packageRoot, 'cordis.patch.yml'), 'utf8')
+const standard = readStandard()
+const legacy=standard && /workflow-ptc/.test(standard.source)&&pluginsOf(standard.source).includes('delegation')
+const localSource = readFileSync(join(packageRoot, legacy&&existsSync(join(packageRoot,'compat/dsh03.yml'))?'compat/dsh03.yml':'cordis.patch.yml'), 'utf8')
 const local = pluginsOf(localSource)
 check('local preset list parses', local.length > 0, `got ${local.length}`)
 check('preset name is bilingual', /^\s*name:\s*求索模式 · Inquiry\s*$/m.test(localSource))
 check('local list carries inquiry-memory', local.includes('inquiry-memory'))
 check('local list writes down the whitelist', WHITELIST.every((id) => !local.includes(id)), local.filter((id) => WHITELIST.includes(id)).join(','))
 
-const standard = readStandard()
 if (standard === null) {
   if(process.env.DSH_INSTALL_DIR) throw new Error('DSH_INSTALL_DIR was specified but standard.patch.yml could not be read')
   console.log('  SKIP  没有找到已装的 DSH（设 DSH_INSTALL_DIR 指向安装目录或 app.asar）；跳过漂移比对')
@@ -168,8 +178,10 @@ if (standard === null) {
   console.log(`  info  白名单（故意没抄）：${WHITELIST.join(', ')}`)
 
   // 只比 id 抓不到改名：0.7.3 的 tool-office → tool-document 就是这样漏过去的。
-  const tree = readAsarTree(standard.where.split('!')[0]).tree
-  const absent = missingPackages(localSource, tree)
+  const absent = standard.modules ? packageNamesOf(localSource).filter(name=>{
+    if(existsSync(join(standard.modules,name,'package.json')))return false
+    try{createRequire(standard.where).resolve(name);return false}catch{return true}
+  }) : missingPackages(localSource,readAsarTree(standard.where.split('!')[0]).tree)
   check('every preset package is installed', absent.length === 0, `缺包 ${absent.join(', ')}`)
 }
 

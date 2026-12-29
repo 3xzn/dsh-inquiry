@@ -12,13 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 22.13.0 is the first release where node:sqlite is unflagged; keep it pinned so the
-        # declared engine floor is actually exercised instead of resolving to the latest 22.x.
-        node: ['22.13.0', 24]
+        node: [24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
       - name: Tests
-        run: npm test
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dsh" --ignore-scripts @deepseek-ai/dsh-web-app@0.4.0-rc.1 @deepseek-ai/dsh-base@0.4.0-rc.1 @deepseek-ai/dsh-host-webserver@0.4.0-rc.1
+          DSH_INSTALL_DIR="$RUNNER_TEMP/dsh" npm test

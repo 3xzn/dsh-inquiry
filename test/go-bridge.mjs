@@ -10,7 +10,7 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {openMemory} from '../memory.js'
 import {apply} from '../go.js'
-import {trialLesson} from '../trial-lesson.js'
+import {acquire} from '../runtime.js'
 import {V2_CAPS} from './go-schema.mjs'
 
 const dir=process.env.DSH_GO_NATIVE
@@ -22,9 +22,9 @@ const {createNativeRoutes}=await load('routes.js')
 
 for(const version of [6,7])test('上游 Go 桥接 v'+version+' 面板、整条评价、理解、撤回和越界拒绝',async t=>{
   const homeDir=mkdtempSync(join(tmpdir(),'inquiry-native-'))
-  const m=openMemory({homeDir})
+
   const sessionId='s',messageId='reply',scope={sessionId,messageId}
-  const entry={options:{name:fileURLToPath(new URL('../go.js',import.meta.url))},fiber:{uid:1}}
+  const entry={options:{name:fileURLToPath(new URL(version===7?'../entry-go.js':'../go.js',import.meta.url))},fiber:{uid:1}}
   const clean=[]
   const ctx={logger:console,fiber:{entry},get:key=>key==='loader'?{entries:()=>[entry]}:undefined,
     effect(fn){const dispose=fn();if(dispose)clean.push(dispose);return dispose},
@@ -36,16 +36,18 @@ for(const version of [6,7])test('上游 Go 桥接 v'+version+' 面板、整条�
     const url=new URL(req.url,'http://localhost')
     if(!await routes.handle(req,res,url.pathname,url)){res.writeHead(404);res.end()}
   })
-  let manager,reader=m
+  const manager=version===7?await acquire(ctx,{homeDir},'go'):null
+  const m=openMemory(manager?.config??{homeDir})
+  let reader=m
   t.after(async()=>{
     server.close()
     server.closeAllConnections()
     routes.dispose()
-    for(const dispose of clean.reverse())dispose()
+    for(const dispose of clean.reverse())await dispose()
     bridge.dispose()
     if(reader!==m)reader.close()
     m.close()
-    await manager?.close()
+    await manager?.release()
     rmSync(homeDir,{recursive:true,force:true,maxRetries:4})
   })
   m.saveSession(sessionId,{topic:'配方'})
@@ -55,18 +57,9 @@ for(const version of [6,7])test('上游 Go 桥接 v'+version+' 面板、整条�
   const line=m.recordLine({questionId:q.id,answerEventId:a.id,connection:'配方',result:'展开',grounds:[g]})
   m.bindAnswerEventsToMessage(sessionId,messageId,0,[{id:'prompt',text:'如何配方？'}])
   if(version===7){
-    const root=process.env.INQUIRY_CORE_DIR
-    const core=await import(pathToFileURL(join(root,'core/index.js')))
-    const {prepareTrial}=await import(pathToFileURL(join(root,'core/compat/trial.js')))
-    const identity={owner:'me',space:'test'}
-    const trial=await prepareTrial({source:m.dbPath,directory:homeDir,...identity})
-    trial.upgrade()
-    manager=await trialLesson({...identity,core,trial,writer:'go',authorized:()=>true,
-      verify:(sid,proof)=>sid===sessionId&&proof.scope?.sessionId===sessionId})
-    await manager.attach(sessionId)
     reader=openMemory({...manager.config,readOnly:true})
-  }
-  apply(ctx,manager?.config??{homeDir})
+    await (await import('../entry-go.js')).apply(ctx,{homeDir})
+  }else apply(ctx,{homeDir})
   assert.ok(bridge.registration('dsh-inquiry','strips','inquiry-strip'))
   server.listen(0,'127.0.0.1')
   await once(server,'listening')

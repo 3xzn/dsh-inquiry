@@ -80,7 +80,9 @@ export function createActionRoute(source, loadSession, feedbackLink) {
         const messageId = idOf(url.searchParams.get('messageId'))
         if (mem().sessionState(sessionId) === null) return fail(404, tr('不是问学会话', "Not an Inquiry session"))
         if (feedbackLink) {
-          const data=await feedbackLink.view(sessionId,messageId,mem().boundFeedback(sessionId,messageId),{request,peer})
+          const reply=mem().boundFeedback(sessionId,messageId,true)
+          if(!reply)return fail(404,'NOT_BOUND')
+          const data=await feedbackLink.view(sessionId,messageId,reply,{request,peer})
           return json({ok:true,...data})
         }
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
@@ -224,7 +226,8 @@ export function createActionWrites(source, feedbackLink) {
       if (feedbackLink) {
         const line=kind==='line'?idOf(body.lineId):''
         if(kind==='line' && !line)throw Error('INVALID')
-        const reply=mem().boundFeedback(sessionId,messageId)
+        const reply=mem().boundFeedback(sessionId,messageId,true)
+        if(!reply)return send(res,404,{ok:false,error:'NOT_BOUND'})
         const proof={request:req,peer,signal:peer?.signal}
         await feedbackLink.click(sessionId,messageId,line,line?body.status:body.verdict,body.gesture,reply,proof)
         let view

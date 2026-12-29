@@ -12,15 +12,15 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 1.7.0-rc.1](https://img.shields.io/badge/version-1.7.0-rc.1-126555)](CHANGELOG.md)
+[![Version 1.8.0-rc.1](https://img.shields.io/badge/version-1.8.0-rc.1-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
-[验收和限制](docs/候选版验收.md)
+[验收和限制](docs/CORE.md)
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
 
-**项目近况 · v1.6.0 是问学近期最后一次功能更新。** 我还有其他事情要忙，近期只做维护更新。后续会优先改善兼容性，发展生态项目。生态项目可以独立使用，也可以选择问学作为自己的学习内核。[版本回顾](https://github.com/3xzn/dsh-inquiry/releases/tag/v1.6.0) · [开发方向](docs/ROADMAP.md)
+**1.8.0-rc.1 尚未发布。** 新库默认使用内核 v7。已有 v6 库需单独[离线复制](docs/CORE.md)，启动不会自动升级。
 
 ## 为什么做问学
 
@@ -150,13 +150,9 @@ $$
 
 ## 安装
 
-需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) ≥ 0.2.3-alpha.4，Node.js ≥ 22.13（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
+需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-**插件市场** · 问学已在 dsh-market、DSH Market Pro 和 [dshfind](https://dshfind.com/en/plugins/3xzn/dsh-inquiry) 上线。搜索 `dsh-inquiry`，核对作者 **3xzn**。
-
-**dsh-Go** · 已适配 2.3.0 原生面板、状态条和回答菜单。在对话主机上打开 **插件市场 → 社区**，选 **DSH Market Pro** 或 **dshfind**，搜索 `dsh-inquiry`，点 **安装**。支持原生桥接时，可从 **问学 → 最近** 或回答菜单 **问学 · 确认** 逐条标记理解。
-
-**手动安装** · **插件 → 添加插件** → 输入 `github:3xzn/dsh-inquiry` 或本地绝对路径 → **安装**。
+请使用含内核的已核验本地构建包，源码检出后需先构建。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
 
 启用后按提示重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 

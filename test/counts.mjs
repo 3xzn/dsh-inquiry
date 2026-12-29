@@ -47,7 +47,7 @@ if (!drift.ok || !driftCount) {
   console.error('counts: standard-drift 未通过，请检查 DSH_INSTALL_DIR 和预设插件清单。')
   process.exit(1)
 }
-console.log(/SKIP/.test(drift.out)
+console.log(/^\s*SKIP\s/m.test(drift.out)
   ? '  standard-drift: 跳过（本机没找到 DSH；不计入总数）'
   : `  standard-drift: ${driftCount[1]} 项（要本机装 DSH；不计入总数）`)
 

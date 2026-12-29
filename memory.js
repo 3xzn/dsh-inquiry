@@ -54,7 +54,7 @@ export function defaultArtifactDir(homeDir = defaultHomeDir()) {
   return join(homeDir, 'artifacts')
 }
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS events (
   id            TEXT PRIMARY KEY,
   at            INTEGER NOT NULL,
@@ -517,13 +517,18 @@ export function openMemory(options = {}) {
   if (feedbackOnly && !existsSync(dbPath)) throw Error('No Inquiry library')
   if (!readOnly && !feedbackOnly) mkdirSync(dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath, {readOnly})
+  if(trial?.configure&&!readOnly){
+    try{trial.configure(db)}catch(error){db.close();throw error}
+  }
   const validate=()=>{
     if(trial && (trial.validate(db)!==true || db.prepare('PRAGMA user_version').get().user_version!==7))throw Error('DENIED')
   }
   const checked=api=>trial?Object.fromEntries(Object.entries(api).map(([name,value])=>[
     name,typeof value!=='function'||name==='close'?value:(...args)=>{
       validate()
-      if(['forget','forgetAll','setMessageFeedback','setLineStatusForMessage'].includes(name))throw Error('REVIEW')
+      if(name==='forgetAll' && trial?.clearAll)return trial.clearAll(...args)
+      if(['forget','forgetAll','setMessageFeedback','setLineStatusForMessage'].includes(name) &&
+        !(trial.live&&name==='forget'))throw Error('REVIEW')
       return value(...args)
     }
   ])):api
@@ -1106,6 +1111,11 @@ export function openMemory(options = {}) {
     if (key === '') throw new Error(tr('id 不能为空', "ID required"))
     const row = byId(table, key)
     if (!row) return { kind, id: key, deleted: 0, referencesCleared: 0 }
+    if(trial?.live && (kind==='line'||kind==='event')){
+      const mapped=db.prepare(`SELECT 1 FROM ic_legacy WHERE
+        (kind='line' AND original=?) OR (kind='message' AND original=?) LIMIT 1`)
+      if(mapped.get(kind==='line'?key:'',row.message_id||''))throw Error('REVIEW')
+    }
 
     if (kind === 'line') {
       if (row.supersedes) {
@@ -1814,9 +1824,9 @@ export function openMemory(options = {}) {
     }catch(error){if(db.isTransaction)db.exec('ROLLBACK');throw error}
   }
 
-  function boundFeedback(sid,mid) {
+  function boundFeedback(sid,mid,includeGrounds=false) {
     if (!sid || !mid || !db.prepare("SELECT 1 FROM events WHERE kind='answer' AND session_id=? AND message_id=? LIMIT 1").get(sid,mid)) return null
-    const lines=linesForMessage(sid,mid,false).filter(l=>l.sourceKind==='he_asked' && l.status!=='superseded')
+    const lines=linesForMessage(sid,mid,includeGrounds).filter(l=>l.sourceKind==='he_asked' && l.status!=='superseded')
     return { lines, verdict:messageFeedbackFor(sid,mid)?.verdict||'' }
   }
 

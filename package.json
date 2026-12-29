@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "1.7.0-rc.1",
+  "version": "1.8.0-rc.1",
   "description": "问学 · 按疑问找回原话、解释与根据，跨会话接着自己的尝试学。Inquiry for DeepSeek Harness connects questions, replies and grounds in a local database. Compare explanations or resume before a hint.",
   "keywords": [
     "deepseek-harness",
@@ -21,17 +21,17 @@
     "personal-knowledge-management"
   ],
   "type": "module",
-  "main": "host.js",
+  "main": "entry-host.js",
   "exports": {
-    ".": "./host.js",
+    ".": "./entry-host.js",
     "./library": "./library.js",
-    "./preset": "./preset.js",
-    "./host": "./host.js",
+    "./preset": "./entry-preset.js",
+    "./host": "./entry-host.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json",
-    "./go": "./go.js",
+    "./go": "./entry-go.js",
     "./core-feedback": "./core-feedback.js",
     "./trial-lesson": "./trial-lesson.js",
     "./reader-feedback": "./reader-feedback.js",
@@ -84,7 +84,14 @@
     "go.js",
     "go-view.js",
     "go-feedback.js",
-    "go-intro.js"
+    "go-intro.js",
+    "entry-host.js",
+    "entry-preset.js",
+    "entry-go.js",
+    "runtime.js",
+    "migrate.mjs",
+    "runtime-core",
+    "lesson.js"
   ],
   "repository": {
     "type": "git",
@@ -92,15 +99,16 @@
   },
   "license": "MIT",
   "engines": {
-    "node": ">=22.13.0",
-    "dsh": ">=0.2.3-alpha.4 || >=0.3.0-rc.2 <0.4.0-0"
+    "node": ">=24",
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "scripts": {
     "test": "node test/counts.mjs",
     "atlas": "node examples/atlas/export.mjs",
     "test:atlas-browser": "node test/atlas-browser.mjs",
     "test:browser": "node test/browser.mjs",
-    "test:installed": "node test/installed.mjs"
+    "test:installed": "node test/installed.mjs",
+    "prepack": "node scripts/bundle-core.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": "*"
@@ -111,7 +119,6 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
@@ -128,9 +135,15 @@
       "message.actions": [
         {
           "id": "review-inquiry",
-          "label": { "zh": "问学 · 确认", "en": "Inquiry · Review" },
+          "label": {
+            "zh": "问学 · 确认",
+            "en": "Inquiry · Review"
+          },
           "icon": "school",
-          "effect": { "type": "open", "page": "panel:inquiry" }
+          "effect": {
+            "type": "open",
+            "page": "panel:inquiry"
+          }
         }
       ],
       "composer.actions": [

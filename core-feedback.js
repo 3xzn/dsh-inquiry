@@ -19,11 +19,15 @@ const same=(a,b)=>a.target===b.target && a.aspect===b.aspect && a.axis===b.axis
 // Installed with a new isolated SQLite store. No host/session fields in learning events.
 export const feedbackProjection=Object.freeze({
   id:'inquiry.feedback.1',
-  apply(kv,{append:e,remove,ticket}){
+  apply(kv,{append:e,remove,ticket,issued,rebind}){
     if(remove)kv.delete('route.'+remove)
     if(!remove && !['judge','amend'].includes(e?.op))return
     for(const [key,n] of kv.entries('notice.')){
       if(n.state==='attached' || n.state==='cancelled')continue
+      if(remove && rebind && issued && n.ticket===remove){
+        kv.set(key,{...n,ticket:issued,state:n.state==='reserved'?'uncertain':n.state})
+        continue
+      }
       if((remove && n.ticket===remove) ||
         (e?.op==='judge' && same(n,e.args)) ||
         (e?.op==='amend' && [n.target,n.aspect].includes(e.args.original))){
@@ -200,6 +204,27 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     check()
     return {id:reply.result.id}
   }
+  // A pin has no mutable dependencies. Read only pending heads when there
+  // are no guidance links to traverse. Reservation checks the same sequence.
+  async function deliveryView(){
+    if(!catalog?.pinsOnly||!api.pinHeads||approved.size)return core.snapshot(port)
+    const ids=local(null,kv=>kv.entries('notice.').map(([,n])=>n)
+      .filter(n=>n.ticket===ticket&&n.state==='pending').map(n=>n.target))
+    const items=new Map(),heads=new Set()
+    let through
+    for(let i=0;i===0||i<ids.length;i+=32){
+      const page=await api.pinHeads(ticket,ids.slice(i,i+32))
+      check()
+      requireTrue(through===undefined||through===page.through,'STALE')
+      through=page.through
+      for(const row of page.rows)for(const axis of axes){
+        const head=row[axis]
+        if(head){heads.add(head.id);items.set(head.id,{args:{value:head.value}})}
+      }
+    }
+    const targets=new Set(ids)
+    return {through,indexed:{items,heads,safe:id=>id===null||targets.has(id)}}
+  }
   // The host supplies a verified turn. Only pending items for this ticket are eligible.
   async function prepare(request){
     const {turn}=request
@@ -207,8 +232,8 @@ export async function bindFeedback({core,api,store,ticket,targets,authorized,rec
     check()
     if(catalog && !pending(false).some(n=>n.state==='pending'))return null
     await refresh(undefined,true)
-    const view=await core.snapshot(port)
-    const {items,heads,safe}=active(view)
+    const view=await deliveryView()
+    const {items,heads,safe}=view.indexed??active(view)
     const hints=[]
     for(const id of approved){
       const e=items.get(id)

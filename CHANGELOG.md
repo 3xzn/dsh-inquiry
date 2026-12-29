@@ -2,7 +2,13 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
-## [1.7.0-rc.1] — Unreleased
+## [1.8.0-rc.1] — Unreleased
+
+- New libraries use bundled Inquiry Core 0.6.0-dev.7 and SQLite schema 7. Protocol 0.6 stays unchanged. Existing libraries require explicit offline copy and review.
+- Target DSH 0.4.0-rc.1 and Node 24+. Restore progress updates and top-level subagent tools, remove obsolete workflow packages, use ordinary web client loading and check npm and ASAR layouts.
+- Preserve pending feedback across restarts, verify agent identity and owner access, include grounds on desktop and read current pin heads for notification delivery. See [acceptance and rollback](docs/CORE.md).
+
+## [1.7.0-rc.1] — Superseded candidate
 
 - Require a live owner principal on web reads and writes. Check authorization again after receiving a write request.
 - Load the first native review from the authorized message on the isolated Core path. Reject aborted actions and stale controls.
