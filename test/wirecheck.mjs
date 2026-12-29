@@ -50,8 +50,14 @@ const listeners = []
 const hostDisposers = []
 const dreamDisposers = []
 const logger = { info: () => {}, warn: (message) => console.log(`  log  ${message}`) }
+const presetStates = new WeakMap()
+const presetsRegistry = {
+  presetForSession: (session) => (presetStates.has(session) ? presetStates.get(session) : (session?.header?.agentPreset ?? null)),
+  composedPreset: (agentCtx) => agentCtx?.agentPreset,
+}
 
 const ctx = {
+  get: (name) => (name === 'agentPresets' ? presetsRegistry : undefined),
   effect: (callback) => {
     const dispose = callback()
     if (typeof dispose === 'function') disposers.push(dispose)
@@ -80,7 +86,7 @@ const ctx = {
 }
 
 function makeAgent({ id = 'sess-1', origin = 'user', cwd = 'demo-workspace' } = {}) {
-  return { id, session: { header: { id, cwd, origin } } }
+  return { id, session: { header: { id, cwd, origin, agentPreset: 'inquiry' } } }
 }
 
 function userMessage(text) {
@@ -608,6 +614,23 @@ try {
     check('every-2 reflection keeps the marker', n2Followups[0]?.content[0]?.text.includes('[dsh-inquiry-reflect]') === true)
   }
 
+  // Both automatic jobs must stay off even when their thresholds are met.
+  {
+    const listeners = [], queued = []
+    const quiet = { ...dreamCtx, on: (event, listener) => listeners.push({event, listener}) }
+    await preset.apply(quiet, { locale:'zh', homeDir:join(root,'quiet'), reflect:false, dream:false,
+      reflectEveryTurns:1, reflectCooldownMs:1, dreamIdleMs:80, avoidPeakHours:false })
+    const agent = makeAgent({id:'quiet'})
+    agent.followup = message => queued.push(message)
+    const messages = [userMessage('为什么配方可以用展开验证？')]
+    const pre = listeners.find(row => row.event === 'agent/pre-step').listener
+    const decision = await pre({agent, messages}, () => enter(messages))
+    check('disabled automation keeps normal injection', decision.messages.length === 3)
+    listeners.find(row => row.event === 'agent/status').listener({agent,status:'idle'})
+    await new Promise(resolve => setTimeout(resolve,750))
+    check('disabled reflection and dream never queue', queued.length === 0)
+  }
+
   // —— 手动命令：/inquiry-reflect 与 /inquiry-dream ——
   {
     const manualFollowups = []
@@ -752,6 +775,33 @@ try {
   check('host read new line', newLine.text.includes('新连接'), newLine.text)
   const groundRead = await readTool.execute({ kind: 'ground', id: ground.id }, { agent })
   check('host read ground', groundRead.text.includes('同一个 ε') && groundRead.text.includes('被这些线用过'), groundRead.text)
+
+  // —— 预设切换：standard 下建会话、首条前才切到 inquiry，header 仍保留创建值 ——
+  const switchedAgent = makeAgent({ id: 'sess-switched' })
+  switchedAgent.session.id = 'sess-switched'
+  switchedAgent.session.header.agentPreset = 'standard'
+  presetStates.set(switchedAgent.session, 'inquiry')
+  const switchedFirst = userMessage('切换预设后的第一问是什么？')
+  const switchedOut = await handler({ agent: switchedAgent, messages: [switchedFirst], signal: { aborted: false } }, () => enter([switchedFirst]))
+  check('switched session gets inquiry injection', switchedOut.messages.length === 3, `got ${switchedOut.messages.length}`)
+  const switchedProbe = openMemory({ homeDir: home })
+  check('switched session row is saved', switchedProbe.sessionState('sess-switched') !== null)
+  switchedProbe.close()
+  const switchedReply = { id: 'msg-switched', role: 'assistant', content: [{ type: 'text', text: '# 切换后的回复\n\n正文。' }] }
+  eventHandler(switchedAgent.session, { type: 'assistant/message', data: { turn: 1, step: 1, message: switchedReply } })
+  const switchedProbe2 = openMemory({ homeDir: home })
+  check('switched session binds its reply', switchedProbe2.sessionState('sess-switched')?.lastAssistantMessageId === 'msg-switched', JSON.stringify(switchedProbe2.sessionState('sess-switched')))
+  switchedProbe2.close()
+
+  const standardAgent = makeAgent({ id: 'sess-standard' })
+  standardAgent.session.id = 'sess-standard'
+  standardAgent.session.header.agentPreset = 'standard'
+  const standardFirst = userMessage('标准模式的一问')
+  const standardOut = await handler({ agent: standardAgent, messages: [standardFirst], signal: { aborted: false } }, () => enter([standardFirst]))
+  check('standard session stays out of inquiry', standardOut.messages.length === 1)
+  const standardProbe = openMemory({ homeDir: home })
+  check('standard session is not saved', standardProbe.sessionState('sess-standard') === null)
+  standardProbe.close()
 
   await checkEfficiency({preset,root,check,makeAgent,userMessage})
   const {watchNative}=await import(pathToFileURL(join(root,'go-intro.js')).href)

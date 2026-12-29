@@ -27,6 +27,7 @@ import {
 } from './memory.js'
 import { checkReply } from './contract.js'
 import { buildView, renderView } from './view.js'
+import { resolvePreset } from './preset-id.js'
 
 export const name = 'dsh-inquiry-preset'
 export const inject = ['tools', 'systemPrompt']
@@ -997,7 +998,8 @@ function install(ctx, config, locale) {
       const agent = payload?.agent
       if (!agent || isSubagent(agent) || payload?.signal?.aborted) return decision
       const header=agent.session?.header
-      if(header?.agentPreset && header.agentPreset!=='inquiry')return decision
+      const presetId=resolvePreset(ctx,agent.session)
+      if(presetId !== undefined && presetId!=='inquiry')return decision
       if(config.enterSession)await config.enterSession(agent,payload.signal)
       if(config.coreTrial && !config.coreFeedback?.permits?.(sessionOf(agent),{agent,signal:payload.signal}))return decision
       const messages = Array.isArray(decision.messages) ? decision.messages : []
@@ -1085,8 +1087,8 @@ function install(ctx, config, locale) {
       const injected = []
       if (block) injected.push(injectionMessage(block))
       injected.push(contractNotice(digestText))
-      if (config.coreFeedback && agent.session?.header?.agentPreset==='inquiry' &&
-          (header.origin===undefined || header.origin==='user') && userMessageId &&
+      if (config.coreFeedback && presetId==='inquiry' &&
+          (header?.origin===undefined || header.origin==='user') && userMessageId &&
           messages.slice(messages.indexOf(last)+1).every(m=>m.source?.kind==='runtime-context') &&
           !pluginMessages.length && !payload.signal?.aborted) {
         try {
@@ -1126,11 +1128,11 @@ function install(ctx, config, locale) {
       }
       if (event?.type !== 'assistant/message') return
       if (session?.header?.origin === 'subagent') return
-      const presetId = session?.header?.agentPreset
+      const presetId = resolvePreset(ctx, session)
       if (presetId !== undefined && presetId !== 'inquiry') return
       const sid = typeof session?.id === 'string' ? session.id : ''
       if (sid === '') return
-      // 本预设只处理自己的会话：要么 pre-step 已经见过它，要么 header 明确是 inquiry。
+      // 本预设只处理自己的会话：要么 pre-step 已经见过它，要么当前预设明确是 inquiry。
       // 这样即使监听器落在全局作用域，也不会把别的模式的回复写进学习库。
       if (!states.has(sid) && presetId !== 'inquiry') return
       const state = stateOf(sid)

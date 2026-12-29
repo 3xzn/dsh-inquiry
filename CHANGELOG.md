@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## 2.0.3 (unreleased)
+
+- 修复从标准模式切入求索后缺少反馈按钮、回复绑定和轮末反思的问题。宿主提供当前预设时以它为准，切回标准模式或卸载后旧工具不能写入。兼容范围下限调整至 DSH 0.4.0-alpha.1。数据库仍为 v7，记录协议仍为 0.6。
+- Restore reply feedback and reflection after switching from Standard to Inquiry. Recheck the current host preset before writes and reject stale tools after unload. Support DSH starting at 0.4.0-alpha.1. No schema or protocol change.
+
 ## [2.0.2] — 2026-12-29
 
 - 问学插件与随包 Inquiry Core 运行时改用 Apache-2.0。保留 `Copyright (c) 2026 3xzn`，并保留 DeepSeek Harness 预设与计划模式文本的 MIT 声明，见 `NOTICE` 与 `THIRD_PARTY_NOTICES.md`。数据库仍为 v7，记录协议仍为 0.6；2.0.0、2.0.1 的历史授权不变。

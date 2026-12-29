@@ -3,7 +3,7 @@ import {dirname} from 'node:path'
 import {bindFeedback,feedbackProjection} from './core-feedback.js'
 import {dshFeedback} from './dsh-feedback.js'
 
-export async function mountLesson({core,library,owner,space,authorized,verify,readPersisted,writer}){
+export async function mountLesson({core,library,owner,space,authorized,verify,readPersisted,writer,presetOf}){
   if(!writer || authorized()!==true)throw Error('DENIED')
   const coreTrial=library.teaching({reuseConnection:true})
   const store=library.openStore({projection:feedbackProjection})
@@ -14,7 +14,7 @@ export async function mountLesson({core,library,owner,space,authorized,verify,re
   const guard=()=>{if(!live())throw Error('DENIED')}
   const check=(sid,proof)=>{
     const a=proof.agent
-    if(a && (a.session?.header?.id!==sid || a.session.header.agentPreset!=='inquiry' ||
+    if(a && (a.session?.header?.id!==sid || (typeof presetOf==='function'?presetOf(a):a.session.header.agentPreset)!=='inquiry' ||
       ![undefined,'user'].includes(a.session.header.origin)))return false
     return live() && sessions.has(sid) && verify(sid,proof)===true
   }

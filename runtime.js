@@ -3,6 +3,7 @@ import {defaultHomeDir,SCHEMA} from './memory.js'
 import {mountLesson} from './lesson.js'
 import * as core from './runtime-core/index.js'
 import {openLive} from './runtime-core/compat/live.js'
+import {resolvePreset} from './preset-id.js'
 
 // Only the package entry points inject this configuration. Serialized
 // settings cannot supply an engine, agent, grant or verification callback.
@@ -13,7 +14,7 @@ async function start(homeDir){
   let active=true
   function verify(sid,p){
     if(!active||revoked.has(sid)||p?.signal?.aborted)return false
-    if(p.agent)return agents.get(sid)===p.agent
+    if(p.agent)return agents.get(sid)?.agent===p.agent
     if(p.peer)return p.peer.principal?.kind==='owner'&&!p.peer.signal?.aborted
     return goProofs.has(p)&&(!p.scope.sessionId||p.scope.sessionId===sid)
   }
@@ -29,8 +30,15 @@ async function start(homeDir){
     }
     return []
   }
+  const presetOf=agent=>{
+    const session=agent.session
+    const sid=session?.header?.id
+    const grant=agents.get(sid)
+    if(grant?.agent!==agent||grant.session!==session||(session.id&&session.id!==sid))return null
+    return resolvePreset(grant.ctx,session)
+  }
   const lesson=await mountLesson({core,library,owner:library.owner,space:library.space,
-    authorized:()=>active,verify,readPersisted,writer:'dsh-inquiry'})
+    authorized:()=>active,verify,readPersisted,writer:'dsh-inquiry',presetOf})
   function channel(sid){
     if(revoked.has(sid))throw Error('DENIED')
     if(!channels.has(sid))channels.set(sid,lesson.attach(sid).catch(e=>{channels.delete(sid);throw e}))
@@ -38,10 +46,19 @@ async function start(homeDir){
   }
   function bind(ctx,role){
     sources.add(ctx)
-    const owned=new WeakSet(),disposed=new WeakSet()
+    const disposed=new WeakSet()
     let mounted=true
     const config={...lesson.config}
+    // A retained tool from an unloaded preset must not inherit a later mount's grant.
     if(role==='host')config.coreTrial={...config.coreTrial,tool:tool=>tool}
+    if(role==='preset')config.coreTrial={...config.coreTrial,tool(definition){
+      const checked=lesson.config.coreTrial.tool(definition)
+      return {...checked,async execute(args,exec){
+        const agent=exec?.agent
+        if(!mounted||agents.get(agent?.session?.header?.id)?.disposed!==disposed)throw Error('DENIED')
+        return checked.execute(args,exec)
+      }}
+    }}
     const link=config.coreFeedback
     config.coreFeedback={...link}
     for(const key of ['view','click','refresh']){
@@ -55,24 +72,26 @@ async function start(homeDir){
       }
     }
     config.enterSession=async (agent,signal)=>{
-      const h=agent.session?.header
-      if(!mounted||disposed.has(agent)||role!=='preset'||!h?.id||h.agentPreset!=='inquiry'||
-          ![undefined,'user'].includes(h.origin)||signal?.aborted)throw Error('DENIED')
-      await channel(h.id)
-      if(!mounted||disposed.has(agent)||signal?.aborted)throw Error('DENIED')
-      agents.set(h.id,agent)
-      owned.add(agent)
+      const session=agent.session, id=session?.header?.id
+      const allowed=()=>mounted&&!disposed.has(agent)&&role==='preset'&&id&&
+        agent.session===session&&session.header?.id===id&&(!session.id||session.id===id)&&
+        resolvePreset(ctx,agent.session)==='inquiry'&&
+        [undefined,'user'].includes(session.header.origin)&&!signal?.aborted&&!revoked.has(id)
+      if(!allowed())throw Error('DENIED')
+      await channel(id)
+      if(!allowed())throw Error('DENIED')
+      agents.set(id,{agent,session,ctx,disposed})
     }
     config.leaveSession=agent=>{
       if(!agent)return
       disposed.add(agent)
       const id=agent.session?.header?.id
-      if(agents.get(id)===agent)agents.delete(id)
+      if(agents.get(id)?.agent===agent)agents.delete(id)
     }
     return {config,unbind(){
       mounted=false
       sources.delete(ctx)
-      for(const [id,a] of agents)if(owned.has(a))agents.delete(id)
+      for(const [id,a] of agents)if(a.disposed===disposed)agents.delete(id)
     }}
   }
   async function detach(sid){

@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "问学 · 按疑问找回原话、解释与根据，跨会话接着自己的尝试学。Inquiry for DeepSeek Harness connects questions, replies and grounds in a local database. Compare explanations or resume before a hint.",
   "keywords": [
     "deepseek-harness",
@@ -92,6 +92,7 @@
     "entry-preset.js",
     "entry-go.js",
     "runtime.js",
+    "preset-id.js",
     "migrate.mjs",
     "runtime-core",
     "lesson.js"
@@ -103,7 +104,7 @@
   "license": "Apache-2.0",
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
+    "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
   },
   "scripts": {
     "test": "node test/counts.mjs",

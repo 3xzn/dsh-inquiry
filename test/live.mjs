@@ -108,3 +108,78 @@ test('v6 stays intact, rejected copy is retryable, recovery is gated by backup a
   assert.ok(!existsSync(join(homeDir,'dirty','learn.db')))
   assert.deepEqual(readFileSync(source),original)
 })
+
+test('a standard-created session switched to inquiry is admitted by the current preset projection',async t=>{
+  const homeDir=fixture(t)
+  const session={id:'switched',header:{id:'switched',origin:'user',agentPreset:'standard'}}
+  const registry={presetForSession:s=>s===session?'inquiry':null,composedPreset:()=> 'inquiry'}
+  const ctx={get:name=>name==='agentPresets'?registry:undefined}
+  const handle=await acquire(ctx,{homeDir},'preset')
+  try{
+    const agent={session,ctx:{}}
+    await handle.config.enterSession(agent)
+    assert.equal(handle.config.coreFeedback.permits('switched',{agent}),true)
+    const plain={session:{header:{id:'plain',origin:'user',agentPreset:'standard'}}}
+    await assert.rejects(handle.config.enterSession(plain),/DENIED/)
+  }finally{await handle.release()}
+})
+
+test('current preset gates writes after switching back, projection failure, restore and unload',async t=>{
+  const homeDir=fixture(t)
+  const host=await acquire({},{homeDir},'host')
+  let current='inquiry'
+  const ctx={agentPresets:{presetForSession(){
+    if(current==='error')throw Error('projection unavailable')
+    return current
+  }}}
+  const handle=await acquire(ctx,{homeDir},'preset')
+
+  const {enterSession,coreTrial,coreFeedback}=handle.config
+  const session={id:'s',header:{id:'s',agentPreset:'inquiry',origin:'user'}}
+  const agent={session}
+  const mem=openMemory(handle.config)
+  try{
+    const write=coreTrial.tool({execute:()=>mem.saveSession('s',{topic:'saved'})})
+    const denied=async()=>{
+      assert.equal(coreFeedback.permits('s',{agent}),false)
+      await assert.rejects(write.execute({},{agent}),/DENIED/)
+      assert.equal(mem.sessionState('s'),null)
+    }
+    await enterSession(agent)
+    for(current of ['standard',null,'error']){
+      await denied()
+      await assert.rejects(enterSession(agent),/DENIED/)
+    }
+    current='inquiry'
+    await assert.rejects(enterSession({session:{...session,id:'other'}}),/DENIED/)
+    agent.session=structuredClone(session)
+    await denied()
+    const restored={session:structuredClone(session)}
+    await enterSession(restored)
+    assert.equal(coreFeedback.permits('s',{agent:restored}),true)
+    await denied()
+    await handle.release()
+    const replacement=await acquire(ctx,{homeDir},'preset')
+    try{
+      await replacement.config.enterSession(restored)
+      assert.equal(replacement.config.coreFeedback.permits('s',{agent:restored}),true)
+      await assert.rejects(write.execute({},{agent:restored}),/DENIED/)
+      assert.equal(mem.sessionState('s'),null)
+    }finally{await replacement.release()}
+  }finally{mem.close();await handle.release();await host.release()}
+})
+
+test('a switch while the channel opens cancels admission',async t=>{
+  const homeDir=fixture(t)
+  let preset='inquiry'
+  const ctx={get:()=>({presetForSession:()=>preset})}
+  const handle=await acquire(ctx,{homeDir},'preset')
+  try{
+    const agent={session:{header:{id:'pending',agentPreset:'inquiry'}}}
+    const pending=handle.config.enterSession(agent)
+    preset='standard'
+    await assert.rejects(pending,/DENIED/)
+    preset='inquiry'
+    assert.equal(handle.config.coreFeedback.permits('pending',{agent}),false)
+  }finally{await handle.release()}
+})
