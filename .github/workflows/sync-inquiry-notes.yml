@@ -1,0 +1,32 @@
+name: Sync Inquiry 2.0.0 notes
+on:
+  push:
+    branches: [codex/inquiry-core-phase4]
+    paths: [.github/release-2.0.0.md]
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.repository == '3xzn/dsh-inquiry'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Update only the release body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api/tags/v2.0.0" > "$RUNNER_TEMP/current.json"
+          id=$(jq -er 'select(.tag_name == "v2.0.0" and .draft == false) | .id' "$RUNNER_TEMP/current.json")
+          notes=.github/release-2.0.0.md
+          git show "e06507d90295a45393467bbd2c2949b0bf006641:$notes" > "$RUNNER_TEMP/previous.md"
+          jq -e --rawfile old "$RUNNER_TEMP/previous.md" --rawfile new "$notes" '
+            def clean: gsub("\r"; "") | sub("\n+$"; "");
+            (.body|clean) == ($old|clean) or (.body|clean) == ($new|clean)
+          ' "$RUNNER_TEMP/current.json"
+          gh api --method PATCH "$api/$id" -F "body=@$notes" > "$RUNNER_TEMP/updated.json"
+          jq -e --rawfile notes "$notes" '(.body|rtrimstr("\n")) == ($notes|rtrimstr("\n"))' "$RUNNER_TEMP/updated.json"
