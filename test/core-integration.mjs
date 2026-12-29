@@ -239,3 +239,53 @@ test('网页动作只带本次控件的凭据，显示待发与待核对',async(
   await flush()
   assert.ok(has(rt.tree,'送达待核对'))
 })
+
+test('第二读者刷新期间换版拒写，提交期间撤权不向新视图返回旧回执',async t=>{
+  const {channel,second}=await scene(t)
+  let active='v1'
+  const proof={}
+  const bind=ch=>readerFeedback({channel:ch,revision:'v1',parts:{choice:'selection'},
+    verify:(p,v)=>p===proof && v===active})
+  const cmd={target:'choice',axis:'endorse',choice:-1,key:'select-1',previous:null}
+  const before=bind({vote:async args=>{
+    active='v2'
+    return channel.vote(args)
+  }})
+  await assert.rejects(before.choose(proof,cmd),/DENIED/)
+  assert.equal((await second.read()).selection.endorse.prev,null)
+  active='v1'
+  const after=bind({vote:async args=>{
+    const receipt=await channel.vote(args)
+    active=null
+    return receipt
+  }})
+  await assert.rejects(after.choose(proof,cmd),/DENIED/)
+  const head=(await second.read()).selection.endorse
+  assert.equal(head.value,'no')
+  active='v1'
+  const retry=await bind(channel).choose(proof,cmd)
+  assert.equal(retry.id,head.prev)
+  assert.equal(channel.pending().length,1)
+})
+
+test('第二读者跨窗口撤回沿用操作号，同值往返不让旧页覆盖',async t=>{
+  const {channel,second}=await scene(t)
+  const open=channel=>readerFeedback({channel,revision:'v1',parts:{choice:'selection',claim:'answer'},
+    verify:(proof,v)=>proof===v})
+  const left=open(channel),right=open(second)
+  const click=(client,choice,previous,key)=>client.choose('v1',{target:'choice',axis:'endorse',choice,previous,key})
+  const first=await click(left,-1,null,'no1')
+  await assert.rejects(click(left,0,-1,'old-format'),/INVALID/)
+  const cleared=await click(right,0,first.id,'undo')
+  const {marks,previous}=await left.view('v1')
+  assert.equal(marks.choice.endorse,0)
+  assert.equal(previous.choice.endorse,cleared.id)
+  assert.equal(marks.claim,undefined)
+  const again=await click(left,-1,cleared.id,'no2')
+  await assert.rejects(click(right,1,first.id,'stale'),/STALE/)
+  assert.equal((await right.view('v1')).previous.choice.endorse,again.id)
+  assert.equal(channel.pending().filter(row=>row.state==='pending').length,1)
+  const batch=await channel.prepare({...route,turn:'first-human-turn'})
+  assert.deepEqual(batch.release().marks,[{label:'选据',axis:'endorse',value:'no'}])
+  assert.equal(await second.prepare({...route,turn:'another-turn'}),null)
+})

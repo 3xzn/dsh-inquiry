@@ -23,8 +23,15 @@ export function readerFeedback({channel,revision,parts,verify}) {
   }
   async function choose(proof,{target,axis,choice,previous,key}){
     check(proof)
-    if(!names.has(target) || ![-1,0,1].includes(choice))throw Error('INVALID')
-    return channel.vote({name:names.get(target),axis,value:['no','clear','yes'][choice+1],prev:previous,key})
+    if(!names.has(target) || !['understand','endorse'].includes(axis) ||
+      ![-1,0,1].includes(choice) || !(previous===null || typeof previous==='string' && previous.length))
+      throw Error('INVALID')
+    // A catalog refresh may yield while the reader switches editions.
+    const receipt=await channel.vote({name:names.get(target),axis,
+      value:['no','clear','yes'][choice+1],prev:previous,key,recheck:()=>check(proof)})
+    // If the view expired during commit, do not disclose its receipt to the new view.
+    check(proof)
+    return receipt
   }
   return {view,choose}
 }
