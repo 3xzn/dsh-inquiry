@@ -20,7 +20,7 @@
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
 
-**2.0.0 换用新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库需单独[离线复制](docs/CORE.md)，启动不会自动升级。
+**[问学 2.0.0](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0) 已接入新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库请先备份，再[离线迁移副本](docs/CORE.md)。启动时不会自动升级。
 
 ## 为什么做问学
 
@@ -150,9 +150,9 @@ $$
 
 ## 安装
 
-需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
+需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 至 0.4.x，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-请安装含内核的 dsh-inquiry@2.0.0，源码检出后需先构建。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
+请安装 [dsh-inquiry@2.0.0](https://www.npmjs.com/package/dsh-inquiry/v/2.0.0)。安装包已包含按 MIT 许可分发的内核运行时，无需另装内核。内核仓库暂未公开。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
 
 启用后按提示重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 

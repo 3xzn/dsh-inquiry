@@ -18,7 +18,7 @@ Inquiry adds a learning mode, a shared local library and a learning view to [Dee
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
 
-**2.0.0** ships the new Inquiry Core. New libraries use schema v7. Existing v6 libraries require a separate [offline copy](docs/CORE.md). No automatic upgrade.
+**[Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0)** includes the Inquiry Core runtime. New libraries use schema v7. For v6, back up your library and [migrate a copy offline](docs/CORE.md). Startup never upgrades it automatically.
 
 ## Why Inquiry
 
@@ -148,9 +148,9 @@ The earlier [math exploration](docs/EXAMPLE-graph.en.md) grouped 19 questions in
 
 ## Install
 
-Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 and host Node.js ≥ 24 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
+Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 through 0.4.x and host Node.js ≥ 24 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
 
-Install dsh-inquiry@2.0.0 with the bundled Core. An unbuilt Git checkout lacks the engine. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
+Install [dsh-inquiry@2.0.0](https://www.npmjs.com/package/dsh-inquiry/v/2.0.0). The MIT runtime is included in the package. The Core repository remains private. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
 
 Enable, restart if prompted and start a new **求索模式 · Inquiry** session.
 

@@ -46,7 +46,7 @@ foreach ($file in 'package.json','pnpm-lock.yaml') {
 
 1. Check the drive. If keeping that plugin, restore the same trusted archive at its expected path or repair the reference through its installer. Do not substitute a renamed package.
 2. If retiring it, back up the profile and plugin data first, then uninstall that plugin through DSH. Disabling it can leave the dependency in place. If uninstalling is blocked too, ask its maintainer to repair the reference. Preserve the profile, learning data and lockfile.
-3. Retry `dsh-inquiry@2.0.0`. Recheck the first remaining error. If downloads still fail, investigate GitHub connectivity, proxy and certificate configuration separately. The `store-dir` warning, upgrade notice and subsequent `UND_ERR_DESTROYED` do not explain a missing local archive. Keep certificate verification enabled.
+3. Retry `dsh-inquiry@2.0.0`. Recheck the first remaining error. If downloads still fail, check npm registry connectivity, proxy and certificate configuration separately. The `store-dir` warning, upgrade notice and subsequent `UND_ERR_DESTROYED` do not explain a missing local archive. Keep certificate verification enabled.
 4. Enable Inquiry, start a session and ask “Use inquiry_help to show how to revisit just one unclear part of a reply.” Check the preset and Learning view too.
 
 ## Language
