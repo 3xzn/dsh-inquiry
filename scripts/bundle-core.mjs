@@ -12,4 +12,7 @@ cpSync(join(root,'core'),out,{recursive:true,filter:path=>{
   const stat=lstatSync(path)
   return stat.isDirectory()||stat.isFile()&&path.endsWith('.js')&&basename(path)!=='trial.js'
 }})
+const license=readFileSync(join(root,'LICENSE'))
+if(!license.equals(readFileSync(new URL('../LICENSE',import.meta.url))))throw Error('Core license mismatch')
+cpSync(join(root,'LICENSE'),join(out,'LICENSE'))
 await import('../runtime.js')

@@ -1,8 +1,8 @@
 # 问学插件接入独立内核
 
-## 2.0.0 内核接入 · 2026-12-29
+## 2.0.1 内核接入 · 2026-12-29
 
-新库默认 v7。见[宿主验收、实测和发布检查](V7.md)。根入口、/host、/preset 和 /go 在同一进程按库路径共用内核 0.6.0-dev.7。请用 [dsh-inquiry@2.0.0](https://www.npmjs.com/package/dsh-inquiry/v/2.0.0) 或 [GitHub Release](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0) 中的 dsh-inquiry-2.0.0.tgz。两者都含 MIT 许可的 runtime-core。GitHub 自动生成的源码压缩包不含该运行时。内核仓库暂未公开。记录协议仍为 0.6，无需通用台账。
+新库默认 v7。见[宿主验收、实测和发布检查](V7.md)。根入口、/host、/preset 和 /go 在同一进程按库路径共用内核 0.6.0-dev.7。请用 [dsh-inquiry@2.0.1](https://www.npmjs.com/package/dsh-inquiry/v/2.0.1) 或 [GitHub Release](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.1) 中的 dsh-inquiry-2.0.1.tgz。两者都含 MITNC-1.1 许可的 runtime-core。GitHub 自动生成的源码压缩包不含该运行时。记录协议仍为 0.6，无需通用台账。
 
 宿主从求索主代理的 pre-step 绑定实际对象，销毁时撤销对象访问。模型参数无法指定授权。Web 要求 owner，Go 依赖已认证的外部桥接且核对会话、回答和操作令牌。新会话使用独立票据，同一会话重启轮换票据。已交给宿主而未见持久化证据的反馈保持 uncertain，避免重复发送。
 

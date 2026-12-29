@@ -12,7 +12,7 @@
 
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
-[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-126555)](CHANGELOG.md)
+[![Version 2.0.1](https://img.shields.io/badge/version-2.0.1-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
 [![MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
 
@@ -20,7 +20,7 @@
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
 
-**[问学 2.0.0](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0) 已接入新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库请先备份，再[离线迁移副本](docs/CORE.md)。启动时不会自动升级。
+**[问学 2.0.1](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.1) 已接入新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库请先备份，再[离线迁移副本](docs/CORE.md)。启动时不会自动升级。
 
 ## 为什么做问学
 
@@ -152,7 +152,7 @@ $$
 
 需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 至 0.4.x，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-请安装 [dsh-inquiry@2.0.0](https://www.npmjs.com/package/dsh-inquiry/v/2.0.0)。安装包已包含按 MIT 许可分发的内核运行时，无需另装内核。内核仓库暂未公开。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
+请安装 [dsh-inquiry@2.0.1](https://www.npmjs.com/package/dsh-inquiry/v/2.0.1)。安装包已包含按 MITNC-1.1 许可分发的内核运行时，无需另装内核。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
 
 启用后按提示重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 
@@ -194,4 +194,4 @@ $$
 
 运行 `npm test` 可执行十组常规测试，全量 935 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
-[设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MITNC-1.1](LICENSE)（源码可用，非 OSI 开源许可）。已发布的 2.0.0、随包内核运行时与原始图标设计仍适用 [MIT](LICENSE-MIT)。
+[设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [MITNC-1.1](LICENSE)（源码可用，非 OSI 开源许可）。原 2.0.0 与原始图标设计仍适用 [MIT](LICENSE-MIT)。

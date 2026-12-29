@@ -10,7 +10,7 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-126555)](CHANGELOG.md)
+[![Version 2.0.1](https://img.shields.io/badge/version-2.0.1-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
 [![MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-354b49)](LICENSE)
 
@@ -18,7 +18,7 @@ Inquiry adds a learning mode, a shared local library and a learning view to [Dee
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
 
-**[Inquiry 2.0.0](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.0)** includes the Inquiry Core runtime. New libraries use schema v7. For v6, back up your library and [migrate a copy offline](docs/CORE.md). Startup never upgrades it automatically.
+**[Inquiry 2.0.1](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.1)** includes the Inquiry Core runtime. New libraries use schema v7. For v6, back up your library and [migrate a copy offline](docs/CORE.md). Startup never upgrades it automatically.
 
 ## Why Inquiry
 
@@ -150,7 +150,7 @@ The earlier [math exploration](docs/EXAMPLE-graph.en.md) grouped 19 questions in
 
 Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 through 0.4.x and host Node.js ≥ 24 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
 
-Install [dsh-inquiry@2.0.0](https://www.npmjs.com/package/dsh-inquiry/v/2.0.0). The MIT runtime is included in the package. The Core repository remains private. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
+Install [dsh-inquiry@2.0.1](https://www.npmjs.com/package/dsh-inquiry/v/2.0.1). Includes the MITNC-1.1 runtime. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
 
 Enable, restart if prompted and start a new **求索模式 · Inquiry** session.
 
@@ -192,4 +192,4 @@ Recovering an earlier question is one step toward better teaching. Will a useful
 
 Run `npm test` for ten suites with 935 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
-[Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MITNC-1.1](LICENSE) (source available, non-OSI). [MIT](LICENSE-MIT) still applies to v2.0.0, the bundled Core runtime and the original icon design.
+[Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MITNC-1.1](LICENSE) (source available, non-OSI). [MIT](LICENSE-MIT) still applies to v2.0.0 and the original icon design.

@@ -2,9 +2,10 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
-## Unreleased
+## [2.0.1] — 2026-12-29
 
-- New plugin revisions use [MITNC-1.1](LICENSE). The published 2.0.0 package, bundled Core runtime and original icon design retain their [MIT notice](LICENSE-MIT).
+- 问学插件和随包内核运行时改用 MITNC-1.1。数据库仍为 v7，记录协议仍为 0.6。
+- Plugin and bundled Core runtime now use [MITNC-1.1](LICENSE). The original 2.0.0 distribution and original icon retain their [MIT notice](LICENSE-MIT).
 
 ## [2.0.0] — 2026-12-29
 

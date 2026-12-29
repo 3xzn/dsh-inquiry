@@ -2,7 +2,7 @@ name: Publish Inquiry
 on:
   push:
     tags:
-      - 'v2.0.0'
+      - 'v2.0.1'
 
 permissions:
   contents: read
@@ -23,16 +23,16 @@ jobs:
         run: |
           set -eu
           test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
-          npm pack dsh-inquiry@2.0.0 --ignore-scripts --registry=https://registry.npmjs.org/
+          npm pack dsh-inquiry@2.0.1 --ignore-scripts --registry=https://registry.npmjs.org/
           sha256sum -c SHA256SUMS
-          tar -xzf dsh-inquiry-2.0.0.tgz
+          tar -xzf dsh-inquiry-2.0.1.tgz
           cd package
           node --input-type=module -e "await import('./runtime.js'); await import('./entry-host.js'); await import('./entry-go.js')"
       - name: Publish release and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dsh-inquiry-2.0.0.tgz SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dsh-inquiry-2.0.1.tgz SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "问学 2.0.0 · 新版问学内核 Inquiry Core" \
-            --notes-file .github/release-2.0.0.md
+            --title "问学 2.0.1 · 新版问学内核 Inquiry Core" \
+            --notes-file .github/release-2.0.1.md
