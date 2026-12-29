@@ -2,6 +2,11 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
+## [2.0.2] — 2026-12-29
+
+- 问学插件与随包 Inquiry Core 运行时改用 Apache-2.0。保留 `Copyright (c) 2026 3xzn`，并保留 DeepSeek Harness 预设与计划模式文本的 MIT 声明，见 `NOTICE` 与 `THIRD_PARTY_NOTICES.md`。数据库仍为 v7，记录协议仍为 0.6；2.0.0、2.0.1 的历史授权不变。
+- The plugin and bundled Inquiry Core runtime now use [Apache-2.0](LICENSE). Attribution for DeepSeek Harness text is retained in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Schema 7 and protocol 0.6 are unchanged. Releases 2.0.0 (MIT) and 2.0.1 (MITNC-1.1) keep their original grants.
+
 ## [2.0.1] — 2026-12-29
 
 - 问学插件和随包内核运行时改用 MITNC-1.1。数据库仍为 v7，记录协议仍为 0.6。

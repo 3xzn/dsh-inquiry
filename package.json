@@ -1,6 +1,6 @@
 {
   "name": "dsh-inquiry",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "问学 · 按疑问找回原话、解释与根据，跨会话接着自己的尝试学。Inquiry for DeepSeek Harness connects questions, replies and grounds in a local database. Compare explanations or resume before a hint.",
   "keywords": [
     "deepseek-harness",
@@ -82,6 +82,8 @@
     "SECURITY.md",
     "LICENSE",
     "LICENSE-MIT",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
     "go.js",
     "go-view.js",
     "go-feedback.js",
@@ -98,7 +100,7 @@
     "type": "git",
     "url": "git+https://github.com/3xzn/dsh-inquiry.git"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=24",
     "dsh": ">=0.4.0-rc.1 <0.5.0-0"

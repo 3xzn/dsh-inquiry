@@ -6,13 +6,13 @@ In any mode, try asking “Check the Inquiry manual. How can I find the original
 
 ## Your first conversation
 
-1. In DeepSeek Harness (DSH), open **Plugins → Add plugin**. Enter `dsh-inquiry@2.0.1` and choose **Install**. For a local copy, enter the absolute path to the cloned directory.
+1. In DeepSeek Harness (DSH), open **Plugins → Add plugin**. Enter `dsh-inquiry@2.0.2` and choose **Install**. For a local copy, enter the absolute path to the cloned directory.
 2. Choose **Enable now** or restart DSH when prompted. Start a new session in **求索模式 · Inquiry**. The preset has one shared bilingual name. Older installations may still display **求索模式**.
 3. Start with something that matters to you. In a second session, try picking up from the same question.
 
 If you prefer an agent to install it, send this in Standard mode.
 
-> Use plugin_manager install_bundle with target dsh-inquiry@2.0.1. Check whether Inquiry is enabled and tell me whether DSH needs a restart.
+> Use plugin_manager install_bundle with target dsh-inquiry@2.0.2. Check whether Inquiry is enabled and tell me whether DSH needs a restart.
 
 For a first test, try this pair of messages in two sessions.
 
@@ -46,7 +46,7 @@ foreach ($file in 'package.json','pnpm-lock.yaml') {
 
 1. Check the drive. If keeping that plugin, restore the same trusted archive at its expected path or repair the reference through its installer. Do not substitute a renamed package.
 2. If retiring it, back up the profile and plugin data first, then uninstall that plugin through DSH. Disabling it can leave the dependency in place. If uninstalling is blocked too, ask its maintainer to repair the reference. Preserve the profile, learning data and lockfile.
-3. Retry `dsh-inquiry@2.0.1`. Recheck the first remaining error. If downloads still fail, check npm registry connectivity, proxy and certificate configuration separately. The `store-dir` warning, upgrade notice and subsequent `UND_ERR_DESTROYED` do not explain a missing local archive. Keep certificate verification enabled.
+3. Retry `dsh-inquiry@2.0.2`. Recheck the first remaining error. If downloads still fail, check npm registry connectivity, proxy and certificate configuration separately. The `store-dir` warning, upgrade notice and subsequent `UND_ERR_DESTROYED` do not explain a missing local archive. Keep certificate verification enabled.
 4. Enable Inquiry, start a session and ask “Use inquiry_help to show how to revisit just one unclear part of a reply.” Check the preset and Learning view too.
 
 ## Language
