@@ -2,8 +2,9 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
-## [1.8.0-rc.1] — Unreleased
+## [2.0.0] — 2026-12-29
 
+- 问学 2.0 换用新版内核 Inquiry Core，随包提供 MIT 运行时。新库默认使用 v7，既有 v6 库需先备份并离线迁移。记录协议仍为 0.6。
 - New libraries use bundled Inquiry Core 0.6.0-dev.7 and SQLite schema 7. Protocol 0.6 stays unchanged. Existing libraries require explicit offline copy and review.
 - Target DSH 0.4.0-rc.1 and Node 24+. Restore progress updates and top-level subagent tools, remove obsolete workflow packages, use ordinary web client loading and check npm and ASAR layouts.
 - Preserve pending feedback across restarts, verify agent identity and owner access, include grounds on desktop and read current pin heads for notification delivery. See [acceptance and rollback](docs/CORE.md).

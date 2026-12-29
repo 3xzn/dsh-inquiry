@@ -10,7 +10,7 @@
 
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
-[![Version 1.8.0-rc.1](https://img.shields.io/badge/version-1.8.0-rc.1-126555)](CHANGELOG.md)
+[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-126555)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-935-126555)](.github/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-354b49)](LICENSE)
 
@@ -18,7 +18,7 @@ Inquiry adds a learning mode, a shared local library and a learning view to [Dee
 
 [Why Inquiry](#why-inquiry) · [Who it helps](#who-it-helps) · [What counts as understanding](#what-counts-as-understanding) · [How it works](#how-it-works) · [Install](#install) · [Tool reference](#tool-reference)
 
-**Unreleased 1.8.0-rc.1** uses Core v7 for new libraries. Existing v6 libraries require a separate [offline copy](docs/CORE.md). No automatic upgrade.
+**2.0.0** ships the new Inquiry Core. New libraries use schema v7. Existing v6 libraries require a separate [offline copy](docs/CORE.md). No automatic upgrade.
 
 ## Why Inquiry
 
@@ -150,7 +150,7 @@ The earlier [math exploration](docs/EXAMPLE-graph.en.md) grouped 19 questions in
 
 Requires [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 and host Node.js ≥ 24 (`node:sqlite`). **English and Chinese.** The view follows DSH. Restart after switching languages to refresh the protocol and tools.
 
-Use a verified local build with the bundled Core. An unbuilt Git checkout lacks the engine. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
+Install dsh-inquiry@2.0.0 with the bundled Core. An unbuilt Git checkout lacks the engine. The optional dsh-Go panel requires a separate bridge. Reflection and dream can make additional model calls. Workspaces share the library under `$DSH_HOME/storages/dsh-inquiry/`.
 
 Enable, restart if prompted and start a new **求索模式 · Inquiry** session.
 

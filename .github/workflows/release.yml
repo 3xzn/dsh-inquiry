@@ -2,7 +2,7 @@ name: Publish Inquiry
 on:
   push:
     tags:
-      - 'v1.6.0'
+      - 'v2.0.0'
 
 permissions:
   contents: read
@@ -19,19 +19,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Verify tag and package
+      - name: Verify the published package including the bundled runtime
         run: |
           set -eu
           test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
-          npm test
-          npm pack --ignore-scripts
-          tar -tzf dsh-inquiry-1.6.0.tgz | grep -Fx 'package/examples/atlas/curate.mjs'
-          sha256sum dsh-inquiry-1.6.0.tgz > SHA256SUMS
+          npm pack dsh-inquiry@2.0.0 --ignore-scripts --registry=https://registry.npmjs.org/
+          sha256sum -c SHA256SUMS
+          tar -xzf dsh-inquiry-2.0.0.tgz
+          cd package
+          node --input-type=module -e "await import('./runtime.js'); await import('./entry-host.js'); await import('./entry-go.js')"
       - name: Publish release and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dsh-inquiry-1.6.0.tgz SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dsh-inquiry-2.0.0.tgz SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "问学 v1.6.0 · 从疑问到跨会话图谱 / From questions to cross-session maps" \
-            --notes-file .github/release-1.6.0.md
+            --title "问学 2.0.0 · 新版问学内核 Inquiry Core" \
+            --notes-file .github/release-2.0.0.md
