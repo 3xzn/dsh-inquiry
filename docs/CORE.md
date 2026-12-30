@@ -1,8 +1,10 @@
 # 问学插件接入独立内核
 
-## 2.0.2 许可更新 · 2026-12-29
+## 2.0.3 桌面更新 · 2026-12-30
 
-当前插件与随包内核 runtime-core 均采用 Apache-2.0。请用 [dsh-inquiry@2.0.2](https://www.npmjs.com/package/dsh-inquiry/v/2.0.2) 或 [GitHub Release](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.2) 中的 dsh-inquiry-2.0.2.tgz。GitHub 自动生成的源码压缩包不含该运行时。历史许可保留：2.0.1 的插件与内核为 MITNC-1.1；2.0.0 及原始图标设计为 MIT（LICENSE-MIT）。
+从 2.0.x 升级可沿用 v7 库，记录协议仍为 0.6。先备份个人库，再在桌面插件管理中更新并按宿主提示重启。使用 0.4.0-alpha.1 至 0.4.x 和 Node.js 24 或更高版本。旧 v6 库须先在副本上离线迁移，勿让两个宿主同时打开日用库。
+
+当前插件与随包内核 runtime-core 均采用 Apache-2.0。请用 [dsh-inquiry@2.0.3](https://www.npmjs.com/package/dsh-inquiry/v/2.0.3) 或 [GitHub Release](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3) 中的 dsh-inquiry-2.0.3.tgz。GitHub 自动生成的源码压缩包不含该运行时。历史许可保留：2.0.1 的插件与内核为 MITNC-1.1；2.0.0 及原始图标设计为 MIT（LICENSE-MIT）。
 
 ## 2.0.1 内核接入 · 2026-12-29（历史）
 

@@ -16,13 +16,13 @@
 [![Tests](https://img.shields.io/badge/tests-960-126555)](.github/workflows/ci.yml)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
-**开发中 · 2.0.3 尚未发布。** 本分支支持 DSH 0.4.0-alpha.1 至 0.4.x，修复首条消息前切换到求索模式后反馈与反思缺失的问题。下方安装说明仍指向 2.0.2。
+**2.0.3** 修复首条消息前切入求索后缺少反馈与反思的问题。桌面学习视图可打开 Atlas 并核对原话。
 
 [验收和限制](docs/CORE.md)
 
 [为什么做问学](#为什么做问学) · [谁会用得上](#谁会用得上) · [怎样看待理解](#怎样看待理解) · [实际能做什么](#实际能做什么) · [安装](#安装) · [工具索引](#工具索引)
 
-**[问学 2.0.2](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.2) 已接入新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库请先备份，再[离线迁移副本](docs/CORE.md)。启动时不会自动升级。
+**[问学 2.0.3](https://github.com/3xzn/dsh-inquiry/releases/tag/v2.0.3) 已接入新版问学内核 Inquiry Core。** 新库默认使用 v7。已有 v6 库请先备份，再[离线迁移副本](docs/CORE.md)。启动时不会自动升级。
 
 ## 为什么做问学
 
@@ -152,9 +152,9 @@ $$
 
 ## 安装
 
-需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-rc.1 至 0.4.x，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
+需要 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 0.4.0-alpha.1 至 0.4.x，Node.js ≥ 24（`node:sqlite`）。支持中英文。切换语言后重启 DSH 可更新教学协议与工具。
 
-请安装 [dsh-inquiry@2.0.2](https://www.npmjs.com/package/dsh-inquiry/v/2.0.2)。插件与随包内核均按 Apache-2.0 许可分发，无需另装内核。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
+请安装 [dsh-inquiry@2.0.3](https://www.npmjs.com/package/dsh-inquiry/v/2.0.3)。插件与随包内核均按 Apache-2.0 许可分发，无需另装内核。dsh-Go 面板可选，需另装桥接。反思和整理默认可能额外调用模型。同一 DSH_HOME 下各工作区共享 `$DSH_HOME/storages/dsh-inquiry/`。
 
 启用后按提示重启 DSH，新建会话选择 **求索模式 · Inquiry**。
 

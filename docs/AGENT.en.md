@@ -27,7 +27,7 @@ Read this guide directly or use `inquiry_help` with the first word of a section 
 
 ## start · Install, choose a language and try two sessions
 
-1. In DSH, choose **Plugins → Add plugin**, enter `dsh-inquiry@2.0.2` and install. Enable it or restart when prompted. An unpacked release can be added via its absolute path. When asked to install it, an agent in Standard mode can use `plugin_manager` with `install_bundle` and that target if available.
+1. In DSH, choose **Plugins → Add plugin**, enter `dsh-inquiry@2.0.3` and install. Enable it or restart when prompted. An unpacked release can be added via its absolute path. When asked to install it, an agent in Standard mode can use `plugin_manager` with `install_bundle` and that target if available.
 2. Start a new session in **Inquiry**. The picker uses a bilingual name. Try “I hear a pulsing sound while tuning two strings. Let me guess why. Give me one hint if I get stuck. Record which step I managed before the hint.”
 3. Let the learner try. Open **Learning view → Refresh**, search for “tuning” or the learner’s own words and choose **Origins** to inspect attempts and reactions. In a new session ask, “Can we pick up where we left off with tuning? What did I work out unaided?” Check whether the reply separates their contribution from the hint.
 4. Switch the interface language in DSH’s general settings. Learning view follows the interface. Restart DSH to refresh the host tools and protocol. Original wording and tags stay intact. A request for explanations in another language can be made directly in conversation.

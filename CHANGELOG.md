@@ -2,7 +2,7 @@
 
 All notable changes to this plugin. One section per release, newest first; published sections are not edited.
 
-## 2.0.3 (unreleased)
+## [2.0.3] — 2026-12-30
 
 - 桌面学习视图可打开当前页的 Atlas、调取原文、刷新和返回列表。离线导出在同一只读快照中完成。第二读者适配层在提交反馈前重新核对读解版本和授权。
 - Open Atlas from the desktop learning view, check original messages and refresh the filtered page. Offline exports use one read snapshot. The Second Reader adapter rechecks edition access before submitting feedback.
