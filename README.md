@@ -11,7 +11,7 @@
 Inquiry adds a learning mode, a shared local library and a learning view to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). **Inquiry builds its recording, search and visualization tools around a local database designed for questions, answers and the process of understanding.** It explores what it would take for an AI to **learn how to study a particular subject with you**. You might change fields, rephrase the question or put it aside for months. When you come back, you should be able to recover the part that was worth pursuing.
 
 [![Version 2.0.3](https://img.shields.io/badge/version-2.0.3-orange)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-952-126555)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-960-126555)](.github/workflows/ci.yml)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
 **2.0.3 (unreleased)** supports DSH 0.4.0-alpha.1 through 0.4.x and restores feedback and reflection after switching to Inquiry. Install instructions cover 2.0.2.
@@ -192,6 +192,6 @@ Ask in your own words. See the [DSH agent manual](docs/AGENT.en.md) and [guide t
 
 Recovering an earlier question is one step toward better teaching. Will a useful hint turn into a habit the AI applies everywhere? Can it recognize exactly where a technique stops working in a new field? How should it respond when someone wants to pursue the origin of a concept with an exam just days away? These questions need evidence from actual use.
 
-Run `npm test` for ten suites with 952 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
+Run `npm test` for ten suites with 960 checks in total. Browser and installed-host checks run separately. Redacted counterexamples, reproducible bugs and proposals for other ways to learn are welcome.
 
 [Author's statement (Chinese)](docs/INTENT.md) · [Data and tools](docs/DETAIL.en.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Apache-2.0](LICENSE). v2.0.1 used MITNC-1.1; [MIT](LICENSE-MIT) still applies to v2.0.0 and the original icon design. [Third-party notices](THIRD_PARTY_NOTICES.md).

@@ -56,7 +56,7 @@ node examples/atlas/export.mjs --db "/path/to/learn.db" --setId "SET_ID" --max 1
 
 - 路径相对当前工作目录。用有写权限的父目录，输出文件夹必须尚不存在。重复生成换目录，保留批注。`--db` 指向已有的 v6 或正式 v7 库。不要把学习库或个人导出放进代码仓库。
 - `--domain`、`--sessionId`、`--setId`、`--query` 共同限定疑问。省略则取最近问题，默认最多 60，`--max` 接受 1–300。截断时页面标“部分结果”。一次导出中的所有分页共用只读快照，导出途中写入的内容留到下次读取。
-- 只带所选疑问、相关理解线和引用的根据。包含摘录、来源、记录 ID 和关联说明，可能有敏感内容。共用回答或根据不会自动引入其他疑问。沿回答追问只标候选关联。库里存的原话可能涉及整条发言。分享前检查所有文件。
+- 只带所选疑问、相关理解线和引用的根据。包含摘录、来源、记录 ID 和关联说明，可能有敏感内容。共用回答或根据不会自动引入其他疑问。沿回答追问只标候选关联。回答明确指向某一问时，只连到该问。该问在筛选范围外时不画这条边。没有明确指向时，才从当前范围内仍有效的理解线查找候选。库里存的原话可能涉及整条发言。分享前检查所有文件。
 - `index.html` 可单独复制。`graph-data.json` 是示范项目的精简数据。`notes/Index.md` 和 `Q*.md` 可放入独立的 Obsidian 库。文件名只在这次导出内有效，跨快照以记录 ID 为准。手改笔记不回写问学。
 - 开发者可替换 `export.mjs` 的 `collect(graph, scope, max)` 数据源或修改 `map.js` 的布局和 `viewer.js` 的筛选。`node test/library.mjs` 覆盖范围和隐私；`node test/atlas-browser.mjs` 需要与仓库浏览器测试相同的环境。
 
@@ -73,7 +73,7 @@ Open `index.html` alongside `atlas.css`, `map.js`, `sidebar.js` and `viewer.js`.
 - Pick **忽强忽弱的双弦** to compare two explanations. Select **Trace from here**, press `/`, search for **补零 十秒** and press Enter. Inspect the three steps. A shortest path can traverse visible edges both ways. The arrows keep their original direction. A route can include provisional associations and does not establish a proof.
 - Personal exports prefer specific recorded tags and refine some mathematical analysis and algorithm topics using object keywords. Switch back to first tags for the original grouping. The sample uses first tags.
 - Purple dots without arrows are optional hints. Within the selected questions of a session, look for an object mentioned in context within two hours. Otherwise suggest the previous selected question given a continuation cue within two hours or a shared recorded tag within 30 minutes. These links can skip excluded questions. They participate in routes and are stored in JSON `hints`, separate from recorded edges and Markdown backlinks. Use **Shared grounds only** to focus on premises cited by two or more distinct questions.
-- Search matches all terms across the snapshot, including secondary tags. Larger circles have more neighbors. A question mark indicates a candidate or a question with no explanation. Solid arrows point to prior questions, dashes show line links or revisions and dots indicate candidates via a reply.
+- Search matches all terms across the snapshot, including secondary tags. Larger circles have more neighbors. A question mark indicates a candidate or a question with no explanation. Solid arrows point to prior questions, dashes show line links or revisions and dots indicate candidates via a reply. An explicit reply target takes precedence, even when several questions use that reply. If the target is outside the selection, the edge is omitted. Only replies without an explicit target use visible, active lines as candidates.
 - Enable **Grounds** and select a diamond to trace its uses. Try the red **先前的判据** and check the counterexample. The neighborhood includes shared grounds when enabled. Repeated uses may share one arrow. Details preserve each use. A snapshot with grounds and no cross-question edges starts with grounds visible.
 - Drag to pin, double-click to release, drag the canvas to pan, scroll or pinch to zoom. Press `0` to fit and `Esc` to close. On small screens open the menu at top left. Copied links include the local path and node ID. Layout changes last only until reload.
 

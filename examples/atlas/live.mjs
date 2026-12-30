@@ -1,3 +1,4 @@
+import {replyLinks} from './followups.mjs'
 import {topicsFor} from '../../topics.js'
 import {organize} from './organize.mjs'
 import {renderAtlas} from './render.mjs'
@@ -36,16 +37,11 @@ export function pageAtlas(rows,view,lang,offset){
     pair.line.grounds.push({id:g.id,note:g.note,role:g.role})
     grounds.set(g.id,{id:g.id,text:g.content,source:g.source,status:g.status})
   }
-  const byAnswer=new Map()
-  for(const {q,line} of lines.values()){
-    if(!line.answer)continue
-    if(!byAnswer.has(line.answer))byAnswer.set(line.answer,new Set())
-    byAnswer.get(line.answer).add(q.id)
-  }
+  const list=[...questions.values()]
+  const parents=new Map(rows.answers.map(a=>[a.id,a.questionId]))
+  const viaReply=replyLinks(list,parents)
   for(const q of items){
-    for(const id of byAnswer.get(q.follows)??[]){
-      if(id!==q.id)relations.push({from:q.id,to:id,kind:'via_answer',note:q.follows})
-    }
+    relations.push(...viaReply(q.id,q.follows))
     for(const kind of ['follows','supersedes']){
       if(questions.has(q[kind]))relations.push({from:q.id,to:q[kind],kind})
     }
@@ -56,7 +52,6 @@ export function pageAtlas(rows,view,lang,offset){
   }
   for(const row of rows.lines)if(row.supersedes)link(row.id,row.supersedes,'supersedes')
   for(const edge of rows.links)link(edge.fromLine,edge.toLine,edge.kind,edge.note)
-  const list=[...questions.values()]
   const hints=organize(items,list,relations)
   const html=renderAtlas({version:1,embedded:true,more:view.truncated||offset>0,
     questions:list,grounds:[...grounds.values()],relations,hints},lang)

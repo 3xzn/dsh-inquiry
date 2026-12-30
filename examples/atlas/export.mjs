@@ -1,3 +1,4 @@
+import {replyLinks} from './followups.mjs'
 import { organize } from './organize.mjs'
 import { openLibrary } from 'dsh-inquiry/library'
 import { parseArgs } from 'node:util'
@@ -61,6 +62,19 @@ export function collect(graph, scope, max=60) {
       result:l.data.result,open:l.data.open,grounds:uses.get(l.id)||[],
     })),
   }))
+  const parents=new Map()
+  for(const e of edges.values())if(e.kind==='answers')parents.set(e.from,e.to)
+  const viaReply=replyLinks(questions,parents,id=>{
+    let edgeOffset=0
+    do{
+      const page=graph({id,kind:'answer',limit:1,edgeOffset,detail:'summary'})
+      if(page.version!==1)throw Error('Expected graph v1')
+      const edge=page.edges.find(e=>e.from===id&&e.kind==='answers')
+      if(edge)return edge.to
+      edgeOffset=page.nextEdgeOffset
+    }while(edgeOffset!==null)
+    return ''
+  })
   const relations=[]
   for (const {from,to,kind,note} of edges.values()) {
     if(ids.has(from) && ids.has(to) && ['follows','supersedes'].includes(kind))
@@ -68,10 +82,7 @@ export function collect(graph, scope, max=60) {
     if(lines.has(from) && lines.has(to))
       relations.push({from:lines.get(from).data.question_id,to:lines.get(to).data.question_id,
         fromLine:from,toLine:to,kind,note})
-    if(ids.has(from) && kind==='follows') {
-      for(const l of lines.values()) if(l.data.answer_event_id===to && l.data.question_id!==from)
-        relations.push({from,to:l.data.question_id,kind:'via_answer',note:to})
-    }
+    if(ids.has(from) && kind==='follows')relations.push(...viaReply(from,to))
   }
   const hints=organize(items,questions,relations)
   return {version:1,more,questions,grounds,relations,hints}

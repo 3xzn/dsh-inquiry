@@ -4,6 +4,8 @@ import { readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { openLibrary } from '../library.js'
 import { openMemory } from '../memory.js'
 import { brief, curate, main as edit } from '../examples/atlas/curate.mjs'
+import {buildView} from '../view.js'
+import {pageAtlas} from '../examples/atlas/live.mjs'
 import { main, collect } from '../examples/atlas/export.mjs'
 
 export function testAtlas(check,root){
@@ -77,6 +79,35 @@ export function testAtlas(check,root){
       check('default reader sees the next committed explanation',
         latest.graph({kind:'line',id:inserted}).nodes[0]?.id===inserted)
     }finally{pinned.close();latest.close()}
+    // The answer is explicitly attached to q1, but another question uses it as evidence.
+    const direct=db.recordEvent({kind:'answer',answerTo:q1.id,result:'PRIVATE ANSWER'})
+    db.recordLine({questionId:q2.id,answerEventId:direct.id,result:'Alternative',grounds:[ground]})
+    const follow=db.recordEvent({kind:'question',question:'Tuning followup',sourceKind:'he_asked',
+      follows:direct.id,domains:['Acoustics']})
+    const plain=db.recordEvent({kind:'question',question:'Tuning earlier',sourceKind:'he_asked'})
+    const reply=db.recordEvent({kind:'answer',answerTo:plain.id,result:'PRIVATE WITHOUT LINE'})
+    const next=db.recordEvent({kind:'question',question:'Tuning next',sourceKind:'he_asked',follows:reply.id})
+    const shared=db.recordEvent({kind:'question',question:'Tuning fallback',sourceKind:'he_asked',follows:answer.id})
+    const rows=db.viewRows()
+    function embedded(query){
+      const view=buildView(rows,{axis:'topic',depth:'index',compact:true,query})
+      const {html}=pageAtlas(rows,view,'en',0)
+      return JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]+?)<\/script>/)[1])
+    }
+    const targets=(data,id)=>data.relations.filter(e=>e.from===id&&e.kind==='via_answer').map(e=>e.to)
+    for(const [label,read] of [['desktop',embedded],['offline',query=>collect(paged,query?{query}:{})]]){
+      const whole=read(undefined)
+      check(label+' prefers explicit answer target over another line',targets(whole,follow.id).join()===q1.id)
+      check(label+' includes direct answer without a line',targets(whole,next.id).join()===plain.id)
+      const fallback=read('Tuning fallback')
+      check(label+' deduplicates same-answer candidates and respects scope',
+        targets(whole,shared.id).length===3&&new Set(targets(whole,shared.id)).size===3
+        &&targets(fallback,shared.id).length===0)
+      const scoped=read('Tuning')
+      check(label+' never retargets an out-of-scope answer',scoped.questions.some(q=>q.id===follow.id)
+        &&scoped.questions.some(q=>q.id===q2.id)&&!scoped.questions.some(q=>q.id===q1.id)
+        &&targets(scoped,follow.id).length===0&&!JSON.stringify(scoped).includes('PRIVATE'))
+    }
     const demo=main(['--demo','--out',join(root,'demo'),'--lang','en'])
     check('demo without personal data',readFileSync(demo,'utf8').includes('"sample":true'))
   } finally{db.close()}
