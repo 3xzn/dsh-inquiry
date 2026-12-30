@@ -69,8 +69,9 @@ export function createActionRoute(source, loadSession, feedbackLink) {
   // 宿主行是全局装配的，传入 open() 可以让路由在第一次请求时才碰库。
   const mem = () => (typeof source === 'function' ? source() : source)
   const handler = async (request, peer) => {
+    const allowed=()=>ownerOnly(peer) && !request.signal?.aborted
     try {
-      if (!ownerOnly(peer)) return fail(403, tr('只能由当前用户操作', "Only the current user may do this"))
+      if (!allowed()) return fail(403, tr('只能由当前用户操作', "Only the current user may do this"))
       const url = new URL(request.url)
       const path = url.pathname
 
@@ -82,7 +83,8 @@ export function createActionRoute(source, loadSession, feedbackLink) {
         if (feedbackLink) {
           const reply=mem().boundFeedback(sessionId,messageId,true)
           if(!reply)return fail(404,'NOT_BOUND')
-          const data=await feedbackLink.view(sessionId,messageId,reply,{request,peer})
+          const data=await feedbackLink.view(sessionId,messageId,reply,{request,peer,signal:request.signal})
+          if(!allowed())return fail(403,'DENIED')
           return json({ok:true,...data})
         }
         return json({ ok: true, ...mem().actionView(sessionId, messageId) })
@@ -94,7 +96,9 @@ export function createActionRoute(source, loadSession, feedbackLink) {
       }
       if (path === `${ACTION_PATH}/v1/source`) {
         if (request.method !== 'GET') return fail(405, tr('只支持 GET', "GET required"))
-        const record=await originalFor(mem(), idOf(url.searchParams.get('id')), loadSession)
+        const load=loadSession && (sid=>allowed()?loadSession(sid):[])
+        const record=await originalFor(mem(),idOf(url.searchParams.get('id')),load)
+        if(!allowed())return fail(403,'DENIED')
         return record ? json(record) : fail(404,tr('找不到这条记录', "Record not found"))
       }
 
@@ -124,6 +128,11 @@ export function createActionRoute(source, loadSession, feedbackLink) {
           filter: url.searchParams.get('filter'),
           k: kRaw === null ? undefined : Number(kRaw),
         })
+        if(url.searchParams.get('atlas')==='1'){
+          const {pageAtlas}=await import('./examples/atlas/live.mjs')
+          if(!allowed())return fail(403,'DENIED')
+          view.atlas=pageAtlas(rows,view,tr('zh','en'),Number(url.searchParams.get('offset')))
+        }
         // 主页面没有会话上下文。复用已读取的行，范围选项不随当前筛选消失。
         const result = { ok: true, inquiry: sessionId !== '', view }
         if (url.searchParams.get('sessions') === '1') {

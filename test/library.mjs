@@ -51,6 +51,29 @@ try {
   check('non-owners denied', (await get('v1/graph',{})).status===403 && (await get('v1/source?id='+l.id,{})).status===403)
   check('read only', (await get('v1/graph',undefined,'POST')).status===405)
   check('reject arbitrary filters', (await get('v1/graph?sql=select')).status===400 && (await get('v1/graph?limit=101')).status===400)
+  const abort=new AbortController()
+  const cancelled=createActionRoute(m,async()=>{abort.abort();return events})
+  const interrupted=await cancelled.resource(new Request('http://localhost/api/dsh-inquiry/v1/source?id='+l.id),
+    {principal:{kind:'owner'},signal:abort.signal})
+  check('owner revoked while reading original returns no content',interrupted.status===403 &&
+    !(await interrupted.text()).includes(quote))
+  const signal=new AbortController()
+  const stopRequest=createActionRoute(m,async()=>{signal.abort();return events})
+  const gone=await stopRequest.resource(new Request('http://localhost/api/dsh-inquiry/v1/source?id='+l.id,
+    {signal:signal.signal}),{principal:{kind:'owner'}})
+  check('cancelled request cannot receive an original',gone.status===403)
+  const collision=await originalFor(m,l.id,async()=>[user('prompt','另一条发言'),...events])
+  check('duplicate user message ids are ambiguous',!collision.user && collision.assistant?.id==='response')
+  const atlasPath='view?atlas=1&axis=topic&depth=index&compact=1'
+  check('Atlas requires active owner', (await get(atlasPath,{})).status===403 &&
+    (await get(atlasPath,{principal:{kind:'owner'},signal:AbortSignal.abort()})).status===403)
+  const loadAtlas=async extra=>(await (await get(atlasPath+extra)).json()).view.atlas
+  const atlas=await loadAtlas('')
+  check('Atlas keeps compact alternatives',atlas.ids.includes(l.id) && atlas.ids.length===3)
+  const single=await loadAtlas('&query='+l.id)
+  check('Atlas keeps only visible lines', single.ids.length===2 && single.ids.includes(q.id) && single.ids.includes(l.id))
+  check('empty Atlas never falls back to all records',await loadAtlas('&query=no-question-here')===null)
+  check('no embedded original message or session path',!atlas.html.includes(quote+'。') && !atlas.html.includes('"sessionId":"s"'))
   reader=openLibrary(join(homeDir,'learn.db'))
   const one=reader.graph({id:l.id,detail:'full'})
   check('adjacent edges may leave page',one.nodes[0].data.question_id===q.id && ['uses','explains','draws_from'].every(kind=>one.edges.some(e=>e.from===l.id && e.kind===kind)))

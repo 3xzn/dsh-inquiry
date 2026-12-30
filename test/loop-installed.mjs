@@ -144,6 +144,25 @@ if (!process.env.DSH_MODULES && !process.versions.electron) {
       }
       assert.equal((await link.view(sid,mid,reply,{agent})).delivery,null)
       assert.equal(channel.pending()[0].state,'attached')
+      // The same question was asked twice. Resolve the first turn using the
+      // persisted reply binding and never attach full messages to the graph.
+      const {createActionRoute}=await import('../actions.js')
+      const route=createActionRoute(mem,eventsFor,link)
+      const get=async path=>{
+        const response=await route.resource(new Request('http://localhost/api/dsh-inquiry/'+path),
+          {principal:{kind:'owner'}})
+        assert.equal(response.status,200)
+        return response.json()
+      }
+      const {view}=await get('view?depth=index&atlas=1&sessionId='+sid)
+      assert.ok(view.atlas.ids.includes(line))
+      assert.ok(!view.atlas.html.includes(text(people[0])))
+      const original=await get('v1/source?id='+line)
+      assert.equal(original.user?.id,people[0].id)
+      assert.equal(original.user.text,text(people[0]))
+      assert.equal(original.assistant?.id,mid)
+      assert.equal(original.assistant.text,'从目标倒推。')
+      console.log('PASS Atlas to persisted original with repeated user text')
       console.log('PASS installed DSH '+version+' real loop, 6 requests, 3 tools, correction, feedback and durable receipt')
     }finally{mem.close()}
   }finally{

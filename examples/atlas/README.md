@@ -1,5 +1,11 @@
 # 问学 · Atlas
 
+### 在 DSH 里看当前学习记录
+
+从「学习视图」选择会话、标签或关键词，在索引、论证或发生等列表中点「Atlas」。图只画当前页匹配的疑问、理解线和它们的根据。同一疑问折叠的多条解释可以逐条核对。筛选外的解释和共用该根据的其他疑问不会自动加入。只有统计的地图页请先切回索引。
+
+选中疑问后，在图下方点「查看双方原文」。同一疑问有多条解释时先选理解线。找不到会话原件时会标明「仅存摘录」或「未定位」。点「刷新」按原条件重新读取，点「返回列表」继续筛选。刷新不会写回记录，也不会沿用上次选中的原文。独立导出的离线文件不连接宿主。
+
 打开同目录的 [index.html](index.html)，保留旁边的 `atlas.css`、`map.js`、`sidebar.js` 和 `viewer.js`。内置示例用 21 个虚构疑问追踪一个调琴时听见的现象。整张图离线运行。
 
 ![调琴示例的全图与七个分组](../../docs/example-atlas.png)
@@ -55,6 +61,8 @@ node examples/atlas/export.mjs --db "/path/to/learn.db" --setId "SET_ID" --max 1
 - 开发者可替换 `export.mjs` 的 `collect(graph, scope, max)` 数据源或修改 `map.js` 的布局和 `viewer.js` 的筛选。`node test/library.mjs` 覆盖范围和隐私；`node test/atlas-browser.mjs` 需要与仓库浏览器测试相同的环境。
 
 ## English
+
+**Open the current page in DSH.** In Learning view, filter the list and choose Atlas. Only matching questions, lines and their grounds appear. Switch from the summary map to Index first. Select a question and choose a line to see its original exchange below the graph. A missing original is identified as an excerpt or an unresolved record. Refresh reads the same filters again and clears the previous selection. Back to list keeps your filters. Standalone files stay offline.
 
 **Ask DSH to curate the graph.** “Build an Atlas of this question set. Group by what I was trying to understand. Explain the evidence for each cross-session connection.” Use `inquiry_help` topic `atlas` for the installed paths. The agent needs local file and Node access. Reading the brief shares selected content with the current session and configured model service. The scripts make no model calls. Ask for a raw snapshot to skip interpretation.
 

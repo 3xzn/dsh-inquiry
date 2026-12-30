@@ -1,7 +1,7 @@
 import { organize } from './organize.mjs'
 import { openLibrary } from 'dsh-inquiry/library'
 import { parseArgs } from 'node:util'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { realpathSync } from 'node:fs'
@@ -77,19 +77,13 @@ export function collect(graph, scope, max=60) {
   return {version:1,more,questions,grounds,relations,hints}
 }
 
-const file=name=>readFileSync(new URL(name,import.meta.url),'utf8')
-const template=()=>file('index.html')
-export function demo() {
-  return JSON.parse(template().match(/<script id="data" type="application\/json">([\s\S]+?)<\/script>/)[1])
-}
+import {demo,renderAtlas} from './render.mjs'
+export {demo}
 const literal=value=>String(value||'').replace(/\r\n?|\n/g,' ').replace(/[\\`*_\[\]<>!#|~$&{}]/g,c=>'\\'+c)
 export function save(data,out,lang='zh') {
   if(!data.questions.length) throw Error('没有匹配的疑问 / No matching questions')
   const t=(zh,en)=>lang==='en'?en:zh
-  const html=template().replace(/(<script id="data" type="application\/json">)[\s\S]*?<\/script>/,
-    (_,head)=>head+JSON.stringify({...data,lang}).replaceAll('<','\\u003c')+'</script>')
-    .replace('<link rel="stylesheet" href="atlas.css">',()=>'<style>'+file('atlas.css')+'</style>')
-    .replace(/<script src="(map|sidebar|viewer)\.js"><\/script>/g,(_,name)=>'<script>'+file(name+'.js')+'</script>')
+  const html=renderAtlas(data,lang)
   const dir=resolve(out)
   mkdirSync(dir,{mode:0o700}) // never merge with, or replace, an earlier snapshot
   const write=(name,s)=>writeFileSync(join(dir,name),s,{flag:'wx',mode:0o600})

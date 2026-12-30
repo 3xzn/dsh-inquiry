@@ -1,5 +1,6 @@
 // Optional browser check. Set INQUIRY_BROWSER_DEPS to a folder containing
 // node_modules/{react,react-dom,playwright-core,esbuild}, BROWSER_EXE to Edge/Chrome.
+import {embeddedAtlas} from './embedded-atlas.mjs'
 import {mobileFeedback} from './mobile-feedback.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
@@ -113,6 +114,7 @@ try {
   await seen(q.question)
   await page.getByLabel('搜索学习记录').fill('停顿 总谱')
   await page.locator('.dsh-inquiry-entry').filter({hasText:'换掉低音'}).waitFor({state:'detached'})
+  await embeddedAtlas({page,click,seen,q,event})
   await page.locator('.dsh-inquiry-entry summary').filter({hasText:q.question}).click()
   await click('查看双方原文')
   await seen('这里一停顿我反而紧张，为什么？')

@@ -54,6 +54,12 @@
   const usage=grounds.flatMap(n=>uses.get(n.id).map(({q,l,g})=>({
     from:q.id,to:n.id,kind:'uses',note:[l.id,g.note].filter(Boolean).join(' · ')})))
   function updateURL(){
+    if(data.embedded){
+      const ids=focus?.lines?.map(l=>l.id)??[]
+      if(focus?.lines&&!ids.length)ids.push(focus.id)
+      parent.postMessage({type:'inquiry-atlas-focus',ids},'*')
+      return
+    }
     const url=location.href.split('#')[0]+(focus?'#'+encodeURIComponent(focus.id):'')
     try{window.history.replaceState(null,'',url)}catch{}
     return url
@@ -290,6 +296,7 @@
     set('fit',t('适应','Fit'));set('lang',en?'中文':'EN')
     set('reset',t('↺ 重置','↺ Reset'));set('theme',dark?'☀':'◐')
     set('back',t('← 返回','← Back'));$('back').disabled=!history.length
+    $('copy').hidden=!!data.embedded
     set('copy',t('复制链接','Copy link'))
     for(const [id,zh,english] of [['menu','导航','Menu'],['dismiss','收起导航','Hide menu'],['close','关闭详情','Close details'],['theme','明暗切换','Toggle theme'],['minus','缩小','Zoom out'],['plus','放大','Zoom in'],['net','关系图谱','Graph']]){
       $(id).setAttribute('aria-label',t(zh,english));$(id).setAttribute('title',t(zh,english))

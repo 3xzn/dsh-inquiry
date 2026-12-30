@@ -1217,6 +1217,33 @@
         h('div', null, message(tr('用户', "You"),data.user,data.quote,false),message('AI',data.assistant,data.summary && tr('记录摘要 · ', "Saved summary · ") + data.summary,true))))
   }
 
+  // The embedded graph has no same-origin privileges. It can select a record
+  // on this page. Only the parent UI can request an original exchange.
+  function AtlasPage(props) {
+    var h=ReactRef.createElement, frame=ReactRef.useRef(null)
+    var selection=ReactRef.useState([]), ids=selection[0]
+    var current=ReactRef.useState('')
+    ReactRef.useEffect(function () {
+      function focus(event) {
+        if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== 'null') return
+        var msg=event.data
+        if (!msg || msg.type !== 'inquiry-atlas-focus' || !Array.isArray(msg.ids)) return
+        if (msg.ids.length > props.atlas.ids.length || !msg.ids.every(function(id){return props.atlas.ids.indexOf(id)>=0})) return
+        selection[1](msg.ids)
+        current[1](msg.ids[0] || '')
+      }
+      window.addEventListener('message',focus)
+      return function(){ window.removeEventListener('message',focus) }
+    },[props.atlas])
+    return h('div',{style:{display:'flex',flexDirection:'column',flex:1,minHeight:0}},
+      h('iframe',{ref:frame,title:'Atlas',sandbox:'allow-scripts',srcDoc:props.atlas.html,
+        style:{border:0,width:'100%',flex:1,minHeight:0}}),
+      current[0] && h('section',{style:{maxHeight:'38%',overflow:'auto',padding:'8px 18px',borderTop:'1px solid var(--inq-line)'}},
+        ids.length>1 && h('select',{'aria-label':tr('选择理解线','Choose a line'),value:current[0],
+          onChange:function(e){current[1](e.target.value)}},ids.map(function(id){return h('option',{key:id,value:id},id)})),
+        h(OriginalMessages,{key:current[0],id:current[0]})))
+  }
+
   function InquiryViewer() {
     var locale = useLanguage()
     var React = ReactRef
@@ -1292,6 +1319,7 @@
     var loadingState = React.useState(false)
     var loading = loadingState[0]
     var setLoading = loadingState[1]
+    var atlasMode = React.useState(false)
     var refreshState = React.useState(0)
     var refresh = refreshState[0]
     var setRefresh = refreshState[1]
@@ -1326,7 +1354,7 @@
     var offset = page[0].key === baseKey ? page[0].offset : 0
     currentQuery.offset = offset
     React.useEffect(function () { page[1]({key:baseKey,offset:0}) }, [baseKey])
-    var currentQueryKey = viewQueryKey(currentQuery)
+    var currentQueryKey = viewQueryKey(currentQuery) + (atlasMode[0] ? '|atlas'+refresh+'|'+locale : '|list')
     var queryKeyRef = React.useRef(currentQueryKey)
     queryKeyRef.current = currentQueryKey
 
@@ -1342,7 +1370,7 @@
       var alive = true
       setLoading(true)
       setFailure('')
-      fetch(viewQueryUrl(currentQuery), { headers:{'Accept-Language':language()}, credentials: 'same-origin' })
+      fetch(viewQueryUrl(currentQuery) + (atlasMode[0] ? '&atlas=1' : ''), { headers:{'Accept-Language':language()}, credentials: 'same-origin' })
         .then(function (response) {
           return response.json().catch(function () { return {} }).then(function (data) {
             return { status: response.status, ok: response.ok, data: data }
@@ -1735,14 +1763,20 @@
     var headerNode = React.createElement('header', { key: 'head', className: 'dsh-inquiry-viewer-head' }, [
       React.createElement('div', { key: 'titles', className: 'dsh-inquiry-viewer-titles' }, [
         React.createElement('div', { key: 'eyebrow', className: 'dsh-inquiry-viewer-eyebrow' }, tr('问学', "Inquiry")),
-        React.createElement('h2', { key: 'title', id: 'dsh-inquiry-viewer-title', className: 'dsh-inquiry-viewer-title' }, tr('学习视图', "Learning view")),
+        React.createElement('h2', { key: 'title', id: 'dsh-inquiry-viewer-title', className: 'dsh-inquiry-viewer-title' }, atlasMode[0] ? 'Atlas' : tr('学习视图', "Learning view")),
         React.createElement('div', { key: 'summary', className: 'dsh-inquiry-viewer-summary' },
           [AXIS_LABELS()[axis] || axis, partLabel ? tr('只看', "Show only · ") + partLabel : DEPTH_LABELS()[depth] || depth, scopeTitle]
+            .concat(atlasMode[0] ? [tr('第 ', 'Page ')+(offset/PAGE_SIZE+1)+tr(' 页','')].concat(domains,term[0] ? [term[0]] : []) : [])
             .concat(questionSet !== '' ? [tr('问题集', "Question set")] : [])
             .concat(pending ? [tr('待继续', "To revisit")] : [])
             .concat(focusObject !== '' ? [tr('对象：', "Object: ") + focusObject] : [])
             .join(' · ')),
       ]),
+      depth !== 'map' && React.createElement('button', {
+        key:'atlas',type:'button',className:'dsh-inquiry-viewer-refresh','aria-pressed':atlasMode[0],
+        title:tr('按当前页的疑问和理解线查看关系','Explore questions and lines on this page'),
+        onClick:function(){ atlasMode[1](!atlasMode[0]) },
+      }, atlasMode[0] ? tr('返回列表','Back to list') : 'Atlas'),
       React.createElement('button', {
         key: 'refresh', type: 'button', className: 'dsh-inquiry-viewer-refresh',
         onClick: function () { setRefresh(function (value) { return value + 1 }) },
@@ -2178,6 +2212,13 @@
 
     var layout = React.createElement('div', { key: 'layout', className: 'dsh-inquiry-viewer-layout' }, [asideNode, mainNode])
 
+    if (atlasMode[0] && currentView) {
+      layout = currentView.atlas
+        ? React.createElement(AtlasPage,{key:currentQueryKey,atlas:currentView.atlas})
+        : React.createElement('div',{className:'dsh-inquiry-viewer-empty',role:'status'},
+          currentView.atlas === null ? tr('本页没有可绘制的疑问。请返回列表调整筛选。','No questions on this page. Return to the list to adjust filters.')
+            : tr('请重启 DSH 以加载 Atlas。','Restart DSH to load Atlas.'))
+    }
     return React.createElement('div', { className: 'dsh-inquiry-page' },
       React.createElement('section', {
         className: 'dsh-inquiry-viewer', lang: locale, 'aria-labelledby': 'dsh-inquiry-viewer-title',

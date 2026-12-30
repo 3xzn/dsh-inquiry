@@ -2066,6 +2066,12 @@ export function openMemory(options = {}) {
    * 过滤、分轴与分档都在 view.js 里做，这里只把 SQL 集中一处、一次取全。
    */
   function viewRows() {
+    const own=!db.isTransaction
+    if(own)db.exec('BEGIN')
+    try{return readViewRows()}finally{if(own)db.exec('ROLLBACK')}
+  }
+
+  function readViewRows() {
     const sessions = db.prepare(`
       SELECT session_id AS id, workspace, topic,
              first_injected_at AS firstAt, updated_at AS updatedAt
@@ -2083,7 +2089,7 @@ export function openMemory(options = {}) {
       FROM events WHERE kind = 'answer' ORDER BY at ASC, rowid ASC
     `).all()
     const lines = db.prepare(`
-      SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText,
+      SELECT u.id, u.at, u.status, u.connection, u.result, u.open AS openText, u.supersedes,
              u.question_id AS questionId, u.answer_event_id AS answerId,
              q.question, q.quote, q.object, q.object_type AS objectType, q.intent, q.domains, q.source_kind AS sourceKind,
              a.session_id AS sessionId, a.message_id AS messageId, a.situation, a.response
@@ -2093,7 +2099,7 @@ export function openMemory(options = {}) {
       ORDER BY u.at DESC, u.rowid DESC
     `).all()
     const grounds = db.prepare(`
-      SELECT ug.line_id AS lineId, ug.role, g.id, g.kind, g.content, g.source, g.status
+      SELECT ug.line_id AS lineId, ug.role, ug.note, g.id, g.kind, g.content, g.source, g.status
       FROM understanding_grounds ug
       JOIN grounds g ON g.id = ug.ground_id
       ORDER BY g.at

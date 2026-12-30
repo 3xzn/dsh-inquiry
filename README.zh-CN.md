@@ -13,7 +13,7 @@
 学什么、怎样学、走到哪里算有了收获，由你决定。问学想让 AI 在这个过程中逐渐学会**怎样和你一起学这件事**。哪怕你换过学科、改过问法、搁置了一段时间，你们仍有机会接着当初最值得追究的那一步往下走。
 
 [![Version 2.0.3](https://img.shields.io/badge/version-2.0.3-orange)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-944-126555)](.github/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-952-126555)](.github/workflows/ci.yml)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-354b49)](LICENSE)
 
 **开发中 · 2.0.3 尚未发布。** 本分支支持 DSH 0.4.0-alpha.1 至 0.4.x，修复首条消息前切换到求索模式后反馈与反思缺失的问题。下方安装说明仍指向 2.0.2。
@@ -194,6 +194,6 @@ $$
 
 能把一问带到下一次会话，和下一次真的教得更好，中间还有距离。一次有效的提示会不会变成以后处处套用的习惯？换一个领域，AI 能否说清原来的办法为何恰好在这里失效？一个人既想赶上考试，也想追究某个概念的来历，怎样兼顾？这些都是问学还要在实际使用中检验的事。
 
-运行 `npm test` 可执行十组常规测试，全量 944 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
+运行 `npm test` 可执行十组常规测试，全量 952 项。另有浏览器与宿主组件的隔离测试。欢迎带着脱敏的反例、可复现的故障或新的学习方式参与讨论。
 
 [设计意图与作者原文](docs/INTENT.md) · [实现设计](docs/DESIGN.md) · [后续计划](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [Apache-2.0](LICENSE)。2.0.1 曾用 MITNC-1.1；原 2.0.0 与原始图标设计仍适用 [MIT](LICENSE-MIT)。[第三方声明](THIRD_PARTY_NOTICES.md)。

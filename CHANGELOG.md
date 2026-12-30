@@ -4,6 +4,9 @@ All notable changes to this plugin. One section per release, newest first; publi
 
 ## 2.0.3 (unreleased)
 
+- 桌面学习视图可打开当前页的 Atlas、调取原文、刷新和返回列表。离线导出在同一只读快照中完成。第二读者适配层在提交反馈前重新核对读解版本和授权。
+- Open Atlas from the desktop learning view, check original messages and refresh the filtered page. Offline exports use one read snapshot. The Second Reader adapter rechecks edition access before submitting feedback.
+
 - 修复从标准模式切入求索后缺少反馈按钮、回复绑定和轮末反思的问题。宿主提供当前预设时以它为准，切回标准模式或卸载后旧工具不能写入。兼容范围下限调整至 DSH 0.4.0-alpha.1。数据库仍为 v7，记录协议仍为 0.6。
 - Restore reply feedback and reflection after switching from Standard to Inquiry. Recheck the current host preset before writes and reject stale tools after unload. Support DSH starting at 0.4.0-alpha.1. No schema or protocol change.
 

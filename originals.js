@@ -44,7 +44,8 @@ export async function originalFor(mem,id,load) {
   }
   const userId=raw?.kind==='utterance'?raw.message_id:''
   const users=(quote||userId)?await read(sid):[]
-  const exactUser=userId && users.find(u=>u.id===userId)
+  const byId=userId ? users.filter(u=>u.id===userId) : []
+  const exactUser=byId.length===1 ? byId[0] : null
   const matching=quote?users.filter(u=>u.text.trim()===quote.trim() || (quote.trim().length>=8 && u.text.includes(quote.trim()))):[]
   const paired=matching.filter(u=>aid===sid && a?.message_id && u.replies.some(r=>r.id===a.message_id))
   const user=exactUser || (!userId && matching.length===1?matching[0]:!userId && paired.length===1?paired[0]:null)
